@@ -1,0 +1,13 @@
+{
+  "name": "@fairpath/shared",
+  "version": "0.1.0",
+  "private": false,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint 'src/**/*.{ts,tsx}'",
+    "dev": "tsc -w -p tsconfig.build.json",
+    "test": "jest --config ../../jest.config.ts --passWithNoTests"
+  }
+}

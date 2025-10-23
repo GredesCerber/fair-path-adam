@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node", "jest"],
+    "module": "CommonJS"
+  },
+  "include": [
+    "apps/**/*",
+    "packages/**/*",
+    "devops/**/*",
+    "docs/**/*",
+    "prisma/**/*"
+  ]
+}

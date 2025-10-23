@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2021",
+    "lib": ["ES2021", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Node",
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+  "skipLibCheck": true,
+    "allowSyntheticDefaultImports": true,
+    "forceConsistentCasingInFileNames": true,
+    "strict": true,
+    "noEmit": true,
+  "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+  "@fairpath/shared": ["packages/shared/src/index.ts"],
+  "@fairpath/shared/*": ["packages/shared/src/*"],
+      "@fairpath/game-engine": ["packages/game-engine/src"],
+      "@fairpath/game-engine/*": ["packages/game-engine/src/*"],
+      "@fairpath/ui/*": ["packages/ui/src/*"],
+      "@fairpath/plugins": ["packages/plugins/src/index.ts"],
+      "@fairpath/plugins/*": ["packages/plugins/src/*"],
+      "@fairpath/example-plugin": ["packages/plugins/example-plugin/src/index.ts"]
+    }
+  }
+}

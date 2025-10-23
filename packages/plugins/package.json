@@ -1,0 +1,16 @@
+{
+  "name": "@fairpath/plugins",
+  "version": "0.1.0",
+  "private": false,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -w -p tsconfig.build.json",
+    "lint": "eslint 'src/**/*.{ts,tsx}'"
+  },
+  "dependencies": {
+    "@fairpath/game-engine": "workspace:*",
+    "@fairpath/shared": "workspace:*"
+  }
+}

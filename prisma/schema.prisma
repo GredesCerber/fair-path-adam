@@ -1,0 +1,81 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  passwordHash   String
+  displayName    String
+  honestyPoints  Int      @default(0)
+  reputation     Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  players        Player[]
+  roomsHosted    Room[]   @relation("RoomHost")
+}
+
+model Room {
+  id          String      @id @default(cuid())
+  code        String      @unique
+  name        String
+  status      String      @default("OPEN")
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  hostId      String
+  host        User        @relation("RoomHost", fields: [hostId], references: [id])
+  players     Player[]
+  snapshots   GameSnapshot[]
+  votes       Vote[]
+}
+
+model Player {
+  id         String   @id @default(cuid())
+  roomId     String
+  userId     String
+  displayName String
+  position   Int      @default(0)
+  honesty    Int      @default(0)
+  reputation Int      @default(0)
+  status     String   @default("ACTIVE")
+  room       Room     @relation(fields: [roomId], references: [id])
+  user       User     @relation(fields: [userId], references: [id])
+  votes      Vote[]
+}
+
+model Card {
+  id          String   @id @default(cuid())
+  title       String
+  body        String
+  locale      String   @default("ru")
+  pluginKey   String?
+  tags        String   @default("")
+  payload     String   @default("{}")
+  createdAt   DateTime @default(now())
+
+  @@unique([title, locale])
+}
+
+model Vote {
+  id        String   @id @default(cuid())
+  playerId  String
+  roomId    String
+  choice    String
+  weight    Int      @default(1)
+  createdAt DateTime @default(now())
+  player    Player   @relation(fields: [playerId], references: [id])
+  room      Room     @relation(fields: [roomId], references: [id])
+}
+
+model GameSnapshot {
+  id        String   @id @default(cuid())
+  roomId    String
+  state     String
+  createdAt DateTime @default(now())
+  room      Room     @relation(fields: [roomId], references: [id])
+}

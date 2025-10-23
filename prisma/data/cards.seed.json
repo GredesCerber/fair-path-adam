@@ -1,0 +1,122 @@
+[
+  {
+    "title": "Cultural Exchange",
+    "description": "Invite another player to share how their hometown celebrates the hero's journey.",
+    "category": "community",
+    "type": "event",
+    "effects": [
+      {
+        "kind": "team_spirit",
+        "value": 2
+      }
+    ]
+  },
+  {
+    "title": "Unexpected Ally",
+    "description": "Another player offers help. Choose one skill to boost for the next challenge.",
+    "category": "character",
+    "type": "buff",
+    "effects": [
+      {
+        "kind": "skill_boost",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "title": "Storm on the Horizon",
+    "description": "A looming threat forces the party to vote on a new strategy.",
+    "category": "challenge",
+    "type": "event",
+    "effects": [
+      {
+        "kind": "requires_vote",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "title": "Ancient Manuscript",
+    "description": "Research reveals a secret about Adam's path. Draw one extra card and share the insight.",
+    "category": "lore",
+    "type": "event",
+    "effects": [
+      {
+        "kind": "extra_card",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "title": "Broken Bridge",
+    "description": "The route ahead is blocked. Roll the dice—an even number finds a detour.",
+    "category": "challenge",
+    "type": "skill_check",
+    "effects": [
+      {
+        "kind": "dice_check",
+        "value": 4
+      }
+    ]
+  },
+  {
+    "title": "Festival of Lights",
+    "description": "Celebrate progress and choose a player to receive a community token.",
+    "category": "community",
+    "type": "event",
+    "effects": [
+      {
+        "kind": "reward_token",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "title": "Mysterious Mentor",
+    "description": "A mentor appears offering wisdom. Swap one card with the discard pile.",
+    "category": "character",
+    "type": "event",
+    "effects": [
+      {
+        "kind": "swap_card",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "title": "Shadow of Doubt",
+    "description": "Doubt creeps in. Each player must vote to continue or take a rest turn.",
+    "category": "challenge",
+    "type": "event",
+    "effects": [
+      {
+        "kind": "group_vote",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "title": "Kindred Spirits",
+    "description": "Two players discover a shared goal. They can coordinate their next moves.",
+    "category": "community",
+    "type": "buff",
+    "effects": [
+      {
+        "kind": "team_synergy",
+        "value": 2
+      }
+    ]
+  },
+  {
+    "title": "Echoes of the Past",
+    "description": "History repeats itself. Replay the last challenge with a twist of your choice.",
+    "category": "lore",
+    "type": "event",
+    "effects": [
+      {
+        "kind": "replay_challenge",
+        "value": 1
+      }
+    ]
+  }
+]

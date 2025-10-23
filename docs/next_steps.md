@@ -279,3 +279,33 @@ pnpm -w run db:seed
 
 Если хотите, могу разбить эти задачи на отдельные файлы в `docs/backlog/*.md` с подробными шагами и чек-листами для каждой задачи и сразу создать базовые GitHub Issues (если подключён репозиторий). Скажите, нужно ли создать `docs/backlog/` и экспортировать туда все пункты.
 
+---
+
+### Машинно-читабельный снимок задач (snapshot)
+
+Ниже быстрый JSON-подобный список основных задач (status: TODO | IN-PROGRESS | DONE). Можно копировать в CI/скрипт для автоматического создания Issue/Board.
+
+```json
+{
+  "tasks": [
+    { "id": "backend.auth", "title": "Backend: Auth & core routes", "status": "IN-PROGRESS", "owner": "member-2" },
+    { "id": "backend.socket_contract", "title": "Socket API contract (Socket.IO events + types)", "status": "TODO", "owner": "member-2" },
+    { "id": "backend.roommanager", "title": "RoomManager + Redis integration", "status": "TODO", "owner": "member-3" },
+    { "id": "prisma.expand", "title": "Prisma schema expansion (Game/Choice/Answer/Message/Achievement/Plugin/AuditLog)", "status": "TODO", "owner": "GredesCerber" },
+    { "id": "seeds.expand", "title": "Expand seeds: +30 cards, demo users, demo rooms", "status": "TODO", "owner": "member-2" },
+    { "id": "frontend.lobby", "title": "Frontend: Lobby / Game UI + Socket client", "status": "TODO", "owner": "GredesCerber" },
+    { "id": "ui.storybook", "title": "Storybook for packages/ui and core component stories", "status": "TODO", "owner": "GredesCerber" },
+    { "id": "infra.docker", "title": "Docker Compose (dev) and Makefile tasks", "status": "TODO", "owner": "member-3" },
+    { "id": "ci.workflows", "title": "CI: GitHub Actions workflows (install, lint, test, build, prisma)", "status": "TODO", "owner": "GredesCerber" },
+    { "id": "tests.loadplan", "title": "Load testing plan (10/25/50 concurrent rooms)", "status": "TODO", "owner": "team" },
+    { "id": "monitoring.logs", "title": "Monitoring & logging (pino + aggregation)", "status": "TODO", "owner": "member-2" },
+    { "id": "tests.unit_e2e", "title": "Tests: unit (Jest) + e2e (Playwright)", "status": "TODO", "owner": "team" },
+    { "id": "docs.api_onboarding", "title": "Docs: docs/api_overview.md & docs/onboarding.md", "status": "TODO", "owner": "GitHub Copilot / member-4" },
+    { "id": "shared.audit", "title": "Shared types audit + zod schemas", "status": "TODO", "owner": "GitHub Copilot" },
+    { "id": "project.issues_export", "title": "Create GitHub issues for top-priority tasks", "status": "TODO", "owner": "GredesCerber" }
+  ]
+}
+```
+
+Если нужно, могу сгенерировать файл `docs/next_steps.snapshot.json` с этим содержимым или автоматически создать GitHub Issues (потребуется токен и разрешения). Скажите, какой вариант предпочитаете.
+

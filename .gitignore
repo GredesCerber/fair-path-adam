@@ -21,6 +21,9 @@ prisma/dev.db
 .vscode/
 .DS_Store
 
+# Turbo cache and cookies
+.turbo/
+
 # Logs
 npm-debug.log*
 yarn-debug.log*

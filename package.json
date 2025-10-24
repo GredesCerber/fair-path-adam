@@ -11,14 +11,14 @@
     "lint": "turbo run lint",
     "test": "turbo run test",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
-  "prepare": "husky install",
-  "postinstall": "husky install",
-  "husky:install": "husky install",
+    "prepare": "husky install",
+    "postinstall": "husky install",
+    "husky:install": "husky install",
     "db:seed": "pnpm prisma db seed"
   },
   "devDependencies": {
-    "@prisma/client": "5.18.0",
     "@playwright/test": "^1.48.0",
+    "@prisma/client": "5.18.0",
     "@types/jest": "^29.5.12",
     "@types/node": "^20.11.30",
     "eslint": "^8.57.0",
@@ -28,9 +28,9 @@
     "lint-staged": "^15.2.10",
     "playwright": "^1.48.0",
     "prettier": "^3.3.3",
-    "turbo": "^2.1.1",
     "prisma": "5.18.0",
     "tsx": "^4.17.0",
+    "turbo": "^2.1.1",
     "typescript": "^5.6.2"
   },
   "prisma": {
@@ -41,5 +41,8 @@
       "prettier --write",
       "eslint --fix"
     ]
+  },
+  "dependencies": {
+    "pnpm": "^10.19.0"
   }
 }

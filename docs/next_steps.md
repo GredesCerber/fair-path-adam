@@ -15,6 +15,9 @@
 - [IN-PROGRESS] Подготовить `.github/copilot-instructions.md` с кратким обзором архитектуры, правил разработки и команд
   - Ответственный: GitHub Copilot
 
+- [IN-PROGRESS] Провести аудит репозитория и сформировать предложения по первым улучшениям
+  - Ответственный: GitHub Copilot
+
 - [TODO] Расширить Prisma schema — добавить модели Game, Choice, Answer, Message, Achievement, Plugin, AuditLog; подготовить миграцию и проверить совместимость с SQLite/PG
   - Ответственный: GredesCerber
 
@@ -367,3 +370,32 @@
 
 Если нужно, могу сгенерировать файл `docs/next_steps.snapshot.json` с этим содержимым или автоматически создать GitHub Issues (потребуется токен и разрешения). Скажите, какой вариант предпочитаете.
 
+
+
+Added the current audit task to next_steps.md. Here's what I spotted:
+
+Blocking Gaps
+
+Board.tsx and the game/rooms pages import ./PlayerToken and ../lib/socket, but neither module exists; Socket.IO flows and even basic board rendering will fail until you add them.
+index.ts re-exports Modal, yet the component is missing; EventModal.tsx will throw as soon as it tries to render.
+Shared types and persisted data disagree: @fairpath/shared cards expect choices[], while schema.prisma stores cards without any choices and the seed JSON mirrors that—GameEngine.submitAnswer/EventModal will hit empty arrays immediately.
+basic-flow.spec.ts assumes the register form navigates to a lobby, but the page only logs to the console; the first Playwright run will fail unless you stub or realign the flow.
+Config & Workflow Fixes
+
+Remove the stray package-lock.json and rationalise the triple Husky install scripts; prepare, postinstall, and husky:install all do the same thing while pre-commit is hard-coded to skip lint-staged.
+ESLint config only targets Next.js (.eslintrc.cjs); backend linting runs with the wrong ruleset, and lint-staged’s eslint --fix will complain once re-enabled—add a shared config or per-package overrides.
+package.json keeps bcryptjs in devDependencies, but auth will need it at runtime; promoting it to dependencies avoids production crashes.
+tsconfig.base.json defines @fairpath/ui/* but not the bare @fairpath/ui alias that the frontend imports; TypeScript will fall back to resolving node_modules and fail in editors/build.
+next_steps.md contains a full duplicated copy of itself, making automated parsing brittle—cleaning it up will help keep the tracker reliable.
+Next steps
+
+Stub the missing frontend modules (lib/socket, PlayerToken, Modal) so pages render, or gate imports until implementations land.
+Reconcile the Prisma schema, seed data, and shared runtime types for cards/choices before wiring new gameplay features.
+Re-enable the toolchain (Husky + lint-staged + ESLint per package) after fixing the config inconsistencies; run pnpm lint/pnpm test once the gaps above are closed.
+
+
+запиши все что можно сделать в next steps
++
+напиши что надо организовать запуск "из коробки". чтобы после клонирования проекта сразу можно было написать npm install, pnpm run dev:all
+
+осмотри весь next steps сделай его под один стиль

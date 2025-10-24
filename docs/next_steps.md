@@ -399,3 +399,291 @@ Re-enable the toolchain (Husky + lint-staged + ESLint per package) after fixing 
 напиши что надо организовать запуск "из коробки". чтобы после клонирования проекта сразу можно было написать npm install, pnpm run dev:all
 
 осмотри весь next steps сделай его под один стиль
+
+
+
+1. Краткое правило игры (резюме, чтоб все понимали)
+
+Ведущий тянет 3 карты из колоды мемов, выбирает самую смешную — кладёт её в центр (победная карта). Остальные 2 — в сброс.
+
+Каждый игрок (кроме ведущего) кладёт одну карточку-фразу из руки лицом вниз перед ведущим.
+
+Когда все сыграли — ведущий перемешивает и по очереди переворачивает, зачитывает вслух.
+
+Ведущий выбирает самую смешную фразу — владелец этой фразы получает карту мем в качестве очка (уходит ему в «победные» карты).
+
+Выигранные фразы отправляются в сброс; игроки докупают карты фраз до 5 в руке.
+
+Ведущий меняется по кругу, начинается новый раунд.
+
+2. Что должно уметь приложение (кратко — MVP для этой механики)
+
+создавать/удалять комнаты (у вас уже есть создание комнаты — использовать).
+
+приглашать авторизованных игроков по ссылке / коду.
+
+запустить партию «Мемы» в комнате (старт игры).
+
+сервер хранит 2 колоды: memes (набор карточек-мемов) и phrases (фразы/ответы).
+
+раздача: у каждого игрока в руке должно быть 5 phrase-карт.
+
+turn manager: определяет ведущего и переключает по кругу.
+
+flow раунда: ведущий тянет 3 meme-карты → выбирает 1 → открыт центральный meme → остальные 2 в сброс.
+
+players submit: остальные игроки отправляют по одной phrase-карте (сервер фиксирует).
+
+reveal & judge: ведущий перемешивает поступившие ответы, переворачивает, читает, выбирает победителя.
+
+награда: победитель получает meme-карту в свой стек очков; сыгранные phrase-карты → discard.
+
+refill: игроки с <5 картами добирают phrase-карты из колоды.
+
+синхронизация: все клиенты видят текущую фазу (LOBBY → DRAWING → SUBMIT → REVEAL → PICK → REFILL → NEXT_TURN).
+
+учет очков/истории: кто какие мемы выиграл; возможность просмотреть сыгранные раунды.
+
+обработка отключений/повторных подключений: восстановление руки и позиции.
+
+админ: загрузка/редактирование мемов и фраз (CRUD) — позже.
+
+3. Фазы разработки (Roadmap / приоритеты)
+
+Sprint 0 — подготовка (1–2 дня)
+
+уточнить существующие таблицы users/rooms, добавить shared types.
+
+создать cards seed (meme + phrase) — минимум 50 phrase, 30 meme.
+
+Sprint 1 — Core realtime MVP (3–7 дней) — High
+
+реализовать game engine для мем-игры (server-side).
+
+socket flow: join/leave, старт игры, turn flow, submit, reveal, pick winner, refill.
+
+frontend: лобби → старт → игра (показывать руки, кнопку бросить/submit, панель ведущего).
+
+Sprint 2 — UX и стабильность (2–4 дня) — High
+
+анимации переворота, таймеры для submit (опционально), обработка reconnect.
+
+сохранение snapshot после каждого раунда.
+
+Sprint 3 — Админ / контент / тесты (3–5 дней) — Medium
+
+CRUD мемов/фраз, seed расширение, unit тесты game-engine, e2e сценарий.
+
+Sprint 4 — Оптимизация, мониторинг (по необходимости) — Low
+
+4. Техническая спецификация — схемы и API
+4.1 База: дополнительные таблицы (Prisma / SQL)
+
+(пример полей — можно адаптировать)
+
+model Card {            // общая карточка (meme или phrase)
+  id         String   @id @default(uuid())
+  type       String   // "MEME" | "PHRASE"
+  title      String?  // короткий заголовок (для meme)
+  text       String   // содержимое
+  author     String?  // опционально
+  language   String   @default("ru")
+  createdAt  DateTime @default(now())
+  isActive   Boolean  @default(true)
+}
+
+model Room {
+  id         String   @id @default(uuid())
+  code       String   @unique
+  name       String
+  ownerId    String
+  status     String   // LOBBY | RUNNING | FINISHED
+  settings   Json?
+  createdAt  DateTime @default(now())
+  players    Player[]
+}
+
+model Player {
+  id          String @id @default(uuid())
+  userId      String
+  roomId      String
+  hand        Json    // массив id phrase-карт в руке
+  wonMemes    Json    // массив id meme-карт (очков)
+  isHost      Boolean @default(false)
+  position    Int     // очередь / порядковый номер
+  joinedAt    DateTime @default(now())
+}
+
+
+Дополнительно: Game, GameSnapshot, Answer, Vote если хотите хранить историю.
+
+4.2 Socket события (Server ⇄ Client)
+
+Используй Socket.IO. Ниже — набор событий и пример payload.
+
+Клиент → Сервер
+
+room:join { roomId }
+
+room:leave { roomId }
+
+game:start { roomId } — только хозяин
+
+game:hostPickMeme { roomId, pickedCardId, discardedCardIds: [] } — host выбирает 1 из 3
+
+game:submitPhrase { roomId, cardId } — игрок играет одну phrase из руки
+
+game:revealOrderRequest { roomId } — (опционально) host просит reveal
+
+game:hostPickWinner { roomId, answerId, winnerPlayerId }
+
+game:requestRefill { roomId } — попросить добрать карты (server обычно делает автоматически)
+
+Сервер → Клиент
+
+room:state { roomState } — актуальное состояние комнаты (players, status)
+
+game:roundStart { roomId, hostId, memeOptions: [cardId,cardId,cardId] }
+
+game:memeSelected { roomId, memeCard }
+
+game:collectPhrases { roomId } — сигнал игрокам играть (фаза SUBMIT)
+
+game:playerSubmitted { roomId, playerId } — уведомление (не раскрываю содержимого)
+
+game:revealAnswers { roomId, answers: [{answerId, text, playerId? (hidden until reveal)}] }
+
+game:pickWinner { roomId, winnerPlayerId, memeCard }
+
+game:handUpdate { playerId, hand } — сервер присылает обновлённую руку игрока
+
+game:refillDone { roomId }
+
+game:error { message }
+
+4.3 API (HTTPS)
+
+POST /api/game/start { roomId } — проверяет права, запускает игру
+
+GET /api/room/:id/state — получить snapshot (для reconnect)
+
+POST /api/cards — add card (admin)
+
+GET /api/cards?type=PHRASE — загрузить phrase deck (for admin or seed)
+
+5. GameEngine: алгоритм раунда (серверная логика)
+
+Старт игры: shuffle phraseDeck, memeDeck; каждому игроку раздать 5 phrase-карт (hand).
+
+Выставить ведущего (host by room.owner или по порядку). Сохранить state в Redis.
+
+В начале раунда: draw 3 meme-карты → отправить клиенту host (game:roundStart).
+
+Host выбирает один meme → сервер фиксирует currentMeme, кладёт 2 в discard. Broadcast game:memeSelected.
+
+Переход в фазу SUBMIT: всем non-host игрокам разрешено отправлять game:submitPhrase. Сервер помечает submitted и удаляет карту из их hand.
+
+Когда все отправили (или таймер истёк) — собираются все submitted answers (сервер хранит список answer objects). Сервер случайно перемешивает порядок (или host может перемешать) и отправляет game:revealAnswers с текстами.
+
+Host вызывает game:hostPickWinner с выбранным answerId. Сервер присваивает currentMeme в winner.wonMemes (append), answer.status=APPROVED, остальные answer → PENDING->discard.
+
+Сервер посылает game:pickWinner с обновлённым счетом.
+
+Refill: для каждого игрока, у кого hand.length < 5, сервер добирает cards из phraseDeck. Обновляет hand и шлёт game:handUpdate.
+
+Change host → next player. Если memeDeck исчерпан — reshuffle discard memes.
+
+Сохранить snapshot в DB (GameSnapshot). Продолжить следующий раунд.
+
+6. UI / компоненты (frontend)
+
+Страницы
+
+/rooms/[id]/lobby — показать участников, кнопка Start (видна хозяину), правила (показать short rules).
+
+/game/[id] — основной экран игры.
+
+Компоненты
+
+MemeCenter — отображает текущую meme (картинка/текст).
+
+HostPanel — если ты host: показывает 3 варианта и кнопки «Выбрать» (только host).
+
+Hand — карточки phrase игрока (drag & drop или click → submit).
+
+PlayedPile — отображение сыгранных ответов (пока скрыты, потом reveal).
+
+ScoreBoard — список игроков и их выигранные memes (количество/preview).
+
+Chat — чат комнаты (опционально).
+
+Timer — опциональный таймер фазы (submit limit).
+
+Notifications — системные уведомления.
+
+7. Edge cases & reconnect
+
+Если ведущий отключился до выбора meme: auto-select random 1 из 3 или передать право следующему.
+
+Если игрок отключился до submit: можно считать пропущенным (не участвует) и докупить при возврате.
+
+При reconnect: клиент запрашивает /api/room/:id/state и получает hand, wonMemes, currentPhase + timeLeft. Сервер синхронизирует.
+
+Защита: игрок может submit только карточку, которая есть в его hand (сервер проверяет).
+
+8. Seed-данные (пример JSON)
+// meme card example
+{ "id":"m1", "type":"MEME", "title":"Когда код работает", "text":"когда код работает, а никто не понимает почему" }
+
+// phrase card example
+{ "id":"p1", "type":"PHRASE", "text":"Это магия, брат" }
+
+9. Хранение state: Redis + snapshots
+
+Хранить активный gameState в Redis: players[], hands, currentMeme, submittedAnswers[], deck pointers, turnIndex, phase.
+
+При важном событии (end of round) — сохранять snapshot в GameSnapshot в БД.
+
+10. Acceptance criteria (что должно работать, чтобы закрыть задачу)
+
+Можно зарегистрироваться и создать комнату (у вас уже есть) → любой другой игрок присоединяется.
+
+Хозяин видит кнопку Start → стартует игру.
+
+Система раздаёт по 5 phrase карт каждому.
+
+Host видит 3 meme → выбирает 1 → broadcast.
+
+Остальные игроки отправляют по 1 phrase; host видит все ответы в перемешанном порядке и выбирает победителя.
+
+Победитель получает meme в свои очки; руки refill до 5; ведущий меняется; следующий раунд.
+
+Все клиенты синхронизированы и при reconnect получают актуальное состояние.
+
+Все игровые события логируются и snapshot сохраняется.
+
+11. Технические задачи (готовые задачи для распределения)
+
+Backend: реализовать RoomManager + GameEngine для MemeGame (task на 1–2 dev-дня).
+
+Backend: сокеты — реализовать перечисленные события и проверку прав (auth).
+
+Frontend: лобби + basic game screen + Hand/HostPanel (1–2 dev-дня).
+
+DB: seed cards.json + миграции (0.5 дня).
+
+QA: unit tests для core flow (Jest) + e2e flow (Playwright) (1–2 дня).
+
+Docs: обновить docs/ai_tasks, contributors.md и добавить правила поведения/restore (0.5 дня).
+
+12. Рекомендации по приоритетам (что делать в первую очередь)
+
+Реализовать GameEngine на сервере (core rules).
+
+Socket events + Redis state (чтобы можно было тестировать с 2 клиентами).
+
+Простая frontend-страница game/[id] с отображением рук и HostPanel.
+
+Seed карточек и простая админ-страница для загрузки карточек (можно позже).
+
+Тесты и snapshot persistence.

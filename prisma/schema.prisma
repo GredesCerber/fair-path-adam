@@ -18,6 +18,7 @@ model User {
   updatedAt      DateTime @updatedAt
   players        Player[]
   roomsHosted    Room[]   @relation("RoomHost")
+  achievements   Achievement[]
 }
 
 model Room {
@@ -27,11 +28,16 @@ model Room {
   status      String      @default("OPEN")
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
-  hostId      String
-  host        User        @relation("RoomHost", fields: [hostId], references: [id])
+  hostId      String?
+  host        User?       @relation("RoomHost", fields: [hostId], references: [id])
+  passwordHash String?
+  maxPlayers  Int?
+  isPrivate   Boolean     @default(false)
   players     Player[]
   snapshots   GameSnapshot[]
   votes       Vote[]
+  games       Game[]
+  messages    Message[]
 }
 
 model Player {
@@ -46,6 +52,9 @@ model Player {
   room       Room     @relation(fields: [roomId], references: [id])
   user       User     @relation(fields: [userId], references: [id])
   votes      Vote[]
+  choices    Choice[]
+  answers    Answer[]
+  messages   Message[]
 }
 
 model Card {
@@ -78,4 +87,107 @@ model GameSnapshot {
   state     String
   createdAt DateTime @default(now())
   room      Room     @relation(fields: [roomId], references: [id])
+}
+
+model Game {
+  id           String   @id @default(cuid())
+  roomId       String
+  status       String   @default("CREATED")
+  currentRound Int      @default(0)
+  deck         String   @default("[]")     // JSON string of remaining cards
+  state        String   @default("{}")     // JSON string of game state
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  room         Room     @relation(fields: [roomId], references: [id])
+  choices      Choice[]
+  answers      Answer[]
+
+  @@index([roomId])
+}
+
+model Choice {
+  id        String   @id @default(cuid())
+  gameId    String
+  playerId  String?
+  cardId    String?
+  text      String?
+  metadata  String   @default("{}") // JSON string
+  createdAt DateTime @default(now())
+
+  game      Game     @relation(fields: [gameId], references: [id])
+  player    Player?  @relation(fields: [playerId], references: [id])
+
+  answers   Answer[]
+
+  @@index([gameId])
+  @@index([playerId])
+}
+
+model Answer {
+  id        String   @id @default(cuid())
+  gameId    String
+  choiceId  String
+  playerId  String
+  text      String
+  createdAt DateTime @default(now())
+
+  game      Game     @relation(fields: [gameId], references: [id])
+  choice    Choice   @relation(fields: [choiceId], references: [id])
+  player    Player   @relation(fields: [playerId], references: [id])
+
+  @@index([gameId])
+  @@index([choiceId])
+  @@index([playerId])
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  roomId    String
+  playerId  String?
+  text      String
+  type      String   @default("CHAT")
+  meta      String   @default("{}")
+  createdAt DateTime @default(now())
+
+  room      Room     @relation(fields: [roomId], references: [id])
+  player    Player?  @relation(fields: [playerId], references: [id])
+
+  @@index([roomId])
+  @@index([playerId])
+}
+
+model Achievement {
+  id         String   @id @default(cuid())
+  userId     String
+  key        String
+  data       String   @default("{}")
+  achievedAt DateTime @default(now())
+
+  user       User     @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@unique([userId, key])
+}
+
+model Plugin {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  name      String
+  config    String   @default("{}")
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String?
+  data      String   @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([actorId])
+  @@index([entity])
 }

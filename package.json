@@ -5,6 +5,7 @@
   "packageManager": "pnpm@9.12.0",
   "scripts": {
     "dev:all": "turbo run dev --parallel",
+    "dev": "concurrently \"pnpm --filter backend dev\" \"pnpm --filter frontend dev\" -k",
     "dev:frontend": "turbo run dev --filter=frontend",
     "dev:backend": "turbo run dev --filter=backend",
     "build": "turbo run build",
@@ -21,6 +22,7 @@
     "@prisma/client": "5.18.0",
     "@types/jest": "^29.5.12",
     "@types/node": "^20.11.30",
+    "concurrently": "^9.2.1",
     "eslint": "^8.57.0",
     "eslint-config-next": "^14.2.5",
     "husky": "^9.1.6",

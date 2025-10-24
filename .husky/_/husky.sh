@@ -1,4 +1,9 @@
+echo "husky - DEPRECATED
+
+Please remove the following two lines from $0:
+
 #!/usr/bin/env sh
-# No-op compatibility shim for Husky v9 generated hooks.
-# Newer Husky versions recommend using `npx husky-init` and the native hook scripts.
-return 0
+. \"\$(dirname -- \"\$0\")/_/husky.sh\"
+
+They WILL FAIL in v10.0.0
+"

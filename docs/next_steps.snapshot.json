@@ -1,0 +1,14 @@
+{
+  "tasks": [
+    { "id": "backend.auth.register", "title": "POST /api/auth/register (bcrypt)", "status": "TODO", "owner": "member-2" },
+    { "id": "backend.auth.login", "title": "POST /api/auth/login (JWT)", "status": "TODO", "owner": "member-2" },
+    { "id": "backend.auth.refresh", "title": "POST /api/auth/refresh", "status": "TODO", "owner": "member-2" },
+    { "id": "backend.rooms.list", "title": "GET /api/rooms (paged)", "status": "TODO", "owner": "GredesCerber" },
+    { "id": "backend.rooms.create", "title": "POST /api/rooms (create room)", "status": "TODO", "owner": "GredesCerber" },
+    { "id": "frontend.lobby", "title": "Frontend: Lobby page + RoomList", "status": "TODO", "owner": "GredesCerber" },
+    { "id": "frontend.room", "title": "Frontend: Room page (players + chat)", "status": "TODO", "owner": "GredesCerber" },
+    { "id": "gameengine.create", "title": "GameEngine: createGame API", "status": "TODO", "owner": "member-4" },
+    { "id": "gameengine.rollback", "title": "GameEngine: rollbackMove", "status": "TODO", "owner": "member-4" },
+    { "id": "prisma.expand", "title": "Prisma: Add Game/Choice/Answer/Message/AuditLog", "status": "TODO", "owner": "GredesCerber" }
+  ]
+}

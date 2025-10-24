@@ -2,17 +2,51 @@ import { FormEvent, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 
 export default function Register() {
   const { t } = useTranslation('common');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    // @todo: Connect to backend registration endpoint.
-    console.info('register attempt', { email, password, name });
+    setError(null);
+    setLoading(true);
+    try {
+      const backend = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
+      const res = await fetch(`${backend}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, displayName: name })
+      });
+
+      if (res.status === 201) {
+        const data = await res.json();
+        try {
+          if (typeof window !== 'undefined' && data?.accessToken) {
+            localStorage.setItem('accessToken', data.accessToken);
+          }
+        } catch {}
+        router.push('/');
+        return;
+      }
+
+      if (res.status === 409) {
+        setError(t('auth.errors.email_in_use'));
+      } else {
+        const json = await res.json().catch(() => ({}));
+        setError(json.error || t('auth.errors.unknown'));
+      }
+    } catch (err) {
+      setError(String(err));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -55,10 +89,12 @@ export default function Register() {
           className="rounded-md bg-primary px-4 py-2 font-semibold"
           data-testid="register-submit"
           type="submit"
+          disabled={loading}
         >
-          {t('auth.register.submit')}
+          {loading ? t('auth.register.loading') : t('auth.register.submit')}
         </button>
       </form>
+      {error ? <p className="text-red-400">{error}</p> : null}
       <p className="text-sm text-slate-300">
         {t('auth.alreadyHaveAccount')}{' '}
         <Link className="font-semibold text-secondary" href="/auth/login">

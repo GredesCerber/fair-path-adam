@@ -9,9 +9,43 @@ export default function Login() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    // @todo: Wire up to backend auth endpoint.
-    console.info('login attempt', { email, password });
+    setError(null);
+    setLoading(true);
+    try {
+      const backend = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
+      const res = await fetch(`${backend}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+
+      if (res.status === 200) {
+        const data = await res.json();
+        try {
+          if (typeof window !== 'undefined' && data?.accessToken) {
+            localStorage.setItem('accessToken', data.accessToken);
+          }
+        } catch {}
+        // redirect to home
+        window.location.href = '/';
+        return;
+      }
+
+      if (res.status === 401) {
+        setError(t('auth.errors.invalid_credentials') || 'Invalid credentials');
+      } else {
+        const json = await res.json().catch(() => ({}));
+        setError(json.error || t('auth.errors.unknown'));
+      }
+    } catch (err) {
+      setError(String(err));
+    } finally {
+      setLoading(false);
+    }
   };
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   return (
     <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-6 p-8">
@@ -39,10 +73,16 @@ export default function Login() {
             required
           />
         </label>
-        <button className="rounded-md bg-primary px-4 py-2 font-semibold" data-testid="login-submit" type="submit">
-          {t('auth.login.submit')}
+        <button
+          className="rounded-md bg-primary px-4 py-2 font-semibold"
+          data-testid="login-submit"
+          type="submit"
+          disabled={loading}
+        >
+          {loading ? t('auth.login.loading') || 'Loading...' : t('auth.login.submit')}
         </button>
       </form>
+      {error ? <p className="text-red-400">{error}</p> : null}
     </main>
   );
 }

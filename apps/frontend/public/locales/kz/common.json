@@ -5,4 +5,45 @@
     "cta": "Бастау",
     "docs": "Құжаттама"
   }
+  ,
+  "auth": {
+    "login": {
+      "title": "Кіру",
+      "submit": "Кіру",
+      "link": "Кіру"
+    },
+    "register": {
+      "title": "Тіркелу",
+      "submit": "Тіркелу",
+      "loading": "Тіркелу..."
+    },
+    "name": "Аты",
+    "email": "Электрондық пошта",
+    "password": "Құпия сөз",
+    "alreadyHaveAccount": "Есепшотыңыз бар ма?",
+    "errors": {
+      "email_in_use": "Пошта уже қолданыста",
+      "invalid_credentials": "Қате логин немесе құпия сөз",
+      "unknown": "Белгісіз қате"
+    }
+  },
+  "nav": {
+    "rooms": "Бөлмелер",
+    "docs": "Құжаттар",
+    "login": "Кіру",
+    "register": "Тіркелу",
+    "logout": "Шығу"
+  }
+  ,
+  "rooms": {
+    "title": "Бөлмелер",
+    "subtitle": "Бөлмелер құрып, достарыңызбен ойнаңыз",
+    "createRoom": "Бөлме құру",
+    "name": "Атауы",
+    "password": "Құпия сөз",
+    "maxPlayers": "Макс ойыншылар",
+    "participants": "Қатысушылар: {{count}}",
+    "join": "Қосылу",
+    "settings": "Параметрлер"
+  }
 }

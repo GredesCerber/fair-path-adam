@@ -48,9 +48,14 @@ export const Nav = () => {
             </Link>
           </>
         ) : (
-          <button onClick={handleLogout} className="text-sm text-slate-300 hover:text-white">
-            {t('nav.logout')}
-          </button>
+          <>
+            <Link href="/profile" className="text-sm text-slate-300 hover:text-white">
+              {t('nav.profile')}
+            </Link>
+            <button onClick={handleLogout} className="text-sm text-slate-300 hover:text-white">
+              {t('nav.logout')}
+            </button>
+          </>
         )}
       </div>
     </nav>

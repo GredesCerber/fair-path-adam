@@ -2,9 +2,14 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "dist",
-    "rootDir": "src",
+    "rootDir": ".",
+    "rootDirs": ["src", "../../packages/shared/src"],
     "module": "CommonJS",
-    "target": "ES2021"
+    "target": "ES2021",
+    "paths": {
+      "@fairpath/shared": ["../../packages/shared/dist/index.d.ts"],
+      "@fairpath/shared/*": ["../../packages/shared/dist/*"]
+    }
   },
   "include": ["src/**/*"],
   "exclude": ["dist", "node_modules"]

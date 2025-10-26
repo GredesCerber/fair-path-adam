@@ -1,0 +1,761 @@
+import bcrypt from 'bcryptjs';
+import { randomUUID } from 'crypto';
+import type {
+  PlayerState,
+  Room as SharedRoom,
+  RoomConfig,
+  RoomConfigPatch,
+  RoomListItem,
+  RoomParticipantRole,
+  RoomPhase,
+  RoomStatus,
+  RoomStatePayload,
+  RoomTimelineEvent,
+  RoomTimelineEventType,
+  VirtueWeights
+} from '@fairpath/shared';
+import { prisma } from '../lib/prisma';
+import { roomManager } from './roomManager';
+
+const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const ROOM_CODE_LENGTH = Number(process.env.ROOM_CODE_LENGTH ?? 6);
+const SALT_ROUNDS = Number(process.env.SALT_ROUNDS ?? 10);
+
+const DEFAULT_VIRTUE_WEIGHTS: VirtueWeights = {
+  honesty: 1,
+  fairness: 1,
+  responsibility: 1
+};
+
+const DEFAULT_CONFIG: RoomConfig = {
+  minPlayers: 3,
+  maxPlayers: 6,
+  roundLimit: 6,
+  turnTimerSec: 120,
+  voteTimerSec: 60,
+  readyTimerSec: 60,
+  privacy: 'PUBLIC',
+  allowSpectators: false,
+  cardPackIds: [],
+  virtueWeights: DEFAULT_VIRTUE_WEIGHTS,
+  modifiers: [],
+  autoAdvance: true
+};
+
+export type CreateRoomInput = {
+  name: string;
+  hostUserId?: string | null;
+  config?: RoomConfigPatch;
+};
+
+export type JoinRoomInput = {
+  roomId?: string;
+  code?: string;
+  userId: string;
+  displayName?: string | null;
+  password?: string | null;
+  role?: RoomParticipantRole;
+};
+
+export type LeaveRoomInput = {
+  roomId: string;
+  userId: string;
+};
+
+export type ToggleReadyInput = {
+  roomId: string;
+  userId: string;
+  ready: boolean;
+};
+
+export type StartRoomInput = {
+  roomId: string;
+  userId: string;
+};
+
+export type UpdateRoomConfigInput = {
+  roomId: string;
+  userId: string;
+  patch: RoomConfigPatch;
+};
+
+type PlayerSnapshot = {
+  id: string;
+  userId: string;
+  displayName: string;
+  position: number;
+  honesty: number;
+  fairness: number;
+  responsibility: number;
+  reputation: number;
+  status: string;
+  isReady: boolean;
+  joinedAt: Date;
+  lastActiveAt: Date | null;
+};
+
+type HostSummary = { id: string; displayName: string };
+
+type PrismaRoomRecord = {
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+  currentPhase: string | null;
+  currentRound: number;
+  roundLimit: number;
+  currentPlayerId: string | null;
+  minPlayers: number | null;
+  maxPlayers: number | null;
+  turnTimerSec: number | null;
+  voteTimerSec: number | null;
+  readyTimerSec: number | null;
+  allowSpectators: boolean;
+  autoAdvance: boolean;
+  cardPackIds: string;
+  modifiers: string;
+  virtueWeights: string;
+  config: string;
+  isPrivate: boolean;
+  passwordHash: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  hostId: string | null;
+};
+
+type RoomWithRelations = PrismaRoomRecord & {
+  players: PlayerSnapshot[];
+  host: HostSummary | null;
+};
+
+const playerSelect = {
+  select: {
+    id: true,
+    userId: true,
+    displayName: true,
+    position: true,
+    honesty: true,
+    fairness: true,
+    responsibility: true,
+    reputation: true,
+    status: true,
+    isReady: true,
+    joinedAt: true,
+    lastActiveAt: true
+  }
+} as const;
+
+const roomInclude = {
+  players: playerSelect,
+  host: { select: { id: true, displayName: true } }
+} as const;
+
+async function fetchRoomWithRelations(roomId: string): Promise<RoomWithRelations | null> {
+  const room = await prisma.room.findUnique({
+    where: { id: roomId },
+    include: roomInclude
+  });
+
+  return (room as unknown as RoomWithRelations) ?? null;
+}
+
+export async function listRooms(): Promise<RoomListItem[]> {
+  const rooms = (await prisma.room.findMany({
+    include: roomInclude,
+    orderBy: { createdAt: 'desc' }
+  })) as unknown as RoomWithRelations[];
+
+  return rooms.map((room) => serializeRoomListItem(room));
+}
+
+export async function getRoomById(roomId: string): Promise<SharedRoom | null> {
+  const room = await fetchRoomWithRelations(roomId);
+  if (!room) return null;
+  return serializeRoom(room);
+}
+
+export async function getRoomState(roomId: string): Promise<RoomStatePayload | null> {
+  const snapshot = await roomManager.getSnapshot(roomId);
+  if (snapshot) {
+    return snapshot.state;
+  }
+
+  const state = await refreshRoomSnapshot(roomId);
+  return state;
+}
+
+export async function createRoom(input: CreateRoomInput): Promise<SharedRoom> {
+  const { name, hostUserId, config: configPatch } = input;
+  const code = generateRoomCode();
+
+  const baseConfig = mergeConfig(DEFAULT_CONFIG, configPatch ?? {});
+  const password = configPatch?.password ?? null;
+  const passwordHash = password ? await bcrypt.hash(password, SALT_ROUNDS) : null;
+
+  let hostDisplayName: string | undefined;
+  if (hostUserId) {
+    const hostUser = await prisma.user.findUnique({ where: { id: hostUserId }, select: { displayName: true } });
+    hostDisplayName = hostUser?.displayName ?? fallbackHostName(hostUserId);
+  }
+
+  const room = await prisma.room.create({
+    data: {
+      code,
+      name,
+      status: 'LOBBY',
+      currentPhase: 'LOBBY',
+      minPlayers: baseConfig.minPlayers,
+      maxPlayers: baseConfig.maxPlayers,
+      roundLimit: baseConfig.roundLimit,
+      turnTimerSec: baseConfig.turnTimerSec,
+      voteTimerSec: baseConfig.voteTimerSec,
+      readyTimerSec: baseConfig.readyTimerSec,
+      allowSpectators: baseConfig.allowSpectators,
+      autoAdvance: baseConfig.autoAdvance,
+      cardPackIds: JSON.stringify(baseConfig.cardPackIds),
+      modifiers: JSON.stringify(baseConfig.modifiers),
+      virtueWeights: JSON.stringify(baseConfig.virtueWeights),
+      config: JSON.stringify({}),
+      isPrivate: baseConfig.privacy === 'PRIVATE',
+      passwordHash,
+      host: hostUserId ? { connect: { id: hostUserId } } : undefined,
+      players: hostUserId
+        ? {
+            create: {
+              user: { connect: { id: hostUserId } },
+              displayName: hostDisplayName ?? fallbackHostName(hostUserId),
+              status: 'ACTIVE',
+              isReady: true
+            }
+          }
+        : undefined
+    },
+    include: roomInclude
+  });
+
+  const typed = room as unknown as RoomWithRelations;
+  await persistRoomSnapshot(typed);
+  await recordRoomTimelineEvent(typed.id, 'room_created', {
+    createdBy: hostUserId ?? null,
+    hostPlayerId: hostUserId ? typed.players.find((player) => player.userId === hostUserId)?.id ?? null : null,
+    name: typed.name,
+    code: typed.code
+  });
+
+  return serializeRoom(typed);
+}
+
+export async function joinRoom(input: JoinRoomInput): Promise<SharedRoom> {
+  const { roomId, code, userId, displayName, password, role = 'PLAYER' } = input;
+
+  const room = await lookupRoom({ roomId, code });
+  if (!room) {
+    throw withStatus(new Error('room_not_found'), 404);
+  }
+
+  const config = buildRoomConfig(room);
+
+  if (room.passwordHash) {
+    if (!password) {
+      throw withStatus(new Error('password_required'), 403);
+    }
+    const match = await bcrypt.compare(password, room.passwordHash);
+    if (!match) {
+      throw withStatus(new Error('invalid_password'), 403);
+    }
+  }
+
+  if (role === 'SPECTATOR') {
+    if (!config.allowSpectators) {
+      throw withStatus(new Error('spectators_not_allowed'), 403);
+    }
+
+    const refreshedSpectator = await prisma.room.findUnique({ where: { id: room.id }, include: roomInclude });
+    return serializeRoom(refreshedSpectator as unknown as RoomWithRelations);
+  }
+
+  let playerJustCreated = false;
+
+  if (role === 'PLAYER') {
+    const activePlayers = room.players.filter((player: PlayerSnapshot) => player.status !== 'LEFT');
+    if (config.maxPlayers && activePlayers.length >= config.maxPlayers) {
+      throw withStatus(new Error('room_full'), 409);
+    }
+
+    const existingPlayer = room.players.find((player: PlayerSnapshot) => player.userId === userId);
+    if (!existingPlayer) {
+      const user = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
+      const resolvedDisplayName = displayName ?? user?.displayName ?? `Player-${userId.slice(0, 6)}`;
+
+      await prisma.player.create({
+        data: {
+          room: { connect: { id: room.id } },
+          user: { connect: { id: userId } },
+          displayName: resolvedDisplayName,
+          status: 'ACTIVE',
+          isReady: false
+        }
+      });
+      playerJustCreated = true;
+    }
+  }
+
+  const refreshed = await prisma.room.findUnique({
+    where: { id: room.id },
+    include: roomInclude
+  });
+
+  if (!refreshed) {
+    await roomManager.deleteSnapshot(room.id);
+    throw withStatus(new Error('room_not_found'), 404);
+  }
+
+  const typed = refreshed as unknown as RoomWithRelations;
+  await persistRoomSnapshot(typed);
+
+  if (playerJustCreated) {
+    const joinedPlayer = typed.players.find((player) => player.userId === userId);
+    if (joinedPlayer) {
+      await recordRoomTimelineEvent(typed.id, 'player_joined', {
+        playerId: joinedPlayer.id,
+        userId,
+        displayName: joinedPlayer.displayName
+      });
+    }
+  }
+
+  return serializeRoom(typed);
+}
+
+export async function leaveRoom(input: LeaveRoomInput): Promise<SharedRoom | null> {
+  const { roomId, userId } = input;
+
+  const player = await prisma.player.findFirst({ where: { roomId, userId } });
+  if (!player) {
+    return getRoomById(roomId);
+  }
+
+  await prisma.player.delete({ where: { id: player.id } });
+
+  const room = await prisma.room.findUnique({ where: { id: roomId } });
+  if (room && room.hostId === userId) {
+    const nextHost = await prisma.player.findFirst({ where: { roomId }, orderBy: { joinedAt: 'asc' } });
+    await prisma.room.update({
+      where: { id: roomId },
+      data: {
+        host: nextHost ? { connect: { id: nextHost.userId } } : { disconnect: true }
+      }
+    });
+  }
+
+  const refreshed = await fetchRoomWithRelations(roomId);
+  if (!refreshed) {
+    await roomManager.deleteSnapshot(roomId);
+    return null;
+  }
+
+  await persistRoomSnapshot(refreshed);
+  await recordRoomTimelineEvent(roomId, 'player_left', {
+    playerId: player.id,
+    userId: player.userId,
+    displayName: player.displayName
+  });
+
+  return serializeRoom(refreshed);
+}
+
+export async function toggleReady(input: ToggleReadyInput): Promise<SharedRoom> {
+  const { roomId, userId, ready } = input;
+  const player = await prisma.player.findFirst({ where: { roomId, userId } });
+
+  if (!player) {
+    throw withStatus(new Error('player_not_found'), 404);
+  }
+
+  await prisma.player.update({ where: { id: player.id }, data: { isReady: ready } });
+  const room = await fetchRoomWithRelations(roomId);
+  if (!room) {
+    await roomManager.deleteSnapshot(roomId);
+    throw withStatus(new Error('room_not_found'), 404);
+  }
+
+  await persistRoomSnapshot(room);
+  return serializeRoom(room);
+}
+
+export async function startRoom(input: StartRoomInput): Promise<SharedRoom> {
+  const { roomId, userId } = input;
+
+  const room = await prisma.room.findUnique({ where: { id: roomId }, include: roomInclude });
+
+  if (!room) {
+    throw withStatus(new Error('room_not_found'), 404);
+  }
+
+  if (room.hostId !== userId) {
+    throw withStatus(new Error('forbidden'), 403);
+  }
+
+  const previousPhase = mapRoomPhase(room.currentPhase);
+  const config = buildRoomConfig(room);
+  const readyPlayers = room.players.filter((player: PlayerSnapshot) => player.isReady || player.userId === room.hostId);
+
+  if (readyPlayers.length < config.minPlayers) {
+    throw withStatus(new Error('not_enough_ready_players'), 409);
+  }
+
+  const nextPlayerId = readyPlayers[0]?.id ?? room.players[0]?.id ?? null;
+
+  await prisma.room.update({
+    where: { id: roomId },
+    data: {
+      status: 'IN_GAME',
+      currentPhase: 'PROMPT',
+      currentRound: 1,
+      currentPlayerId: nextPlayerId
+    }
+  });
+
+  await prisma.player.updateMany({ where: { roomId }, data: { isReady: false } });
+
+  const refreshed = await fetchRoomWithRelations(roomId);
+  if (!refreshed) {
+    await roomManager.deleteSnapshot(roomId);
+    throw withStatus(new Error('room_not_found'), 404);
+  }
+
+  await persistRoomSnapshot(refreshed);
+  await recordRoomTimelineEvent(roomId, 'phase_changed', {
+    from: previousPhase,
+    to: 'PROMPT',
+    triggeredBy: userId,
+    round: 1,
+    nextPlayerId
+  });
+  return serializeRoom(refreshed);
+}
+
+export async function updateRoomConfig(input: UpdateRoomConfigInput): Promise<SharedRoom> {
+  const { roomId, userId, patch } = input;
+
+  const room = await prisma.room.findUnique({ where: { id: roomId }, include: roomInclude });
+  if (!room) {
+    throw withStatus(new Error('room_not_found'), 404);
+  }
+
+  if (room.hostId !== userId) {
+    throw withStatus(new Error('forbidden'), 403);
+  }
+
+  const baseConfig = buildRoomConfig(room);
+  const merged = mergeConfig(baseConfig, patch);
+
+  if (merged.minPlayers > merged.maxPlayers) {
+    throw withStatus(new Error('invalid_player_limits'), 422);
+  }
+
+  const updateData: {
+    minPlayers: number;
+    maxPlayers: number;
+    roundLimit: number;
+    turnTimerSec: number;
+    voteTimerSec: number;
+    readyTimerSec: number;
+    allowSpectators: boolean;
+    autoAdvance: boolean;
+    cardPackIds: string;
+    modifiers: string;
+    virtueWeights: string;
+    isPrivate: boolean;
+    config: string;
+    passwordHash?: string | null;
+  } = {
+    minPlayers: merged.minPlayers,
+    maxPlayers: merged.maxPlayers,
+    roundLimit: merged.roundLimit,
+    turnTimerSec: merged.turnTimerSec,
+    voteTimerSec: merged.voteTimerSec,
+    readyTimerSec: merged.readyTimerSec,
+    allowSpectators: merged.allowSpectators,
+    autoAdvance: merged.autoAdvance,
+    cardPackIds: JSON.stringify(merged.cardPackIds),
+    modifiers: JSON.stringify(merged.modifiers),
+    virtueWeights: JSON.stringify(merged.virtueWeights),
+    isPrivate: merged.privacy === 'PRIVATE',
+    config: JSON.stringify({})
+  };
+
+  if (patch && Object.prototype.hasOwnProperty.call(patch, 'password')) {
+    updateData.passwordHash = patch.password ? await bcrypt.hash(patch.password, SALT_ROUNDS) : null;
+  }
+
+  const metaUpdate: { name?: string } = {};
+  if (patch && typeof patch.name === 'string' && patch.name.trim().length > 0) {
+    metaUpdate.name = patch.name.trim().slice(0, 64);
+  }
+
+  await prisma.room.update({ where: { id: roomId }, data: { ...metaUpdate, ...updateData } });
+  const refreshed = await fetchRoomWithRelations(roomId);
+  if (!refreshed) {
+    await roomManager.deleteSnapshot(roomId);
+    throw withStatus(new Error('room_not_found'), 404);
+  }
+
+  await persistRoomSnapshot(refreshed);
+  return serializeRoom(refreshed);
+}
+
+function serializeRoomListItem(room: RoomWithRelations): RoomListItem {
+  const config = buildRoomConfig(room);
+  const status = mapRoomStatus(room.status);
+  return {
+    id: room.id,
+    code: room.code,
+    name: room.name,
+    status,
+    phase: mapRoomPhase(room.currentPhase),
+    playersCount: room.players.filter((player: PlayerSnapshot) => player.status !== 'LEFT').length,
+    maxPlayers: room.maxPlayers,
+    isPrivate: config.privacy === 'PRIVATE',
+    hostDisplayName: room.host?.displayName ?? null,
+    updatedAt: room.updatedAt.toISOString()
+  };
+}
+
+function serializeRoom(room: RoomWithRelations): SharedRoom {
+  const config = buildRoomConfig(room);
+
+  return {
+    id: room.id,
+    code: room.code,
+    name: room.name,
+    hostId: room.hostId,
+    host: room.host ? { id: room.host.id, displayName: room.host.displayName } : null,
+    status: mapRoomStatus(room.status),
+    phase: mapRoomPhase(room.currentPhase),
+    createdAt: room.createdAt.toISOString(),
+    updatedAt: room.updatedAt.toISOString(),
+    currentRound: room.currentRound,
+    roundLimit: room.roundLimit,
+    currentPlayerId: room.currentPlayerId,
+    maxPlayers: room.maxPlayers,
+    minPlayers: room.minPlayers,
+    isPrivate: config.privacy === 'PRIVATE',
+    allowSpectators: config.allowSpectators,
+    autoAdvance: config.autoAdvance,
+    config,
+  players: room.players.map((player: PlayerSnapshot) => serializePlayer(player, room.hostId))
+  };
+}
+
+async function persistRoomSnapshot(room: RoomWithRelations): Promise<void> {
+  const state = buildRoomState(room);
+  await roomManager.saveSnapshot(room.id, state);
+}
+
+async function refreshRoomSnapshot(roomId: string): Promise<RoomStatePayload | null> {
+  const room = await fetchRoomWithRelations(roomId);
+  if (!room) {
+    await roomManager.deleteSnapshot(roomId);
+    return null;
+  }
+
+  const state = buildRoomState(room);
+  await roomManager.saveSnapshot(room.id, state);
+  return state;
+}
+
+function buildRoomState(room: RoomWithRelations): RoomStatePayload {
+  const timeline = roomManager.getTimeline(room.id);
+  const lastEventId = timeline.length > 0 ? timeline[timeline.length - 1].id : `${room.updatedAt.getTime()}`;
+
+  return {
+    room: serializeRoom(room),
+    timers: roomManager.getTimerState(room.id),
+    timeline,
+    lastEventId
+  };
+}
+
+function serializePlayer(player: PlayerSnapshot, hostId?: string | null): PlayerState {
+  return {
+    id: player.id,
+    userId: player.userId,
+    displayName: player.displayName,
+    position: player.position ?? 0,
+    honestyPoints: player.honesty ?? 0,
+    fairnessPoints: player.fairness ?? 0,
+    responsibilityPoints: player.responsibility ?? 0,
+    reputationPoints: player.reputation ?? 0,
+    status: mapPlayerStatus(player.status),
+    isHost: Boolean(hostId && player.userId === hostId),
+    isReady: player.isReady,
+    joinedAt: player.joinedAt.toISOString(),
+    lastActiveAt: player.lastActiveAt?.toISOString() ?? null,
+    socketId: undefined
+  };
+}
+
+function buildRoomConfig(room: PrismaRoomRecord): RoomConfig {
+  const parsedVirtueWeights = safeParseJSON<VirtueWeights>(room.virtueWeights, DEFAULT_VIRTUE_WEIGHTS);
+  const cardPackIds = safeParseJSON<string[]>(room.cardPackIds, []);
+  const modifiers = safeParseJSON<string[]>(room.modifiers, []);
+  const base: RoomConfig = {
+    minPlayers: room.minPlayers ?? DEFAULT_CONFIG.minPlayers,
+    maxPlayers: room.maxPlayers ?? DEFAULT_CONFIG.maxPlayers,
+    roundLimit: room.roundLimit ?? DEFAULT_CONFIG.roundLimit,
+    turnTimerSec: room.turnTimerSec ?? DEFAULT_CONFIG.turnTimerSec,
+    voteTimerSec: room.voteTimerSec ?? DEFAULT_CONFIG.voteTimerSec,
+    readyTimerSec: room.readyTimerSec ?? DEFAULT_CONFIG.readyTimerSec,
+    privacy: room.isPrivate ? 'PRIVATE' : 'PUBLIC',
+    allowSpectators: room.allowSpectators,
+    cardPackIds,
+    virtueWeights: parsedVirtueWeights,
+    modifiers,
+    autoAdvance: room.autoAdvance ?? DEFAULT_CONFIG.autoAdvance
+  };
+
+  const configOverrides = safeParseJSON<Partial<RoomConfig>>(room.config, {});
+  return mergeConfig(base, configOverrides);
+}
+
+function mergeConfig(base: RoomConfig, patch: Partial<RoomConfigPatch | RoomConfig>): RoomConfig {
+  if (!patch || typeof patch !== 'object') {
+    return { ...base };
+  }
+
+  const { password: _password, name: _name, ...rest } = patch as Partial<RoomConfigPatch> & Partial<RoomConfig>;
+  const next: RoomConfig = {
+    ...base,
+    ...(rest as Partial<RoomConfig>)
+  } as RoomConfig;
+
+  if (rest.cardPackIds) {
+    next.cardPackIds = [...new Set(rest.cardPackIds)];
+  }
+
+  if (rest.virtueWeights) {
+    next.virtueWeights = {
+      honesty: rest.virtueWeights.honesty ?? base.virtueWeights.honesty,
+      fairness: rest.virtueWeights.fairness ?? base.virtueWeights.fairness,
+      responsibility: rest.virtueWeights.responsibility ?? base.virtueWeights.responsibility
+    };
+  }
+
+  if (rest.modifiers) {
+    next.modifiers = [...new Set(rest.modifiers)];
+  }
+
+  if (typeof rest.privacy !== 'undefined') {
+    next.privacy = rest.privacy;
+  }
+
+  return next;
+}
+
+function mapRoomStatus(status: string): RoomStatus {
+  switch (status) {
+    case 'IN_GAME':
+    case 'IN_PROGRESS':
+      return 'IN_GAME';
+    case 'PAUSED':
+      return 'PAUSED';
+    case 'FINISHED':
+    case 'ARCHIVED':
+      return 'FINISHED';
+    default:
+      return 'LOBBY';
+  }
+}
+
+function mapRoomPhase(phase: string | null | undefined): RoomPhase {
+  switch (phase) {
+    case 'MATCHMAKING':
+    case 'PROMPT':
+    case 'RESPONSE_REVIEW':
+    case 'SCORING':
+    case 'ADVANCE':
+    case 'FINISHED':
+      return phase;
+    default:
+      return 'LOBBY';
+  }
+}
+
+function mapPlayerStatus(status: string | null | undefined): PlayerState['status'] {
+  if (status === 'DISCONNECTED' || status === 'LEFT') {
+    return status;
+  }
+  return 'ACTIVE';
+}
+
+function safeParseJSON<T>(value: string | null | undefined, fallback: T): T {
+  if (!value) return fallback;
+  try {
+    const parsed = JSON.parse(value);
+    return parsed ?? fallback;
+  } catch (error) {
+    return fallback;
+  }
+}
+
+async function lookupRoom({ roomId, code }: { roomId?: string; code?: string | null }): Promise<RoomWithRelations | null> {
+  if (roomId) {
+    const result = await prisma.room.findUnique({ where: { id: roomId }, include: roomInclude });
+    return (result as unknown as RoomWithRelations) ?? null;
+  }
+  if (code) {
+    const result = await prisma.room.findUnique({ where: { code: code.toUpperCase() }, include: roomInclude });
+    return (result as unknown as RoomWithRelations) ?? null;
+  }
+  return null;
+}
+
+function generateRoomCode(): string {
+  let code = '';
+  for (let i = 0; i < ROOM_CODE_LENGTH; i += 1) {
+    code += ROOM_CODE_ALPHABET[Math.floor(Math.random() * ROOM_CODE_ALPHABET.length)];
+  }
+  return code;
+}
+
+function fallbackHostName(hostUserId: string) {
+  return `Host-${hostUserId.slice(0, 5)}`;
+}
+
+function withStatus<T extends Error>(error: T, statusCode: number) {
+  return Object.assign(error, { statusCode });
+}
+
+async function recordRoomTimelineEvent(
+  roomId: string,
+  type: RoomTimelineEventType,
+  payload: Record<string, unknown>
+): Promise<void> {
+  try {
+    const event = createTimelineEvent(type, payload);
+    await roomManager.appendTimelineEvent(roomId, event);
+  } catch (error) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.error(`[roomService] failed to append timeline event for room ${roomId}`, error);
+    }
+  }
+}
+
+function createTimelineEvent(type: RoomTimelineEventType, payload: Record<string, unknown>): RoomTimelineEvent {
+  return {
+    id: `${Date.now()}-${randomUUID()}`,
+    type,
+    createdAt: new Date().toISOString(),
+    payload
+  };
+}
+
+function sanitizeConfigPatchForTimeline(patch: RoomConfigPatch): Record<string, unknown> {
+  if (!patch || typeof patch !== 'object') {
+    return {};
+  }
+
+  const { password, ...rest } = patch;
+  return { ...rest };
+}

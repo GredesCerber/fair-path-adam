@@ -4,13 +4,13 @@
     "description": "Проходи испытания, делай выборы и укрепляй ценности справедливости.",
     "cta": "Начать",
     "docs": "Документация"
-  }
-  ,
+  },
   "nav": {
     "rooms": "Комнаты",
     "docs": "Документы",
     "login": "Войти",
     "register": "Регистрация",
+    "profile": "Профиль",
     "logout": "Выйти"
   },
   "auth": {
@@ -33,8 +33,7 @@
       "invalid_credentials": "Неверные учетные данные",
       "unknown": "Неизвестная ошибка"
     }
-  }
-  ,
+  },
   "rooms": {
     "title": "Комнаты",
     "subtitle": "Создавайте комнаты и играйте с друзьями",
@@ -44,6 +43,86 @@
     "maxPlayers": "Макс. игроков",
     "participants": "Участников: {{count}}",
     "join": "Войти",
-    "settings": "Настройки"
+    "settings": "Настройки",
+    "errors": {
+      "authRequired": "Войдите в систему, чтобы создавать комнаты",
+      "unauthorized": "Не хватает прав для создания комнаты"
+    }
+  },
+  "profile": {
+    "title": "Личный кабинет",
+    "subtitle": "Настройте профиль и следите за прогрессом",
+    "loading": "Загружаем профиль...",
+    "general": {
+      "title": "Основная информация",
+      "displayName": "Отображаемое имя",
+      "nickname": "Игровой ник",
+      "nicknamePlaceholder": "Например, Aдал_Азамат",
+      "avatarUrl": "Ссылка на аватар",
+      "ageCategory": "Возрастная категория",
+      "ageUnset": "Не указывать",
+      "bio": "О себе",
+      "save": "Сохранить",
+      "saving": "Сохраняем..."
+    },
+    "stats": {
+      "title": "Статистика",
+      "level": "Уровень",
+      "gamesPlayed": "Игр сыграно",
+      "gamesWon": "Игр выиграно",
+      "roundsPlayed": "Раундов сыграно",
+      "honestyPoints": "Очки честности",
+      "fairnessPoints": "Очки справедливости",
+      "responsibilityPoints": "Очки ответственности",
+      "reputation": "Репутация",
+      "experience": "Опыт"
+    },
+    "email": {
+      "title": "Смена почты",
+      "address": "Новый e-mail",
+      "currentPassword": "Текущий пароль",
+      "save": "Обновить почту",
+      "saving": "Обновляем..."
+    },
+    "password": {
+      "title": "Смена пароля",
+      "current": "Текущий пароль",
+      "new": "Новый пароль",
+      "confirm": "Подтвердите пароль",
+      "save": "Обновить пароль",
+      "saving": "Обновляем..."
+    },
+    "ageLabels": {
+      "CHILD": "Детский",
+      "TEEN": "Подросток",
+      "YOUNG_ADULT": "Юный взрослый",
+      "ADULT": "Взрослый",
+      "SENIOR": "Старший"
+    },
+    "messages": {
+      "saved": "Профиль обновлён",
+      "emailUpdated": "Почта изменена",
+      "passwordUpdated": "Пароль обновлён",
+      "authRequired": "Авторизуйтесь, чтобы продолжить"
+    },
+    "errors": {
+      "saveFailed": "Не удалось сохранить изменения",
+      "nickname_taken": "Такой ник уже занят",
+      "email_in_use": "Такая почта уже используется",
+      "display_name_required": "Имя не может быть пустым",
+      "nickname_too_short": "Ник должен содержать минимум 3 символа",
+      "bio_too_long": "Максимум 600 символов",
+      "invalid_age_category": "Укажите корректную категорию",
+      "email_and_password_required": "Нужны email и текущий пароль",
+      "invalid_password": "Неверный пароль",
+      "same_email": "Почта не изменилась",
+      "password_required": "Укажите пароли",
+      "password_too_short": "Пароль должен быть не короче 8 символов",
+      "passwordMismatch": "Пароли не совпадают",
+      "load_failed": "Не удалось загрузить профиль",
+      "unauthorized": "Нет доступа",
+      "not_authenticated": "Требуется авторизация",
+      "user_not_found": "Пользователь не найден"
+    }
   }
 }

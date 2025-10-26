@@ -1,80 +1,153 @@
 import { Router } from 'express';
-import { PrismaClient } from '@prisma/client';
-import bcrypt from 'bcryptjs';
+import type { RoomConfigPatch } from '@fairpath/shared';
+import { requireAuth } from '../middleware/auth';
+import {
+  createRoom,
+  getRoomById,
+  getRoomState,
+  joinRoom,
+  leaveRoom,
+  listRooms,
+  startRoom,
+  toggleReady,
+  updateRoomConfig,
+  type CreateRoomInput,
+  type JoinRoomInput,
+} from '../services/roomService';
+import snapshotsRouter from './snapshots';
 
-const prisma = new PrismaClient();
 const router = Router();
 
-function makeCode(len = 6) {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let s = '';
-  for (let i = 0; i < len; i++) s += chars[Math.floor(Math.random() * chars.length)];
-  return s;
-}
-
-// Create a room
-router.post('/', async (req, res, next) => {
+router.get('/', async (_req, res, next) => {
   try {
-    const { name, password, maxPlayers, hostId } = req.body as {
-      name?: string;
-      password?: string | null;
-      maxPlayers?: number | null;
-      hostId?: string | null;
-    };
+    const rooms = await listRooms();
+    res.json({ rooms });
+  } catch (error) {
+    next(error);
+  }
+});
 
-    if (!name) return res.status(400).json({ error: 'name required' });
+router.get('/:roomId', requireAuth, async (req, res, next) => {
+  try {
+    const room = await getRoomById(req.params.roomId);
+    if (!room) {
+      return res.status(404).json({ error: 'room_not_found' });
+    }
+    res.json({ room });
+  } catch (error) {
+    next(error);
+  }
+});
 
-    const code = makeCode();
+router.get('/:roomId/state', requireAuth, async (req, res, next) => {
+  try {
+    const state = await getRoomState(req.params.roomId);
+    if (!state) {
+      return res.status(404).json({ error: 'room_not_found' });
+    }
+    res.json({ state });
+  } catch (error) {
+    next(error);
+  }
+});
 
-    let passwordHash: string | undefined = undefined;
-    if (password) {
-      const rounds = Number(process.env.SALT_ROUNDS ?? 10);
-      passwordHash = await bcrypt.hash(String(password), rounds);
+router.post('/', requireAuth, async (req, res, next) => {
+  try {
+    const { name, config } = req.body as Partial<CreateRoomInput> & { config?: RoomConfigPatch };
+
+    if (!name) {
+      return res.status(400).json({ error: 'name required' });
     }
 
-    const room = await prisma.room.create({
-      data: {
-        code,
-        name,
-        passwordHash: passwordHash ?? undefined,
-        maxPlayers: typeof maxPlayers === 'number' ? maxPlayers : undefined,
-        isPrivate: !!password,
-        hostId: hostId ?? undefined
-      }
+    const room = await createRoom({
+      name,
+      config,
+      hostUserId: req.user?.id ?? null,
     });
 
-    return res.status(201).json({ room });
-  } catch (err) {
-    next(err);
+    res.status(201).json({ room });
+  } catch (error) {
+    next(error);
   }
 });
 
-// List rooms (simple)
-router.get('/', async (req, res, next) => {
+router.post('/:roomId/join', requireAuth, async (req, res, next) => {
   try {
-    const rooms = await prisma.room.findMany({
-      include: { players: true, host: { select: { id: true, displayName: true } } },
-      orderBy: { createdAt: 'desc' }
+    const { code, displayName, password, role } = req.body as Partial<JoinRoomInput>;
+
+    if (!req.params.roomId && !code) {
+      return res.status(400).json({ error: 'room identifier required' });
+    }
+
+    const room = await joinRoom({
+      roomId: req.params.roomId,
+      code,
+      displayName: displayName ?? null,
+      password: password ?? null,
+      role: role ?? 'PLAYER',
+      userId: req.user!.id,
     });
 
-    // strip sensitive fields
-    const out = rooms.map((r) => ({
-      id: r.id,
-      code: r.code,
-      name: r.name,
-      status: r.status,
-      createdAt: r.createdAt,
-      updatedAt: r.updatedAt,
-      maxPlayers: r.maxPlayers,
-      isPrivate: r.isPrivate,
-      players: r.players.map((p) => ({ id: p.id, displayName: p.displayName })),
-      host: r.host ? { id: r.host.id, displayName: r.host.displayName } : null
-    }));
-
-    return res.json({ rooms: out });
-  } catch (err) {
-    next(err);
+    res.status(200).json({ room });
+  } catch (error: any) {
+    if (typeof error.statusCode === 'number') {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
+    next(error);
   }
 });
+
+router.post('/:roomId/leave', requireAuth, async (req, res, next) => {
+  try {
+    const room = await leaveRoom({ roomId: req.params.roomId, userId: req.user!.id });
+    res.status(200).json({ room });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/:roomId/ready', requireAuth, async (req, res, next) => {
+  try {
+    const { ready } = req.body as { ready?: boolean };
+    if (typeof ready !== 'boolean') {
+      return res.status(400).json({ error: 'ready flag required' });
+    }
+
+    const room = await toggleReady({ roomId: req.params.roomId, userId: req.user!.id, ready });
+    res.status(200).json({ room });
+  } catch (error: any) {
+    if (typeof error.statusCode === 'number') {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
+    next(error);
+  }
+});
+
+router.post('/:roomId/start', requireAuth, async (req, res, next) => {
+  try {
+    const room = await startRoom({ roomId: req.params.roomId, userId: req.user!.id });
+    res.status(200).json({ room });
+  } catch (error: any) {
+    if (typeof error.statusCode === 'number') {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
+    next(error);
+  }
+});
+
+router.post('/:roomId/config', requireAuth, async (req, res, next) => {
+  try {
+    const patch = req.body as RoomConfigPatch;
+    const room = await updateRoomConfig({ roomId: req.params.roomId, userId: req.user!.id, patch });
+    res.status(200).json({ room });
+  } catch (error: any) {
+    if (typeof error.statusCode === 'number') {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
+    next(error);
+  }
+});
+
+router.use('/:roomId/snapshots', snapshotsRouter);
 
 export default router;

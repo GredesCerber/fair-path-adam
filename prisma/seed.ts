@@ -1,56 +1,75 @@
 /// <reference types="node" />
 
-import { readFile } from "fs/promises";
-import path from "path";
+import { readFile } from 'fs/promises';
+import path from 'path';
 
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
 async function seedCards() {
-  const cardsFilePath = path.resolve(process.cwd(), "prisma", "data", "cards.seed.json");
-  const raw = await readFile(cardsFilePath, "utf-8");
+  const cardsFilePath = path.resolve(process.cwd(), 'prisma', 'data', 'cards.seed.json');
+  const raw = await readFile(cardsFilePath, 'utf-8');
   const cards = JSON.parse(raw) as Array<{
     title: string;
-    description: string;
-    category?: string;
-    type?: string;
-    effects?: Array<Record<string, unknown>>;
+    prompt: string;
+    category: string;
+    locale?: string;
+    difficulty?: number;
+    tags?: string[];
+    impact?: {
+      honesty?: number;
+      fairness?: number;
+      responsibility?: number;
+    };
     pluginKey?: string | null;
+    payload?: Record<string, unknown>;
   }>;
 
   if (!Array.isArray(cards) || cards.length === 0) {
-    console.warn("No cards found in seed file, skipping card seeding.");
+    console.warn('No cards found in seed file, skipping card seeding.');
     return;
   }
 
   for (const card of cards) {
+    const locale = (card.locale ?? 'ru').toLowerCase();
+    const tags = Array.isArray(card.tags) ? card.tags.join(',') : '';
+    const impactHonesty = card.impact?.honesty ?? 0;
+    const impactFairness = card.impact?.fairness ?? 0;
+    const impactResponsibility = card.impact?.responsibility ?? 0;
+    const payload = card.payload ?? {};
+    const category = card.category.toUpperCase();
+
     await prisma.card.upsert({
       where: {
         title_locale: {
           title: card.title,
-          locale: "ru",
+          locale,
         },
       },
       create: {
         title: card.title,
-        body: card.description,
-        locale: "ru",
+        body: card.prompt,
+        locale,
+        category,
+        difficulty: card.difficulty ?? 1,
         pluginKey: card.pluginKey ?? null,
-        tags: card.category ? card.category.toLowerCase() : "",
-        payload: JSON.stringify({
-          type: card.type ?? "event",
-          effects: card.effects ?? [],
-        }),
+        tags,
+        impactHonesty,
+        impactFairness,
+        impactResponsibility,
+        payload: JSON.stringify(payload),
       },
       update: {
-        body: card.description,
+        body: card.prompt,
+        category,
+        difficulty: card.difficulty ?? 1,
         pluginKey: card.pluginKey ?? null,
-        tags: card.category ? card.category.toLowerCase() : "",
-        payload: JSON.stringify({
-          type: card.type ?? "event",
-          effects: card.effects ?? [],
-        }),
+        tags,
+        impactHonesty,
+        impactFairness,
+        impactResponsibility,
+        payload: JSON.stringify(payload),
       },
     });
   }
@@ -64,7 +83,7 @@ async function main() {
 
 main()
   .catch((error) => {
-    console.error("Prisma seed failed", error);
+    console.error('Prisma seed failed', error);
     process.exitCode = 1;
   })
   .finally(async () => {

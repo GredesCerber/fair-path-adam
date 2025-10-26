@@ -12,8 +12,7 @@
     "lint": "turbo run lint",
     "test": "turbo run test",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
-    "prepare": "husky install",
-    "postinstall": "husky install",
+  "prepare": "node scripts/postinstall.js",
     "husky:install": "husky install",
     "db:seed": "pnpm prisma db seed"
   },
@@ -23,8 +22,9 @@
     "@types/jest": "^29.5.12",
     "@types/node": "^20.11.30",
     "concurrently": "^9.2.1",
-    "eslint": "^8.57.0",
-    "eslint-config-next": "^14.2.5",
+  "eslint": "^8.57.0",
+  "eslint-config-next": "^14.2.5",
+  "eslint-config-prettier": "^9.1.0",
     "husky": "^9.1.6",
     "jest": "^29.7.0",
     "lint-staged": "^15.2.10",
@@ -44,7 +44,5 @@
       "eslint --fix"
     ]
   },
-  "dependencies": {
-    "pnpm": "^10.19.0"
-  }
+  "dependencies": {}
 }

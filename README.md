@@ -12,11 +12,11 @@ FairPathAdam — это обучающая интерактивная игра, 
 Run these commands in PowerShell from repository root to start local development:
 
 ```pwsh
-pnpm install
-# Start backend + frontend in one terminal (uses concurrently)
-pnpm -w dev
+npm install           # prepares pnpm via Corepack and Husky hooks
+pnpm install          # installs all workspace dependencies
+pnpm run dev:all      # starts backend + frontend with Turbo in parallel
 
-# Or run per-package in separate terminals:
+# Optional: run individual packages in separate terminals
 pnpm --filter backend dev
 pnpm --filter frontend dev
 

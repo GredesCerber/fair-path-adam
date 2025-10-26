@@ -1,11 +1,9 @@
+import './config/env';
 import http from 'http';
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import { registerRoutes } from './routes';
 import { registerSocketServer } from './socket/server';
-
-dotenv.config();
 
 const app = express();
 app.use(cors({ origin: process.env.FRONTEND_URL ?? 'http://localhost:3000', credentials: true }));

@@ -5,7 +5,19 @@
     "baseUrl": ".",
     "allowJs": true,
     "incremental": true,
-    "isolatedModules": true
+    "isolatedModules": true,
+    "paths": {
+      "@fairpath/shared": ["../../packages/shared/src/index.ts"],
+      "@fairpath/shared/*": ["../../packages/shared/src/*"],
+      "@fairpath/game-engine": ["../../packages/game-engine/src"],
+      "@fairpath/game-engine/*": ["../../packages/game-engine/src/*"],
+      "@fairpath/ui": ["../../packages/ui/src/index.ts"],
+      "@fairpath/ui/*": ["../../packages/ui/src/*"],
+      "@fairpath/plugins": ["../../packages/plugins/src/index.ts"],
+      "@fairpath/plugins/*": ["../../packages/plugins/src/*"],
+      "@fairpath/example-plugin": ["../../packages/plugins/example-plugin/src/index.ts"],
+      "@fairpath/example-plugin/*": ["../../packages/plugins/example-plugin/src/*"]
+    }
   },
   "include": [
     "next-env.d.ts",

@@ -4,8 +4,7 @@
     "description": "Сынақтардан өтіп, әділ шешімдер қабылдап, адалдықты нығайт.",
     "cta": "Бастау",
     "docs": "Құжаттама"
-  }
-  ,
+  },
   "auth": {
     "login": {
       "title": "Кіру",
@@ -22,7 +21,7 @@
     "password": "Құпия сөз",
     "alreadyHaveAccount": "Есепшотыңыз бар ма?",
     "errors": {
-      "email_in_use": "Пошта уже қолданыста",
+      "email_in_use": "Бұл пошта пайдаланылуда",
       "invalid_credentials": "Қате логин немесе құпия сөз",
       "unknown": "Белгісіз қате"
     }
@@ -32,9 +31,9 @@
     "docs": "Құжаттар",
     "login": "Кіру",
     "register": "Тіркелу",
+    "profile": "Профиль",
     "logout": "Шығу"
-  }
-  ,
+  },
   "rooms": {
     "title": "Бөлмелер",
     "subtitle": "Бөлмелер құрып, достарыңызбен ойнаңыз",
@@ -44,6 +43,86 @@
     "maxPlayers": "Макс ойыншылар",
     "participants": "Қатысушылар: {{count}}",
     "join": "Қосылу",
-    "settings": "Параметрлер"
+    "settings": "Параметрлер",
+    "errors": {
+      "authRequired": "Бөлме құру үшін жүйеге кіріңіз",
+      "unauthorized": "Құқық жеткіліксіз"
+    }
+  },
+  "profile": {
+    "title": "Жеке кабинет",
+    "subtitle": "Профильді реттеп, прогресті қадағалаңыз",
+    "loading": "Профиль жүктелуде...",
+    "general": {
+      "title": "Негізгі мәліметтер",
+      "displayName": "Көрсетілетін аты",
+      "nickname": "Ойыншы никі",
+      "nicknamePlaceholder": "Мысалы, Adal_Azamat",
+      "avatarUrl": "Аватар сілтемесі",
+      "ageCategory": "Жас санаты",
+      "ageUnset": "Көрсетпеу",
+      "bio": "Өзіңіз туралы",
+      "save": "Сақтау",
+      "saving": "Сақталуда..."
+    },
+    "stats": {
+      "title": "Статистика",
+      "level": "Деңгей",
+      "gamesPlayed": "Ойналған ойындар",
+      "gamesWon": "Жеңістер",
+      "roundsPlayed": "Раундтар",
+      "honestyPoints": "Адалдық ұпайы",
+      "fairnessPoints": "Әділдік ұпайы",
+      "responsibilityPoints": "Жауапкершілік ұпайы",
+      "reputation": "Бедел",
+      "experience": "Тәжірибе"
+    },
+    "email": {
+      "title": "Поштаны өзгерту",
+      "address": "Жаңа e-mail",
+      "currentPassword": "Қазіргі құпия сөз",
+      "save": "Поштаны жаңарту",
+      "saving": "Жаңартылуда..."
+    },
+    "password": {
+      "title": "Құпия сөзді өзгерту",
+      "current": "Қазіргі құпия сөз",
+      "new": "Жаңа құпия сөз",
+      "confirm": "Құпия сөзді қайталау",
+      "save": "Құпия сөзді жаңарту",
+      "saving": "Жаңартылуда..."
+    },
+    "ageLabels": {
+      "CHILD": "Бала",
+      "TEEN": "Жасөспірім",
+      "YOUNG_ADULT": "Жас ересек",
+      "ADULT": "Ересек",
+      "SENIOR": "Қарт"
+    },
+    "messages": {
+      "saved": "Профиль жаңартылды",
+      "emailUpdated": "Пошта өзгертілді",
+      "passwordUpdated": "Құпия сөз жаңартылды",
+      "authRequired": "Жалғастыру үшін жүйеге кіріңіз"
+    },
+    "errors": {
+      "saveFailed": "Сақтау кезінде қате болды",
+      "nickname_taken": "Бұл ник бос емес",
+      "email_in_use": "Бұл пошта пайдаланылуда",
+      "display_name_required": "Аты бос болмауы тиіс",
+      "nickname_too_short": "Ник кемінде 3 таңба болуы керек",
+      "bio_too_long": "Ең көбі 600 таңба",
+      "invalid_age_category": "Дұрыс санатты таңдаңыз",
+      "email_and_password_required": "E-mail және ағымдағы құпия сөз қажет",
+      "invalid_password": "Құпия сөз қате",
+      "same_email": "Пошта өзгерген жоқ",
+      "password_required": "Құпия сөздерді толтырыңыз",
+      "password_too_short": "Құпия сөз кемінде 8 таңба",
+      "passwordMismatch": "Құпия сөздер сәйкес емес",
+      "load_failed": "Профильді жүктеу мүмкін болмады",
+      "unauthorized": "Қол жеткізу жоқ",
+      "not_authenticated": "Авторизация қажет",
+      "user_not_found": "Пайдаланушы табылмады"
+    }
   }
 }

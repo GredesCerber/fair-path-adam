@@ -13,11 +13,13 @@
     "@fairpath/game-engine": "workspace:*",
     "@fairpath/plugins": "workspace:*",
     "@fairpath/shared": "workspace:*",
-  "@prisma/client": "5.18.0",
+    "@prisma/client": "5.18.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
+    "ioredis": "^5.8.2",
     "jsonwebtoken": "^9.0.2",
+    "redlock": "5.0.0-beta.2",
     "socket.io": "^4.7.5"
   },
   "devDependencies": {
@@ -27,7 +29,7 @@
     "@types/jsonwebtoken": "^9.0.6",
     "@types/node": "^20.11.30",
     "bcryptjs": "^2.4.3",
-  "prisma": "5.18.0",
+    "prisma": "5.18.0",
     "ts-node": "^10.9.2",
     "tslib": "^2.6.3",
     "tsx": "^4.17.0",

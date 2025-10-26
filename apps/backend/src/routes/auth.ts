@@ -1,9 +1,17 @@
 import type { Request, Response, NextFunction } from 'express';
 import { Router } from 'express';
 import jwt from 'jsonwebtoken';
+import type { SignOptions } from 'jsonwebtoken';
+import { requireAuth } from '../middleware/auth';
 import { createUser, authenticateUser } from '../services/authService';
 
 const router = Router();
+
+function signAccessToken(payload: { sub: string; email: string }) {
+  const jwtSecret = process.env.JWT_SECRET ?? 'dev-secret';
+  const expiresIn = (process.env.JWT_EXPIRES_IN ?? '7d') as SignOptions['expiresIn'];
+  return jwt.sign(payload, jwtSecret, { expiresIn });
+}
 
 router.post('/register', async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -12,12 +20,10 @@ router.post('/register', async (req: Request, res: Response, next: NextFunction)
       return res.status(400).json({ error: 'email and password are required' });
     }
 
-    const user = await createUser({ email, password, displayName });
+  const user = await createUser({ email, password, displayName });
+  const token = signAccessToken({ sub: user.id, email: user.email });
 
-    const jwtSecret = process.env.JWT_SECRET ?? 'dev-secret';
-    const token = jwt.sign({ sub: user.id, email: user.email }, jwtSecret, { expiresIn: '7d' });
-
-    return res.status(201).json({ user, accessToken: token });
+  return res.status(201).json({ user, accessToken: token });
   } catch (err: any) {
     if (err.message?.includes('Email already in use')) {
       return res.status(409).json({ error: 'email_in_use' });
@@ -38,13 +44,18 @@ router.post('/login', async (req: Request, res: Response, next: NextFunction) =>
       return res.status(401).json({ error: 'invalid_credentials' });
     }
 
-    const jwtSecret = process.env.JWT_SECRET ?? 'dev-secret';
-    const token = jwt.sign({ sub: user.id, email: user.email }, jwtSecret, { expiresIn: '7d' });
+    const token = signAccessToken({ sub: user.id, email: user.email });
 
     return res.status(200).json({ user, accessToken: token });
   } catch (err) {
     next(err);
   }
+});
+
+router.post('/refresh', requireAuth, (req: Request, res: Response) => {
+  const user = req.user!;
+  const token = signAccessToken({ sub: user.id, email: user.email });
+  return res.status(200).json({ accessToken: token });
 });
 
 export default router;

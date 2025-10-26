@@ -1,13 +1,33 @@
-import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
-
-const prisma = new PrismaClient();
+import { prisma } from '../lib/prisma';
 
 export type CreateUserInput = {
   email: string;
   password: string;
   displayName?: string;
 };
+
+export const userProfileSelect = {
+  id: true,
+  email: true,
+  displayName: true,
+  nickname: true,
+  avatarUrl: true,
+  bio: true,
+  ageCategory: true,
+  level: true,
+  experiencePoints: true,
+  gamesPlayed: true,
+  gamesWon: true,
+  roundsPlayed: true,
+  honestyPoints: true,
+  fairnessPoints: true,
+  responsibilityPoints: true,
+  reputation: true,
+  lastLoginAt: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
 
 export async function createUser(input: CreateUserInput) {
   const { email, password, displayName } = input;
@@ -20,20 +40,16 @@ export async function createUser(input: CreateUserInput) {
   const saltRounds = Number(process.env.SALT_ROUNDS ?? 10);
   const passwordHash = await bcrypt.hash(password, saltRounds);
 
+  const resolvedDisplayName = (displayName ?? email.split('@')[0]).trim();
+
   const user = await prisma.user.create({
     data: {
       email,
       passwordHash,
-      displayName: displayName ?? email.split('@')[0],
+      displayName: resolvedDisplayName,
+      nickname: null,
     },
-    select: {
-      id: true,
-      email: true,
-      displayName: true,
-      honestyPoints: true,
-      reputation: true,
-      createdAt: true,
-    },
+    select: userProfileSelect,
   });
 
   return user;
@@ -46,13 +62,11 @@ export async function authenticateUser(email: string, password: string) {
   const match = await bcrypt.compare(password, user.passwordHash || '');
   if (!match) return null;
 
-  // return a minimal user view (no passwordHash)
-  return {
-    id: user.id,
-    email: user.email,
-    displayName: user.displayName,
-    honestyPoints: user.honestyPoints,
-    reputation: user.reputation,
-    createdAt: user.createdAt
-  };
+  const updated = await prisma.user.update({
+    where: { id: user.id },
+    data: { lastLoginAt: new Date() },
+    select: userProfileSelect,
+  });
+
+  return updated;
 }

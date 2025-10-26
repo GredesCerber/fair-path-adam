@@ -8,7 +8,7 @@ describe('GameEngine', () => {
       code: 'ABCD',
       name: 'Test Room',
       hostId: 'player-1',
-      status: 'OPEN',
+      status: 'LOBBY',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       players: []

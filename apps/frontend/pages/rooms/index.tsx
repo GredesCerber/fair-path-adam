@@ -19,8 +19,8 @@ export default function Rooms() {
 
   async function loadRooms() {
     try {
-      const backend = process.env.NEXT_PUBLIC_BACKEND_URL ?? '';
-      const url = backend ? `${backend}/api/rooms` : `/api/rooms`;
+      const backend = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
+      const url = `${backend}/api/rooms`;
       const res = await fetch(url);
       if (!res.ok) throw new Error('failed to load rooms');
       const json = await res.json();
@@ -39,12 +39,26 @@ export default function Rooms() {
     setError(null);
     setLoading(true);
     try {
-      const backend = process.env.NEXT_PUBLIC_BACKEND_URL ?? '';
-      const url = backend ? `${backend}/api/rooms` : `/api/rooms`;
+      const accessToken = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+      if (!accessToken) {
+        setError(t('rooms.errors.authRequired') || 'Авторизуйтесь, чтобы создавать комнаты');
+        setLoading(false);
+        return;
+      }
+
+  const backend = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
+  const url = `${backend}/api/rooms`;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      headers.Authorization = `Bearer ${accessToken}`;
+      const payload = {
+        name: name || defaultRoomName,
+        password: password || null,
+        maxPlayers: maxPlayers || null,
+      };
       const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name || defaultRoomName, password: password || null, maxPlayers: maxPlayers || null })
+        headers,
+        body: JSON.stringify(payload)
       });
 
       if (res.status === 201) {
@@ -55,7 +69,11 @@ export default function Rooms() {
       }
 
       const json = await res.json().catch(() => ({}));
-      setError(json.error || 'Failed to create room');
+      if (res.status === 401) {
+        setError(t('rooms.errors.unauthorized') || 'Не хватает прав для создания комнаты');
+      } else {
+        setError(json.error || 'Failed to create room');
+      }
     } catch (err) {
       setError(String(err));
     } finally {

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth';
-import { createSnapshot, listSnapshots } from '../services/snapshotService';
+import { createSnapshot, listSnapshots, restoreSnapshot } from '../services/snapshotService';
 
 const snapshotsRouter = Router({ mergeParams: true });
 
@@ -38,6 +38,19 @@ snapshotsRouter.post('/', requireAuth, async (req, res, next) => {
 
     res.status(201).json({ snapshot });
   } catch (error) {
+    next(error);
+  }
+});
+
+snapshotsRouter.post('/:snapshotId/restore', requireAuth, async (req, res, next) => {
+  try {
+    const { roomId, snapshotId } = req.params as { roomId: string; snapshotId: string };
+    const result = await restoreSnapshot({ roomId, snapshotId, userId: req.user!.id });
+    res.status(200).json(result);
+  } catch (error: any) {
+    if (typeof error?.statusCode === 'number') {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
     next(error);
   }
 });

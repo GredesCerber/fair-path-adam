@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslation } from 'next-i18next';
 import { useEffect, useState } from 'react';
@@ -26,8 +27,16 @@ export const Nav = () => {
   return (
     <nav className="mx-auto flex max-w-5xl items-center justify-between p-4">
       <div className="flex items-center gap-4">
-        <Link href="/" className="font-bold text-lg">
-          FairPathAdam
+        <Link href="/" className="group flex items-center gap-3 font-bold text-lg">
+          <Image
+            src="/logo_1.svg"
+            alt={t('nav.logoAlt')}
+            width={40}
+            height={40}
+            priority
+            className="transition-transform duration-150 group-hover:scale-105"
+          />
+          <span>FairPathAdam</span>
         </Link>
         <Link href="/rooms" className="text-sm text-slate-300 hover:text-white">
           {t('nav.rooms')}

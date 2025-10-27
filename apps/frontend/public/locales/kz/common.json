@@ -5,6 +5,18 @@
     "cta": "Бастау",
     "docs": "Құжаттама"
   },
+  "nav": {
+    "rooms": "Бөлмелер",
+    "docs": "Құжаттар",
+    "login": "Кіру",
+    "register": "Тіркелу",
+    "profile": "Профиль",
+    "logout": "Шығу",
+    "logoAlt": "FairPathAdam — логотипі"
+  },
+  "layout": {
+    "footer": "FairPathAdam © {{year}}. Барлық құқықтар қорғалған."
+  },
   "auth": {
     "login": {
       "title": "Кіру",
@@ -26,27 +38,139 @@
       "unknown": "Белгісіз қате"
     }
   },
-  "nav": {
-    "rooms": "Бөлмелер",
-    "docs": "Құжаттар",
-    "login": "Кіру",
-    "register": "Тіркелу",
-    "profile": "Профиль",
-    "logout": "Шығу"
-  },
   "rooms": {
     "title": "Бөлмелер",
     "subtitle": "Бөлмелер құрып, достарыңызбен ойнаңыз",
     "createRoom": "Бөлме құру",
     "name": "Атауы",
     "password": "Құпия сөз",
-    "maxPlayers": "Макс ойыншылар",
+    "maxPlayers": "Макс. ойыншылар",
     "participants": "Қатысушылар: {{count}}",
     "join": "Қосылу",
     "settings": "Параметрлер",
+    "defaults": {
+      "newRoomName": "Adal bastau"
+    },
+    "form": {
+      "passwordOptional": "Құпия сөз (міндетті емес)",
+      "maxPlayersOptional": "Макс. ойыншылар (міндетті емес)"
+    },
+    "actions": {
+      "create": "Бөлме құру",
+      "creating": "Құрылуда...",
+      "cancel": "Болдырмау",
+      "ready": "Дайынмын",
+      "unready": "Дайын емеспін",
+      "updatingReady": "Жаңартылуда...",
+      "start": "Ойынды бастау",
+      "starting": "Басталуда...",
+  "startDisabledTooltip": "Қосымша дайын ойыншылар керек"
+    },
+    "labels": {
+      "status": {
+        "LOBBY": "Лобби",
+        "IN_GAME": "Ойын жүріп жатыр",
+        "PAUSED": "Үзіліс",
+        "FINISHED": "Аяқталды"
+      },
+      "private": "Жеке",
+      "host": "Хост: {{name}}",
+      "noData": "—",
+      "readyCount": "Дайын: {{ready}} / {{total}}"
+    },
+    "alerts": {
+      "adminSettingsPlaceholder": "Әкімші параметрлері (плейсхолдер)"
+    },
     "errors": {
       "authRequired": "Бөлме құру үшін жүйеге кіріңіз",
-      "unauthorized": "Құқық жеткіліксіз"
+      "unauthorized": "Құқық жеткіліксіз",
+      "authRequiredManage": "Бөлмені басқару үшін авторизация қажет",
+      "authRequiredCreate": "Бөлме құру үшін авторизация қажет",
+      "notEnoughReadyPlayers": "Бастау үшін дайын ойыншылар жеткіліксіз",
+      "hostOnlyStart": "Тек хост ойынды бастай алады",
+      "startFailed": "Ойынды бастау мүмкін болмады",
+      "updateReadyFailed": "Дайындықты жаңарту мүмкін болмады",
+      "createFailed": "Бөлме құру мүмкін болмады",
+      "authUnavailable": "Бұл ортада авторизация қолжетімсіз",
+      "generic": "Қате: {{message}}"
+    }
+  },
+  "lobby": {
+    "title": "Бөлме {{code}}",
+    "hostBadge": "Хост",
+    "waiting": "Екінші тараптың қосылуын күтеміз..."
+  },
+  "chat": {
+    "you": "Сіз",
+    "placeholder": "Хабарлама жазыңыз...",
+    "send": "Жіберу"
+  },
+  "roomOverview": {
+    "title": "Бөлме шолуы",
+    "statusLabel": "Күйі:",
+    "phaseLabel": "Фаза:",
+    "hostLabel": "Хост: {{name}}",
+    "timers": {
+      "ready": "Дайындық",
+      "turn": "Кезек",
+      "vote": "Дауыс"
+    },
+    "status": {
+      "LOBBY": "Лобби",
+      "IN_GAME": "Ойын",
+      "PAUSED": "Үзіліс",
+      "FINISHED": "Аяқталды"
+    },
+    "phase": {
+      "LOBBY": "Лобби",
+      "PROMPT": "Жағдай",
+      "RESPONSE_REVIEW": "Талқылау",
+      "SCORING": "Ұпай санау",
+      "ADVANCE": "Келесі кезең",
+      "FINISHED": "Қорытынды"
+    },
+    "timeline": {
+      "latest": "Соңғы оқиға",
+      "empty": "Әзірге оқиғалар тіркелмеді."
+    }
+  },
+  "timeline": {
+    "title": "Оқиғалар таспасы",
+    "loading": "Жүктелуде...",
+    "empty": "Әзірге оқиғалар жоқ — ойыншыларды шақырыңыз немесе бөлме параметрлерін өзгертіңіз.",
+    "events": {
+      "room_created": "Бөлме құрылды",
+      "player_joined": "Ойыншы қосылды",
+      "player_left": "Ойыншы бөлмеден шықты",
+      "phase_changed": "Фаза өзгерді",
+  "config_updated": "Параметрлер жаңартылды",
+      "response_submitted": "Жауап жіберілді",
+      "vote_submitted": "Дауыс жіберілді",
+      "score_applied": "Ұпай берілді",
+      "room_finished": "Бөлме аяқталды",
+      "snapshot_restored": "Снапшот қалпына келтірілді",
+      "round_finished": "Раунд аяқталды",
+      "room_paused": "Бөлме үзілісте",
+      "room_resumed": "Бөлме жалғасты"
+    },
+    "payload": {
+      "keys": {},
+      "empty": "—",
+      "unknown": "[нысан]"
+    }
+  },
+  "votingPanel": {
+    "stateLabel": "Күйі: {{state}}",
+    "states": {
+      "IDLE": "Күту",
+      "VOTING": "Дауыс беру",
+      "CLOSED": "Жабық"
+    },
+    "noVotes": "Әзірге дауыстар жоқ.",
+    "choiceArrow": "→ {{choice}}",
+    "actions": {
+      "approve": "Қолдаймын",
+      "reject": "Қарсымын"
     }
   },
   "profile": {

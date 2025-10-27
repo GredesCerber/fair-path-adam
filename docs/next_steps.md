@@ -14,18 +14,24 @@
 
 - [DONE] Подготовить `.github/copilot-instructions.md` с кратким обзором архитектуры, правил разработки и команд
   - Ответственный: GitHub Copilot
-- [IN-PROGRESS] Провести аудит репозитория и сформировать предложения по первым улучшениям
+- [DONE] Провести аудит репозитория и сформировать предложения по первым улучшениям
   - Ответственный: GitHub Copilot
-- [IN-PROGRESS] Разобраться с ошибками API: регистрация/логин и создание комнаты не отрабатывают
+  - Итог: см. `docs/repo_audit_2025-10-27.md`
+- [DONE] Разобраться с ошибками API: регистрация/логин и создание комнаты не отрабатывают
   - Ответственный: GitHub Copilot
+  - Итог: исправлено извлечение JWT из cookies и добавлен парсер urlencoded запросов
 - [DONE] Реализовать backend: аутентификация (JWT + bcrypt), роуты для создания/присоединения к комнате, endpoints для карточек и снимков игры
   - Ответственный: member-2
 - [DONE] Расширить Prisma schema — добавить модели Game, Choice, Answer, Message, Achievement, Plugin, AuditLog; подготовить миграцию и проверить совместимость с SQLite/PG
   - Ответственный: GredesCerber
 - [IN-PROGRESS] RoomManager + Redis integration — персистентные снимки комнат и распределённые блокировки
   - Ответственный: member-3
-- [TODO] Черновик API контракта для Socket.IO событий (room/game lifecycle, ошибки)
+- [DONE] Черновик API контракта для Socket.IO событий (room/game lifecycle, ошибки)
   - Ответственный: member-2
+  - Итог: черновик `docs/socket_api_contract.md`
+- [DONE] Создать `docs/api_overview.md` с описанием REST + Socket каналов
+  - Ответственный: GitHub Copilot
+  - Итог: разделы по REST и ссылка на Socket события в `docs/api_overview.md`
 - [TODO] Согласовать с UX прототип экрана голосования (мобильный + desktop)
   - Ответственный: member-4
 - [IN-PROGRESS] Привести `docs/next_steps.md` к единому стилю и актуализировать backlog
@@ -43,7 +49,7 @@
   - Ответственный: member-2
 - [TODO] Настроить Storybook для `packages/ui` и задокументировать базовые компоненты
   - Ответственный: GredesCerber
-- [TODO] Подготовить план нагрузочного тестирования (10/25/50 одновременных комнат)
+- [TODO] Подготовить план нагрузочного тестирования (10/25/50 одновременных комнат) ### вроде не нужно
   - Ответственный: команда
 
 ### Инфраструктура и DevOps
@@ -87,19 +93,19 @@
   - Ответственный: GredesCerber
 - [IN-PROGRESS] Сценарии join/leave/kick/promote host
   - Ответственный: GredesCerber
-- [IN-PROGRESS] Snapshot endpoints: `saveSnapshot`, `listSnapshots`, `restoreSnapshot`
+- [DONE] Snapshot endpoints: `saveSnapshot`, `listSnapshots`, `restoreSnapshot`
   - Ответственный: GredesCerber
   - Подзадачи:
     - [DONE] `saveSnapshot` (создание snapshot через `POST /:roomId/snapshots`)
     - [DONE] `listSnapshots` (`GET /:roomId/snapshots`)
-    - [TODO] `restoreSnapshot`
-- [IN-PROGRESS] Room lifecycle endpoints: `startRound`, `endRound`, `pause`, `resume`
+    - [DONE] `restoreSnapshot` (`POST /:roomId/snapshots/:snapshotId/restore`)
+- [DONE] Room lifecycle endpoints: `startRound`, `endRound`, `pause`, `resume`
   - Ответственный: GredesCerber
   - Подзадачи:
     - [DONE] `startRound` (`POST /:roomId/start`)
-    - [TODO] `endRound`
-    - [TODO] `pause`
-    - [TODO] `resume`
+    - [DONE] `endRound`
+    - [DONE] `pause`
+    - [DONE] `resume`
 - [TODO] Socket handshake с токеном (JWT) и проверкой прав
   - Ответственный: member-2
 - [TODO] Socket события: `room:join`, `room:leave`, `game:start`, `move:submit`, `vote:submit`, `move:apply`, `move:rollback` c ack/error handling
@@ -127,13 +133,23 @@
   - Подзадачи:
     - [DONE] Список комнат с SSR и навигацией в игру
     - [DONE] Форма создания комнаты (REST `/api/rooms`)
-    - [TODO] Кнопка старта для хоста и управление статусами готовности
+    - [DONE] Кнопка старта для хоста и управление статусами готовности
 - [IN-PROGRESS] Страница комнаты: чат, список игроков, настройки, правила
   - Ответственный: GredesCerber
   - Подзадачи:
     - [DONE] Вывод списка игроков, хоста и таймеров комнаты
     - [IN-PROGRESS] Интеграция чата и управления настройками
     - [TODO] Отображение правил/сценария игры
+- [IN-PROGRESS] Локализация интерфейса (RU/KZ через i18next)
+  - Ответственный: GitHub Copilot
+  - Подзадачи:
+    - [DONE] Локализовать компоненты Layout/Nav/Chat/Lobby и добавить ключи в `common.json`
+    - [DONE] Синхронизировать ключи RoomOverview/Timeline/VotingPanel и страницы комнат в RU/KZ `common.json`
+- [IN-PROGRESS] Аудит стандартов фронтенда и обновление документации по i18n/код-стайл
+  - Ответственный: GitHub Copilot
+  - Подзадачи:
+    - [TODO] Проверить компоненты и страницы на соответствие i18n, типизации и стилю
+    - [TODO] Расширить `docs/` инструкциями по локализации и фронтенд-стандартам
 - [TODO] Игровой экран «Путь Адал Азамата»: PromptCard, ResponseForm, ReviewPanel, ScoreTracker, Notifications
   - Ответственный: GredesCerber
 - [IN-PROGRESS] Socket клиент: менеджер соединения, backoff, typed events, обработка reconnect
@@ -217,6 +233,8 @@
   - Ответственный: GredesCerber
 - [TODO] Разделить `docs/backlog/` на тематические файлы и связать с этим трекером
   - Ответственный: GredesCerber
+- [DONE] Создать базовый логотип (SVG)
+  - Ответственный: GitHub Copilot
 
 ### Автоматизация и агенты
 
@@ -354,7 +372,7 @@
   { "id": "gameengine.create", "title": "GameEngine: createSession & phases для \"Путь Адал Азамата\"", "status": "TODO", "owner": "member-4" },
   { "id": "prisma.expand", "title": "Prisma schema expansion (Game/Choice/Answer/Message/Achievement/Plugin/AuditLog)", "status": "DONE", "owner": "GredesCerber" },
   { "id": "seeds.expand", "title": "Seeds: карточки-ситуации, demo users/rooms", "status": "TODO", "owner": "member-2" },
-    { "id": "docs.api_overview", "title": "Создать docs/api_overview.md", "status": "TODO", "owner": "GitHub Copilot" }
+  { "id": "docs.api_overview", "title": "Создать docs/api_overview.md", "status": "DONE", "owner": "GitHub Copilot" }
   ]
 }
 ```

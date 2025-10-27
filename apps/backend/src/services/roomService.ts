@@ -73,6 +73,21 @@ export type StartRoomInput = {
   userId: string;
 };
 
+export type EndRoundInput = {
+  roomId: string;
+  userId: string;
+};
+
+export type PauseRoomInput = {
+  roomId: string;
+  userId: string;
+};
+
+export type ResumeRoomInput = {
+  roomId: string;
+  userId: string;
+};
+
 export type UpdateRoomConfigInput = {
   roomId: string;
   userId: string;
@@ -435,6 +450,170 @@ export async function startRoom(input: StartRoomInput): Promise<SharedRoom> {
   return serializeRoom(refreshed);
 }
 
+export async function endRound(input: EndRoundInput): Promise<SharedRoom> {
+  const { roomId, userId } = input;
+
+  const room = await prisma.room.findUnique({ where: { id: roomId }, include: roomInclude });
+  if (!room) {
+    throw withStatus(new Error('room_not_found'), 404);
+  }
+
+  if (room.hostId !== userId) {
+    throw withStatus(new Error('forbidden'), 403);
+  }
+
+  const status = mapRoomStatus(room.status);
+  if (status === 'LOBBY') {
+    throw withStatus(new Error('round_not_started'), 409);
+  }
+
+  const previousPhase = mapRoomPhase(room.currentPhase);
+  const previousRound = room.currentRound ?? 1;
+  const config = buildRoomConfig(room);
+
+  const activePlayers = room.players
+    .filter((player: PlayerSnapshot) => player.status !== 'LEFT')
+    .sort((a, b) => {
+      if (a.position !== b.position) {
+        return a.position - b.position;
+      }
+      return a.joinedAt.getTime() - b.joinedAt.getTime();
+    });
+
+  let nextPlayerId: string | null = null;
+  if (activePlayers.length > 0) {
+    const currentIndex = room.currentPlayerId
+      ? activePlayers.findIndex((player) => player.id === room.currentPlayerId)
+      : -1;
+    const nextIndex = currentIndex >= 0 ? (currentIndex + 1) % activePlayers.length : 0;
+    nextPlayerId = activePlayers[nextIndex]?.id ?? null;
+  }
+
+  const nextRoundNumber = previousRound + 1;
+  const willFinish = nextRoundNumber > config.roundLimit;
+
+  await prisma.room.update({
+    where: { id: roomId },
+    data: {
+      status: willFinish ? 'FINISHED' : 'IN_GAME',
+      currentPhase: willFinish ? 'FINISHED' : 'PROMPT',
+      currentRound: willFinish ? config.roundLimit : nextRoundNumber,
+      currentPlayerId: willFinish ? null : nextPlayerId
+    }
+  });
+
+  roomManager.clearAllTimers(roomId);
+
+  const refreshed = await fetchRoomWithRelations(roomId);
+  if (!refreshed) {
+    await roomManager.deleteSnapshot(roomId);
+    throw withStatus(new Error('room_not_found'), 404);
+  }
+
+  await persistRoomSnapshot(refreshed);
+
+  await recordRoomTimelineEvent(roomId, 'round_finished', {
+    round: previousRound,
+    triggeredBy: userId,
+    nextRound: willFinish ? null : nextRoundNumber,
+    nextPlayerId: willFinish ? null : nextPlayerId
+  });
+
+  if (willFinish) {
+    await recordRoomTimelineEvent(roomId, 'room_finished', {
+      triggeredBy: userId,
+      roundsPlayed: config.roundLimit
+    });
+  } else {
+    await recordRoomTimelineEvent(roomId, 'phase_changed', {
+      from: previousPhase,
+      to: 'PROMPT',
+      triggeredBy: userId,
+      round: nextRoundNumber,
+      nextPlayerId
+    });
+  }
+
+  return serializeRoom(refreshed);
+}
+
+export async function pauseRoom(input: PauseRoomInput): Promise<SharedRoom> {
+  const { roomId, userId } = input;
+
+  const room = await prisma.room.findUnique({ where: { id: roomId }, include: roomInclude });
+  if (!room) {
+    throw withStatus(new Error('room_not_found'), 404);
+  }
+
+  if (room.hostId !== userId) {
+    throw withStatus(new Error('forbidden'), 403);
+  }
+
+  const status = mapRoomStatus(room.status);
+  if (status === 'PAUSED') {
+    const typed = room as unknown as RoomWithRelations;
+    await persistRoomSnapshot(typed);
+    return serializeRoom(typed);
+  }
+
+  if (status !== 'IN_GAME') {
+    throw withStatus(new Error('room_not_active'), 409);
+  }
+
+  await prisma.room.update({ where: { id: roomId }, data: { status: 'PAUSED' } });
+  roomManager.clearAllTimers(roomId);
+
+  const refreshed = await fetchRoomWithRelations(roomId);
+  if (!refreshed) {
+    await roomManager.deleteSnapshot(roomId);
+    throw withStatus(new Error('room_not_found'), 404);
+  }
+
+  await persistRoomSnapshot(refreshed);
+  await recordRoomTimelineEvent(roomId, 'room_paused', {
+    triggeredBy: userId,
+    phase: mapRoomPhase(refreshed.currentPhase),
+    round: refreshed.currentRound
+  });
+
+  return serializeRoom(refreshed);
+}
+
+export async function resumeRoom(input: ResumeRoomInput): Promise<SharedRoom> {
+  const { roomId, userId } = input;
+
+  const room = await prisma.room.findUnique({ where: { id: roomId }, include: roomInclude });
+  if (!room) {
+    throw withStatus(new Error('room_not_found'), 404);
+  }
+
+  if (room.hostId !== userId) {
+    throw withStatus(new Error('forbidden'), 403);
+  }
+
+  const status = mapRoomStatus(room.status);
+  if (status !== 'PAUSED') {
+    throw withStatus(new Error('room_not_paused'), 409);
+  }
+
+  await prisma.room.update({ where: { id: roomId }, data: { status: 'IN_GAME' } });
+
+  const refreshed = await fetchRoomWithRelations(roomId);
+  if (!refreshed) {
+    await roomManager.deleteSnapshot(roomId);
+    throw withStatus(new Error('room_not_found'), 404);
+  }
+
+  await persistRoomSnapshot(refreshed);
+  await recordRoomTimelineEvent(roomId, 'room_resumed', {
+    triggeredBy: userId,
+    phase: mapRoomPhase(refreshed.currentPhase),
+    round: refreshed.currentRound
+  });
+
+  return serializeRoom(refreshed);
+}
+
 export async function updateRoomConfig(input: UpdateRoomConfigInput): Promise<SharedRoom> {
   const { roomId, userId, patch } = input;
 
@@ -508,16 +687,26 @@ export async function updateRoomConfig(input: UpdateRoomConfigInput): Promise<Sh
 function serializeRoomListItem(room: RoomWithRelations): RoomListItem {
   const config = buildRoomConfig(room);
   const status = mapRoomStatus(room.status);
+  const activePlayers = room.players.filter((player: PlayerSnapshot) => player.status !== 'LEFT');
+  const readyPlayers = activePlayers.filter(
+    (player: PlayerSnapshot) => player.isReady || (room.hostId && player.userId === room.hostId)
+  );
+  const readyThreshold = config.minPlayers ?? activePlayers.length;
   return {
     id: room.id,
     code: room.code,
     name: room.name,
     status,
     phase: mapRoomPhase(room.currentPhase),
-    playersCount: room.players.filter((player: PlayerSnapshot) => player.status !== 'LEFT').length,
+    playersCount: activePlayers.length,
     maxPlayers: room.maxPlayers,
+    minPlayers: config.minPlayers,
     isPrivate: config.privacy === 'PRIVATE',
+    hostId: room.hostId,
     hostDisplayName: room.host?.displayName ?? null,
+    readyCount: readyPlayers.length,
+    readyThreshold,
+    isReadyToStart: status === 'LOBBY' && readyPlayers.length >= readyThreshold && activePlayers.length >= readyThreshold,
     updatedAt: room.updatedAt.toISOString()
   };
 }

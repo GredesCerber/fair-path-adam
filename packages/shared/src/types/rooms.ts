@@ -10,8 +10,13 @@ export interface RoomListItem {
   phase?: RoomPhase;
   playersCount: number;
   maxPlayers?: number | null;
+  minPlayers?: number | null;
   isPrivate: boolean;
+  hostId?: string | null;
   hostDisplayName?: string | null;
+  readyCount?: number;
+  readyThreshold?: number;
+  isReadyToStart?: boolean;
   updatedAt: string;
 }
 
@@ -85,7 +90,11 @@ export type RoomTimelineEventType =
   | 'response_submitted'
   | 'vote_submitted'
   | 'score_applied'
-  | 'room_finished';
+  | 'room_finished'
+  | 'snapshot_restored'
+  | 'round_finished'
+  | 'room_paused'
+  | 'room_resumed';
 
 export interface RoomTimerInfo {
   startedAt: string;

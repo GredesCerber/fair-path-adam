@@ -3,11 +3,14 @@ import type { RoomConfigPatch } from '@fairpath/shared';
 import { requireAuth } from '../middleware/auth';
 import {
   createRoom,
+  endRound,
   getRoomById,
   getRoomState,
   joinRoom,
   leaveRoom,
   listRooms,
+  pauseRoom,
+  resumeRoom,
   startRoom,
   toggleReady,
   updateRoomConfig,
@@ -126,6 +129,42 @@ router.post('/:roomId/ready', requireAuth, async (req, res, next) => {
 router.post('/:roomId/start', requireAuth, async (req, res, next) => {
   try {
     const room = await startRoom({ roomId: req.params.roomId, userId: req.user!.id });
+    res.status(200).json({ room });
+  } catch (error: any) {
+    if (typeof error.statusCode === 'number') {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
+    next(error);
+  }
+});
+
+router.post('/:roomId/end', requireAuth, async (req, res, next) => {
+  try {
+    const room = await endRound({ roomId: req.params.roomId, userId: req.user!.id });
+    res.status(200).json({ room });
+  } catch (error: any) {
+    if (typeof error.statusCode === 'number') {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
+    next(error);
+  }
+});
+
+router.post('/:roomId/pause', requireAuth, async (req, res, next) => {
+  try {
+    const room = await pauseRoom({ roomId: req.params.roomId, userId: req.user!.id });
+    res.status(200).json({ room });
+  } catch (error: any) {
+    if (typeof error.statusCode === 'number') {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
+    next(error);
+  }
+});
+
+router.post('/:roomId/resume', requireAuth, async (req, res, next) => {
+  try {
+    const room = await resumeRoom({ roomId: req.params.roomId, userId: req.user!.id });
     res.status(200).json({ room });
   } catch (error: any) {
     if (typeof error.statusCode === 'number') {

@@ -1,7 +1,7 @@
 {
   "home": {
-    "title": "FairPathAdam — путь честности",
-    "description": "Проходи испытания, делай выборы и укрепляй ценности справедливости.",
+    "title": "FairPathAdam - путь честности",
+    "description": "Проходи испытания, делай выбор и развивай ценности справедливости.",
     "cta": "Начать",
     "docs": "Документация"
   },
@@ -11,7 +11,11 @@
     "login": "Войти",
     "register": "Регистрация",
     "profile": "Профиль",
-    "logout": "Выйти"
+    "logout": "Выйти",
+    "logoAlt": "Логотип FairPathAdam"
+  },
+  "layout": {
+    "footer": "FairPathAdam © {{year}}. Все права защищены."
   },
   "auth": {
     "login": {
@@ -44,9 +48,129 @@
     "participants": "Участников: {{count}}",
     "join": "Войти",
     "settings": "Настройки",
+    "defaults": {
+      "newRoomName": "Адал старт"
+    },
+    "form": {
+      "passwordOptional": "Пароль (необязательно)",
+      "maxPlayersOptional": "Макс. игроков (необязательно)"
+    },
+    "actions": {
+      "create": "Создать комнату",
+      "creating": "Создаем...",
+      "cancel": "Отмена",
+      "ready": "Я готов",
+      "unready": "Снять готовность",
+      "updatingReady": "Обновляем...",
+      "start": "Запустить игру",
+      "starting": "Запуск...",
+      "startDisabledTooltip": "Нужно больше готовых игроков"
+    },
+    "labels": {
+      "status": {
+        "LOBBY": "Лобби",
+        "IN_GAME": "Идет игра",
+        "PAUSED": "Пауза",
+        "FINISHED": "Завершена"
+      },
+      "private": "Приватная",
+      "host": "Хост: {{name}}",
+      "noData": "-",
+      "readyCount": "Готовы: {{ready}} / {{total}}"
+    },
+    "alerts": {
+      "adminSettingsPlaceholder": "Администраторские настройки (заглушка)"
+    },
     "errors": {
       "authRequired": "Войдите в систему, чтобы создавать комнаты",
-      "unauthorized": "Не хватает прав для создания комнаты"
+      "unauthorized": "Не хватает прав для создания комнаты",
+      "authRequiredManage": "Авторизуйтесь, чтобы управлять комнатой",
+      "authRequiredCreate": "Авторизуйтесь, чтобы создавать комнаты",
+      "notEnoughReadyPlayers": "Недостаточно готовых игроков для старта",
+      "hostOnlyStart": "Только хост может запускать игру",
+      "startFailed": "Не удалось запустить комнату",
+      "updateReadyFailed": "Не удалось обновить готовность",
+      "createFailed": "Не удалось создать комнату",
+      "authUnavailable": "Авторизация недоступна в текущем окружении",
+      "generic": "Ошибка: {{message}}"
+    }
+  },
+  "lobby": {
+    "title": "Комната {{code}}",
+    "hostBadge": "Хост",
+    "waiting": "Ожидаем подключения второй стороны..."
+  },
+  "chat": {
+    "you": "Вы",
+    "placeholder": "Напишите сообщение...",
+    "send": "Отправить"
+  },
+  "roomOverview": {
+    "title": "Обзор комнаты",
+    "statusLabel": "Статус:",
+    "phaseLabel": "Фаза:",
+    "hostLabel": "Хост: {{name}}",
+    "timers": {
+      "ready": "Готовность",
+      "turn": "Ход",
+      "vote": "Голосование"
+    },
+    "status": {
+      "LOBBY": "Лобби",
+      "IN_GAME": "Игра",
+      "PAUSED": "Пауза",
+      "FINISHED": "Завершена"
+    },
+    "phase": {
+      "LOBBY": "Лобби",
+      "PROMPT": "Ситуация",
+      "RESPONSE_REVIEW": "Обсуждение",
+      "SCORING": "Подсчет очков",
+      "ADVANCE": "Следующий ход",
+      "FINISHED": "Финал"
+    },
+    "timeline": {
+      "latest": "Последнее событие",
+      "empty": "Событий пока нет. Ожидаем активности."
+    }
+  },
+  "timeline": {
+    "title": "Лента событий",
+    "loading": "Загрузка...",
+    "empty": "Пока событий нет. Пригласите игроков или измените настройки комнаты.",
+    "events": {
+      "room_created": "Комната создана",
+      "player_joined": "Игрок присоединился",
+      "player_left": "Игрок покинул комнату",
+      "phase_changed": "Фаза изменилась",
+      "config_updated": "Настройки обновлены",
+      "response_submitted": "Ответ отправлен",
+      "vote_submitted": "Голос отправлен",
+      "score_applied": "Начислены очки",
+      "room_finished": "Комната завершена",
+      "snapshot_restored": "Снимок восстановлен",
+      "round_finished": "Раунд завершен",
+      "room_paused": "Комната на паузе",
+      "room_resumed": "Комната возобновлена"
+    },
+    "payload": {
+      "keys": {},
+      "empty": "-",
+      "unknown": "[объект]"
+    }
+  },
+  "votingPanel": {
+    "stateLabel": "Состояние: {{state}}",
+    "states": {
+      "IDLE": "Ожидание",
+      "VOTING": "Голосование",
+      "CLOSED": "Закрыто"
+    },
+    "noVotes": "Пока нет голосов.",
+    "choiceArrow": "-> {{choice}}",
+    "actions": {
+      "approve": "Голосовать за",
+      "reject": "Голосовать против"
     }
   },
   "profile": {
@@ -57,7 +181,7 @@
       "title": "Основная информация",
       "displayName": "Отображаемое имя",
       "nickname": "Игровой ник",
-      "nicknamePlaceholder": "Например, Aдал_Азамат",
+      "nicknamePlaceholder": "Например, Адал_Азамат",
       "avatarUrl": "Ссылка на аватар",
       "ageCategory": "Возрастная категория",
       "ageUnset": "Не указывать",
@@ -100,9 +224,9 @@
       "SENIOR": "Старший"
     },
     "messages": {
-      "saved": "Профиль обновлён",
+      "saved": "Профиль обновлен",
       "emailUpdated": "Почта изменена",
-      "passwordUpdated": "Пароль обновлён",
+      "passwordUpdated": "Пароль обновлен",
       "authRequired": "Авторизуйтесь, чтобы продолжить"
     },
     "errors": {

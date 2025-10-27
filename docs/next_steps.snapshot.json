@@ -33,7 +33,7 @@
     {
       "id": "qa.auth.rooms",
       "title": "Investigate auth/register/login and room creation API failures",
-      "status": "IN-PROGRESS",
+      "status": "DONE",
       "owner": "GitHub Copilot"
     },
     {
@@ -111,7 +111,25 @@
     {
       "id": "docs.api_overview",
       "title": "Создать docs/api_overview.md",
-      "status": "TODO",
+      "status": "DONE",
+      "owner": "GitHub Copilot"
+    },
+    {
+      "id": "docs.socket_contract",
+      "title": "Черновик Socket.IO API контракта",
+      "status": "DONE",
+      "owner": "member-2"
+    },
+    {
+      "id": "repo.audit.initial",
+      "title": "Repo audit & improvement proposals",
+      "status": "DONE",
+      "owner": "GitHub Copilot"
+    },
+    {
+      "id": "design.logo.svg",
+      "title": "Создать базовый логотип (SVG)",
+      "status": "DONE",
       "owner": "GitHub Copilot"
     }
   ]

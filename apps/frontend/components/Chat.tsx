@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'next-i18next';
 import { Card } from '@fairpath/ui';
 import { socketClient } from '../lib/socket';
 
@@ -14,6 +15,7 @@ export interface ChatProps {
 
 // @todo: Replace with backend-delivered chat stream.
 export const Chat = ({ roomId }: ChatProps) => {
+  const { t } = useTranslation('common');
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
 
@@ -31,7 +33,7 @@ export const Chat = ({ roomId }: ChatProps) => {
     if (!draft.trim()) return;
     const message: Message = {
       id: crypto.randomUUID(),
-      author: 'you',
+      author: t('chat.you'),
       text: draft
     };
 
@@ -53,12 +55,12 @@ export const Chat = ({ roomId }: ChatProps) => {
       <div className="mt-3 flex gap-2">
         <input
           className="flex-1 rounded border border-white/10 bg-slate-900 p-2 text-sm"
-          placeholder="Введите сообщение"
+          placeholder={t('chat.placeholder')}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />
         <button className="rounded bg-primary px-3 py-2 text-sm font-semibold" onClick={sendMessage}>
-          Отправить
+          {t('chat.send')}
         </button>
       </div>
     </Card>

@@ -12,8 +12,32 @@ function extractToken(req: Request): string | null {
     return authorization.slice('Bearer '.length);
   }
 
-  const token = req.cookies?.accessToken;
-  return typeof token === 'string' ? token : null;
+  const cookiesHeader = req.headers.cookie;
+  if (!cookiesHeader) {
+    return null;
+  }
+
+  const cookies = Object.fromEntries(
+    cookiesHeader
+      .split(';')
+      .map((part) => part.trim())
+      .filter((part) => part.length > 0)
+      .map((part) => {
+        const [key, ...valueParts] = part.split('=');
+        return [key, valueParts.join('=')];
+      })
+  );
+
+  const token = cookies.accessToken ?? cookies['access-token'];
+  if (typeof token !== 'string' || token.length === 0) {
+    return null;
+  }
+
+  try {
+    return decodeURIComponent(token);
+  } catch {
+    return token;
+  }
 }
 
 export function requireAuth(req: Request, res: Response, next: NextFunction) {

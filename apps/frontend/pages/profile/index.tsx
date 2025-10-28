@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import type { GetStaticPropsContext } from 'next';
+import Image from 'next/image';
 import { useRouter } from 'next/router';
 import type { AgeCategory, User } from '@fairpath/shared';
 
@@ -27,6 +28,11 @@ interface PasswordFormState {
   confirmPassword: string;
 }
 
+interface ProfileErrorState {
+  key: string;
+  message?: string;
+}
+
 const defaultGeneralState: GeneralFormState = {
   displayName: '',
   nickname: '',
@@ -46,13 +52,15 @@ const defaultPasswordState: PasswordFormState = {
   confirmPassword: '',
 };
 
+const formatErrorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
 export default function ProfilePage() {
   const { t } = useTranslation('common');
   const router = useRouter();
 
   const [profile, setProfile] = useState<User | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
-  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState<ProfileErrorState | null>(null);
 
   const [generalForm, setGeneralForm] = useState<GeneralFormState>(defaultGeneralState);
   const [emailForm, setEmailForm] = useState<EmailFormState>(defaultEmailState);
@@ -69,7 +77,7 @@ export default function ProfilePage() {
   useEffect(() => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
     if (!token) {
-      setProfileError('not_authenticated');
+      setProfileError({ key: 'not_authenticated' });
       setLoadingProfile(false);
       router.replace('/auth/login');
       return;
@@ -88,14 +96,15 @@ export default function ProfilePage() {
         });
 
         if (res.status === 401) {
-          setProfileError('unauthorized');
+          setProfileError({ key: 'unauthorized' });
           router.replace('/auth/login');
           return;
         }
 
         if (!res.ok) {
           const json = await res.json().catch(() => ({}));
-          setProfileError(json.error || 'load_failed');
+          const errorKey = typeof json.error === 'string' ? json.error : 'load_failed';
+          setProfileError({ key: errorKey });
           return;
         }
 
@@ -114,7 +123,9 @@ export default function ProfilePage() {
         });
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') return;
-        setProfileError(String(error));
+        const message = formatErrorMessage(error);
+        console.error(error);
+        setProfileError({ key: 'generic', message });
       } finally {
         setLoadingProfile(false);
       }
@@ -172,7 +183,8 @@ export default function ProfilePage() {
 
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        setGeneralStatus(t(`profile.errors.${json.error || 'saveFailed'}`));
+        const errorKey = typeof json.error === 'string' ? json.error : 'saveFailed';
+        setGeneralStatus(t(`profile.errors.${errorKey}`, { defaultValue: t('profile.errors.saveFailed') }));
         return;
       }
 
@@ -187,7 +199,9 @@ export default function ProfilePage() {
       });
       setGeneralStatus(t('profile.messages.saved'));
     } catch (error) {
-      setGeneralStatus(String(error));
+      const message = formatErrorMessage(error);
+      console.error(error);
+      setGeneralStatus(t('profile.errors.generic', { defaultValue: `Error: ${message}`, message }));
     } finally {
       setGeneralLoading(false);
     }
@@ -217,7 +231,8 @@ export default function ProfilePage() {
 
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        setEmailStatus(t(`profile.errors.${json.error || 'saveFailed'}`));
+        const errorKey = typeof json.error === 'string' ? json.error : 'saveFailed';
+        setEmailStatus(t(`profile.errors.${errorKey}`, { defaultValue: t('profile.errors.saveFailed') }));
         return;
       }
 
@@ -230,7 +245,9 @@ export default function ProfilePage() {
       }));
       setEmailStatus(t('profile.messages.emailUpdated'));
     } catch (error) {
-      setEmailStatus(String(error));
+      const message = formatErrorMessage(error);
+      console.error(error);
+      setEmailStatus(t('profile.errors.generic', { defaultValue: `Error: ${message}`, message }));
     } finally {
       setEmailLoading(false);
     }
@@ -273,9 +290,12 @@ export default function ProfilePage() {
       }
 
       const json = await res.json().catch(() => ({}));
-      setPasswordStatus(t(`profile.errors.${json.error || 'saveFailed'}`));
+      const errorKey = typeof json.error === 'string' ? json.error : 'saveFailed';
+      setPasswordStatus(t(`profile.errors.${errorKey}`, { defaultValue: t('profile.errors.saveFailed') }));
     } catch (error) {
-      setPasswordStatus(String(error));
+      const message = formatErrorMessage(error);
+      console.error(error);
+      setPasswordStatus(t('profile.errors.generic', { defaultValue: `Error: ${message}`, message }));
     } finally {
       setPasswordLoading(false);
     }
@@ -290,13 +310,13 @@ export default function ProfilePage() {
   }
 
   if (profileError) {
+    const message = t(`profile.errors.${profileError.key}`, {
+      defaultValue: profileError.message ?? t('profile.errors.load_failed'),
+      message: profileError.message,
+    });
     return (
       <main className="flex min-h-screen items-center justify-center">
-        <p className="text-red-400">
-          {t(`profile.errors.${profileError}`, {
-            defaultValue: t('profile.errors.load_failed'),
-          })}
-        </p>
+        <p className="text-red-400">{message}</p>
       </main>
     );
   }
@@ -340,7 +360,7 @@ export default function ProfilePage() {
                 className="rounded-md border border-white/10 bg-slate-800 p-2"
                 value={generalForm.avatarUrl}
                 onChange={(event) => setGeneralForm((prev) => ({ ...prev, avatarUrl: event.target.value }))}
-                placeholder="https://..."
+                placeholder={t('profile.general.avatarPlaceholder')}
               />
             </label>
             <label className="flex flex-col gap-2">
@@ -384,7 +404,13 @@ export default function ProfilePage() {
           <div className="rounded-lg border border-white/10 bg-slate-900 p-6">
             <h2 className="text-lg font-semibold mb-4">{t('profile.stats.title')}</h2>
             {profile.avatarUrl ? (
-              <img src={profile.avatarUrl} alt={profile.displayName} className="mb-4 h-24 w-24 rounded-full object-cover" />
+              <Image
+                src={profile.avatarUrl}
+                alt={profile.displayName}
+                width={96}
+                height={96}
+                className="mb-4 h-24 w-24 rounded-full object-cover"
+              />
             ) : null}
             <ul className="space-y-2 text-sm text-slate-200">
               <li>

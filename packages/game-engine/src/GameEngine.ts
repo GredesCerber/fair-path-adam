@@ -243,6 +243,8 @@ export class GameEngine {
     const updatedPlayer: PlayerState = {
       ...player,
       honestyPoints: player.honestyPoints + (outcome.honestyDelta ?? 0),
+      fairnessPoints: (player.fairnessPoints ?? 0) + (outcome.fairnessDelta ?? 0),
+      responsibilityPoints: (player.responsibilityPoints ?? 0) + (outcome.responsibilityDelta ?? 0),
       reputationPoints: player.reputationPoints + (outcome.reputationDelta ?? 0)
     };
 

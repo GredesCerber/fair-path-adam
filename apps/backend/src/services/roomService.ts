@@ -12,10 +12,14 @@ import type {
   RoomStatePayload,
   RoomTimelineEvent,
   RoomTimelineEventType,
+  RoundResultsPayload,
+  RoundState,
+  RoundSummary,
   VirtueWeights
 } from '@fairpath/shared';
 import { prisma } from '../lib/prisma';
 import { roomManager } from './roomManager';
+import { BOT_DISPLAY_NAME, BOT_USER_ID, ensureBotUser } from './botService';
 
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ROOM_CODE_LENGTH = Number(process.env.ROOM_CODE_LENGTH ?? 6);
@@ -28,7 +32,7 @@ const DEFAULT_VIRTUE_WEIGHTS: VirtueWeights = {
 };
 
 const DEFAULT_CONFIG: RoomConfig = {
-  minPlayers: 3,
+  minPlayers: 1,
   maxPlayers: 6,
   roundLimit: 6,
   turnTimerSec: 120,
@@ -39,7 +43,8 @@ const DEFAULT_CONFIG: RoomConfig = {
   cardPackIds: [],
   virtueWeights: DEFAULT_VIRTUE_WEIGHTS,
   modifiers: [],
-  autoAdvance: true
+  autoAdvance: true,
+  botEnabled: false
 };
 
 export type CreateRoomInput = {
@@ -230,7 +235,7 @@ export async function createRoom(input: CreateRoomInput): Promise<SharedRoom> {
       cardPackIds: JSON.stringify(baseConfig.cardPackIds),
       modifiers: JSON.stringify(baseConfig.modifiers),
       virtueWeights: JSON.stringify(baseConfig.virtueWeights),
-      config: JSON.stringify({}),
+      config: JSON.stringify(buildConfigOverrides(baseConfig)),
       isPrivate: baseConfig.privacy === 'PRIVATE',
       passwordHash,
       host: hostUserId ? { connect: { id: hostUserId } } : undefined,
@@ -248,7 +253,10 @@ export async function createRoom(input: CreateRoomInput): Promise<SharedRoom> {
     include: roomInclude
   });
 
-  const typed = room as unknown as RoomWithRelations;
+  let typed = room as unknown as RoomWithRelations;
+
+  typed = await syncBotParticipant(typed, baseConfig);
+
   await persistRoomSnapshot(typed);
   await recordRoomTimelineEvent(typed.id, 'room_created', {
     createdBy: hostUserId ?? null,
@@ -401,25 +409,44 @@ export async function toggleReady(input: ToggleReadyInput): Promise<SharedRoom> 
 export async function startRoom(input: StartRoomInput): Promise<SharedRoom> {
   const { roomId, userId } = input;
 
-  const room = await prisma.room.findUnique({ where: { id: roomId }, include: roomInclude });
+  const roomRecord = await prisma.room.findUnique({ where: { id: roomId }, include: roomInclude });
 
-  if (!room) {
+  if (!roomRecord) {
     throw withStatus(new Error('room_not_found'), 404);
   }
 
-  if (room.hostId !== userId) {
+  if (roomRecord.hostId !== userId) {
     throw withStatus(new Error('forbidden'), 403);
   }
 
-  const previousPhase = mapRoomPhase(room.currentPhase);
-  const config = buildRoomConfig(room);
-  const readyPlayers = room.players.filter((player: PlayerSnapshot) => player.isReady || player.userId === room.hostId);
+  let typedRoom = roomRecord as unknown as RoomWithRelations;
+
+  const previousPhase = mapRoomPhase(typedRoom.currentPhase);
+  const config = buildRoomConfig(typedRoom);
+
+  typedRoom = await syncBotParticipant(typedRoom, config);
+
+  const readyPlayers = typedRoom.players.filter(
+    (player: PlayerSnapshot) => player.isReady || player.userId === typedRoom.hostId
+  );
 
   if (readyPlayers.length < config.minPlayers) {
     throw withStatus(new Error('not_enough_ready_players'), 409);
   }
 
-  const nextPlayerId = readyPlayers[0]?.id ?? room.players[0]?.id ?? null;
+  const previousRoomState = {
+    status: typedRoom.status,
+    currentPhase: typedRoom.currentPhase ?? 'LOBBY',
+    currentRound: typedRoom.currentRound,
+    currentPlayerId: typedRoom.currentPlayerId
+  };
+
+  const previousReadyMap = typedRoom.players.map((player: PlayerSnapshot) => ({
+    id: player.id,
+    isReady: player.isReady
+  }));
+
+  const nextPlayerId = readyPlayers[0]?.id ?? typedRoom.players[0]?.id ?? null;
 
   await prisma.room.update({
     where: { id: roomId },
@@ -433,6 +460,38 @@ export async function startRoom(input: StartRoomInput): Promise<SharedRoom> {
 
   await prisma.player.updateMany({ where: { roomId }, data: { isReady: false } });
 
+  let roundState: import('@fairpath/shared').RoundState | null = null;
+
+  try {
+    const { ensureRoundSession } = await import('./roundSessionService');
+    roundState = await ensureRoundSession(roomId);
+  } catch (error) {
+    await prisma.room.update({
+      where: { id: roomId },
+      data: {
+        status: previousRoomState.status,
+        currentPhase: previousRoomState.currentPhase,
+        currentRound: previousRoomState.currentRound,
+        currentPlayerId: previousRoomState.currentPlayerId
+      }
+    });
+
+    await Promise.all(
+      previousReadyMap.map((entry) =>
+        prisma.player.update({ where: { id: entry.id }, data: { isReady: entry.isReady } })
+      )
+    );
+
+    const reverted = await fetchRoomWithRelations(roomId);
+    if (!reverted) {
+      await roomManager.deleteSnapshot(roomId);
+    } else {
+      await persistRoomSnapshot(reverted);
+    }
+
+    throw error;
+  }
+
   const refreshed = await fetchRoomWithRelations(roomId);
   if (!refreshed) {
     await roomManager.deleteSnapshot(roomId);
@@ -445,7 +504,9 @@ export async function startRoom(input: StartRoomInput): Promise<SharedRoom> {
     to: 'PROMPT',
     triggeredBy: userId,
     round: 1,
-    nextPlayerId
+    nextPlayerId,
+    roundId: roundState?.roundId ?? null,
+    scenarioId: roundState?.scenario.id ?? null
   });
   return serializeRoom(refreshed);
 }
@@ -661,7 +722,7 @@ export async function updateRoomConfig(input: UpdateRoomConfigInput): Promise<Sh
     modifiers: JSON.stringify(merged.modifiers),
     virtueWeights: JSON.stringify(merged.virtueWeights),
     isPrivate: merged.privacy === 'PRIVATE',
-    config: JSON.stringify({})
+    config: JSON.stringify(buildConfigOverrides(merged))
   };
 
   if (patch && Object.prototype.hasOwnProperty.call(patch, 'password')) {
@@ -674,14 +735,223 @@ export async function updateRoomConfig(input: UpdateRoomConfigInput): Promise<Sh
   }
 
   await prisma.room.update({ where: { id: roomId }, data: { ...metaUpdate, ...updateData } });
-  const refreshed = await fetchRoomWithRelations(roomId);
+  let refreshed = await fetchRoomWithRelations(roomId);
   if (!refreshed) {
     await roomManager.deleteSnapshot(roomId);
     throw withStatus(new Error('room_not_found'), 404);
   }
 
+  refreshed = await syncBotParticipant(refreshed, merged);
+
   await persistRoomSnapshot(refreshed);
   return serializeRoom(refreshed);
+}
+
+export async function syncRoomRoundPhase(
+  roomId: string,
+  roundState: RoundState,
+  reason: string | null = null
+): Promise<RoomStatePayload> {
+  return roomManager.withLock(roomId, async () => {
+    const current = await fetchRoomWithRelations(roomId);
+    if (!current) {
+      await roomManager.deleteSnapshot(roomId);
+      throw withStatus(new Error('room_not_found'), 404);
+    }
+
+    const previousPhase = mapRoomPhase(current.currentPhase);
+    const nextPhase = mapRoundPhaseToRoomPhase(roundState.phase);
+    const nextPlayerId = roundState.activePlayerId ?? null;
+
+    await prisma.room.update({
+      where: { id: roomId },
+      data: {
+        currentPhase: nextPhase,
+        currentPlayerId: nextPlayerId
+      }
+    });
+
+    const refreshed = await fetchRoomWithRelations(roomId);
+    if (!refreshed) {
+      await roomManager.deleteSnapshot(roomId);
+      throw withStatus(new Error('room_not_found'), 404);
+    }
+
+    await persistRoomSnapshot(refreshed);
+
+    if (previousPhase !== nextPhase) {
+      await recordRoomTimelineEvent(roomId, 'phase_changed', {
+        from: previousPhase,
+        to: nextPhase,
+        round: roundState.roundNumber,
+        roundPhase: roundState.phase,
+        reason
+      });
+    }
+
+    return buildRoomState(refreshed);
+  });
+}
+
+export async function applyRoundOutcome(
+  roomId: string,
+  summary: RoundSummary,
+  results: RoundResultsPayload | null
+): Promise<RoomStatePayload> {
+  return roomManager.withLock(roomId, async () => {
+    const current = await fetchRoomWithRelations(roomId);
+    if (!current) {
+      await roomManager.deleteSnapshot(roomId);
+      throw withStatus(new Error('room_not_found'), 404);
+    }
+
+    const updates = summary.scores.map((delta) => {
+      const honestyDelta = normalizeScoreDelta(delta.honesty);
+      const fairnessDelta = normalizeScoreDelta(delta.fairness);
+      const responsibilityDelta = normalizeScoreDelta(delta.responsibility);
+      const reputationDelta = normalizeScoreDelta(delta.total);
+
+      return prisma.player.update({
+        where: { id: delta.playerId },
+        data: {
+          honesty: { increment: honestyDelta },
+          fairness: { increment: fairnessDelta },
+          responsibility: { increment: responsibilityDelta },
+          reputation: { increment: reputationDelta }
+        }
+      });
+    });
+
+    if (updates.length > 0) {
+      await prisma.$transaction(updates);
+    }
+
+    const refreshed = await fetchRoomWithRelations(roomId);
+    if (!refreshed) {
+      await roomManager.deleteSnapshot(roomId);
+      throw withStatus(new Error('room_not_found'), 404);
+    }
+
+    await persistRoomSnapshot(refreshed);
+
+    await recordRoomTimelineEvent(roomId, 'score_applied', {
+      roundId: summary.roundId,
+      roundNumber: summary.roundNumber,
+      topAnswerId: summary.topAnswerId ?? null,
+      scores: summary.scores,
+      answersCount: results?.answers?.length ?? 0
+    });
+
+    return buildRoomState(refreshed);
+  });
+}
+
+async function syncBotParticipant(room: RoomWithRelations, config: RoomConfig): Promise<RoomWithRelations> {
+  if (config.botEnabled) {
+    return ensureBotParticipant(room);
+  }
+  return removeBotParticipant(room);
+}
+
+async function ensureBotParticipant(room: RoomWithRelations): Promise<RoomWithRelations> {
+  await ensureBotUser();
+
+  const existing = room.players.find((player) => player.userId === BOT_USER_ID);
+  const joinPosition = computeNextPosition(room.players);
+  let shouldRecordJoin = false;
+
+  if (existing) {
+    const needsReactivation = existing.status === 'LEFT';
+    const needsDisplayNameUpdate = existing.displayName !== BOT_DISPLAY_NAME;
+    const needsReadyUpdate = !existing.isReady;
+
+    if (needsReactivation || needsDisplayNameUpdate || needsReadyUpdate) {
+      await prisma.player.update({
+        where: { id: existing.id },
+        data: {
+          status: 'ACTIVE',
+          isReady: true,
+          displayName: BOT_DISPLAY_NAME,
+          position: existing.position ?? joinPosition
+        }
+      });
+      shouldRecordJoin = needsReactivation;
+    }
+  } else {
+    await prisma.player.create({
+      data: {
+        room: { connect: { id: room.id } },
+        user: { connect: { id: BOT_USER_ID } },
+        displayName: BOT_DISPLAY_NAME,
+        status: 'ACTIVE',
+        isReady: true,
+        position: joinPosition
+      }
+    });
+    shouldRecordJoin = true;
+  }
+
+  const refreshed = await fetchRoomWithRelations(room.id);
+  if (!refreshed) {
+    return room;
+  }
+
+  if (shouldRecordJoin) {
+    const botPlayer = refreshed.players.find((player) => player.userId === BOT_USER_ID);
+    if (botPlayer) {
+      await recordRoomTimelineEvent(room.id, 'player_joined', {
+        playerId: botPlayer.id,
+        userId: BOT_USER_ID,
+        displayName: BOT_DISPLAY_NAME,
+        isBot: true
+      });
+    }
+  }
+
+  return refreshed;
+}
+
+async function removeBotParticipant(room: RoomWithRelations): Promise<RoomWithRelations> {
+  const existing = room.players.find((player) => player.userId === BOT_USER_ID && player.status !== 'LEFT');
+  if (!existing) {
+    return room;
+  }
+
+  await prisma.player.update({
+    where: { id: existing.id },
+    data: {
+      status: 'LEFT',
+      isReady: false
+    }
+  });
+
+  const refreshed = await fetchRoomWithRelations(room.id);
+  if (!refreshed) {
+    return room;
+  }
+
+  await recordRoomTimelineEvent(room.id, 'player_left', {
+    playerId: existing.id,
+    userId: BOT_USER_ID,
+    displayName: BOT_DISPLAY_NAME,
+    isBot: true
+  });
+
+  return refreshed;
+}
+
+function computeNextPosition(players: PlayerSnapshot[]): number {
+  if (players.length === 0) {
+    return 1;
+  }
+  const highest = players.reduce((acc, player) => Math.max(acc, player.position ?? 0), 0);
+  return highest + 1;
+}
+
+function buildConfigOverrides(config: RoomConfig): Record<string, unknown> {
+  return {
+    botEnabled: Boolean(config.botEnabled)
+  };
 }
 
 function serializeRoomListItem(room: RoomWithRelations): RoomListItem {
@@ -735,6 +1005,30 @@ function serializeRoom(room: RoomWithRelations): SharedRoom {
     config,
   players: room.players.map((player: PlayerSnapshot) => serializePlayer(player, room.hostId))
   };
+}
+
+function mapRoundPhaseToRoomPhase(phase: RoundState['phase']): RoomPhase {
+  switch (phase) {
+    case 'PREPARE':
+    case 'COLLECTING':
+      return 'PROMPT';
+    case 'SHOWCASE':
+    case 'VOTING':
+      return 'RESPONSE_REVIEW';
+    case 'SCORING':
+      return 'SCORING';
+    case 'COMPLETE':
+      return 'ADVANCE';
+    default:
+      return 'LOBBY';
+  }
+}
+
+function normalizeScoreDelta(value: number | undefined): number {
+  if (typeof value !== 'number' || Number.isNaN(value) || !Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.round(value);
 }
 
 async function persistRoomSnapshot(room: RoomWithRelations): Promise<void> {
@@ -801,7 +1095,8 @@ function buildRoomConfig(room: PrismaRoomRecord): RoomConfig {
     cardPackIds,
     virtueWeights: parsedVirtueWeights,
     modifiers,
-    autoAdvance: room.autoAdvance ?? DEFAULT_CONFIG.autoAdvance
+    autoAdvance: room.autoAdvance ?? DEFAULT_CONFIG.autoAdvance,
+    botEnabled: DEFAULT_CONFIG.botEnabled
   };
 
   const configOverrides = safeParseJSON<Partial<RoomConfig>>(room.config, {});
@@ -837,6 +1132,10 @@ function mergeConfig(base: RoomConfig, patch: Partial<RoomConfigPatch | RoomConf
 
   if (typeof rest.privacy !== 'undefined') {
     next.privacy = rest.privacy;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(rest, 'botEnabled') && typeof (rest as Partial<RoomConfig>).botEnabled === 'boolean') {
+    next.botEnabled = Boolean((rest as Partial<RoomConfig>).botEnabled);
   }
 
   return next;

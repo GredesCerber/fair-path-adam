@@ -11,10 +11,8 @@ const config: Config = {
     '^@fairpath/ui/(.*)$': '<rootDir>/packages/ui/src/$1'
   },
   collectCoverageFrom: ['packages/**/*.ts', '!**/node_modules/**', '!**/dist/**'],
-  globals: {
-    'ts-jest': {
-      tsconfig: '<rootDir>/tsconfig.base.json'
-    }
+  transform: {
+    '^.+\\.(ts|tsx)$': ['ts-jest', { tsconfig: '<rootDir>/tsconfig.base.json' }]
   }
 };
 

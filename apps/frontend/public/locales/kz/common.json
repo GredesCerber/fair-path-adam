@@ -12,7 +12,10 @@
     "register": "Тіркелу",
     "profile": "Профиль",
     "logout": "Шығу",
-    "logoAlt": "FairPathAdam — логотипі"
+    "cards": "Карталар",
+    "logoAlt": "FairPathAdam — логотипі",
+    "localeToggle": "{{locale}} тіліне ауыстыру",
+    "localeCurrent": "Ағымдағы тіл: {{locale}}"
   },
   "layout": {
     "footer": "FairPathAdam © {{year}}. Барлық құқықтар қорғалған."
@@ -21,7 +24,8 @@
     "login": {
       "title": "Кіру",
       "submit": "Кіру",
-      "link": "Кіру"
+      "link": "Кіру",
+      "loading": "Кіруде..."
     },
     "register": {
       "title": "Тіркелу",
@@ -35,7 +39,8 @@
     "errors": {
       "email_in_use": "Бұл пошта пайдаланылуда",
       "invalid_credentials": "Қате логин немесе құпия сөз",
-      "unknown": "Белгісіз қате"
+      "unknown": "Белгісіз қате",
+      "generic": "Қате: {{message}}"
     }
   },
   "rooms": {
@@ -53,7 +58,9 @@
     },
     "form": {
       "passwordOptional": "Құпия сөз (міндетті емес)",
-      "maxPlayersOptional": "Макс. ойыншылар (міндетті емес)"
+      "maxPlayersOptional": "Макс. ойыншылар (міндетті емес)",
+      "botEnabled": "FairBot қосу",
+      "botEnabledHint": "Бот жетіспейтін ойыншының орнын толтырып, раундтарда автоматты жауап береді"
     },
     "actions": {
       "create": "Бөлме құру",
@@ -64,7 +71,11 @@
       "updatingReady": "Жаңартылуда...",
       "start": "Ойынды бастау",
       "starting": "Басталуда...",
-  "startDisabledTooltip": "Қосымша дайын ойыншылар керек"
+      "startDisabledTooltip": "Қосымша дайын ойыншылар керек",
+      "refresh": "Күйді жаңарту",
+      "enableBot": "FairBot қосу",
+      "disableBot": "FairBot өшіру",
+      "updatingBot": "Бот жаңартылуда..."
     },
     "labels": {
       "status": {
@@ -76,10 +87,17 @@
       "private": "Жеке",
       "host": "Хост: {{name}}",
       "noData": "—",
-      "readyCount": "Дайын: {{ready}} / {{total}}"
+      "readyCount": "Дайын: {{ready}} / {{total}}",
+      "code": "Код",
+      "players": "Ойыншылар",
+      "round": "Раунд",
+      "updatedAt": "Жаңартылған"
     },
     "alerts": {
       "adminSettingsPlaceholder": "Әкімші параметрлері (плейсхолдер)"
+    },
+    "loading": {
+      "connecting": "Бөлмеге қосылуда..."
     },
     "errors": {
       "authRequired": "Бөлме құру үшін жүйеге кіріңіз",
@@ -91,14 +109,27 @@
       "startFailed": "Ойынды бастау мүмкін болмады",
       "updateReadyFailed": "Дайындықты жаңарту мүмкін болмады",
       "createFailed": "Бөлме құру мүмкін болмады",
+      "updateConfigFailed": "Бөлме параметрлерін жаңарту мүмкін болмады",
       "authUnavailable": "Бұл ортада авторизация қолжетімсіз",
+      "notFound": "Бөлме табылмады",
+      "joinFailed": "Бөлмеге қосылу мүмкін болмады",
       "generic": "Қате: {{message}}"
     }
   },
   "lobby": {
     "title": "Бөлме {{code}}",
     "hostBadge": "Хост",
-    "waiting": "Екінші тараптың қосылуын күтеміз..."
+    "waiting": "Екінші тараптың қосылуын күтеміз...",
+    "readySummary": "Дайындық: {{ready}} / {{total}}",
+    "readyNeedMore": "Бастау үшін тағы {{count}} ойыншы дайын болуы керек.",
+    "readyAllSet": "Барлығы дайын — бастауға болады!",
+    "readyPrompt": "Барлығы дайын, хост ойынды бастай алады.",
+    "playerReady": "Дайын",
+  "playerWaiting": "Күтіп тұр",
+  "playerDisconnected": "Байланыс үзілді",
+  "playerLeft": "Бөлмеден шықты",
+    "botEnabled": "FairBot қосулы",
+    "botDisabled": "FairBot өшірілген"
   },
   "chat": {
     "you": "Сіз",
@@ -128,6 +159,10 @@
       "SCORING": "Ұпай санау",
       "ADVANCE": "Келесі кезең",
       "FINISHED": "Қорытынды"
+    },
+    "bot": {
+      "enabled": "Бұл бөлмеде FairBot қосулы.",
+      "disabled": "FairBot қазір өшірілген."
     },
     "timeline": {
       "latest": "Соңғы оқиға",
@@ -159,6 +194,89 @@
       "unknown": "[нысан]"
     }
   },
+  "game": {
+    "panel": {
+      "title": "Ойын алаңы",
+      "status": "Күйі: {{state}}",
+      "currentPlayer": "Кезек: {{name}}",
+      "round": "Раунд {{round}}"
+    },
+    "status": {
+      "loading": "Ойын күйі жүктелуде...",
+      "noGame": "Ойын әлі басталған жоқ",
+      "lifecycle": {
+        "LOBBY": "Күту",
+        "RUNNING": "Кезек",
+        "VOTING": "Шешім қабылдау",
+        "PAUSED": "Үзіліс",
+        "FINISHED": "Аяқталды"
+      }
+    },
+    "dice": {
+      "label": "Кубикті лақтыру",
+      "lastRoll": "Соңғы лақтыру: {{value}}",
+      "error": "Кубикті лақтыру мүмкін болмады: {{message}}"
+    },
+    "event": {
+      "title": "Белсенді карточка",
+      "waiting": "Оқиға күтіп тұр",
+      "error": "Шешімді жіберу мүмкін болмады: {{message}}",
+      "actionHint": "Нұсқалардың бірін таңдаңыз",
+      "cardLabel": "Жағдай",
+      "tabChoices": "Таңдау",
+      "tabPrompt": "Жауап",
+      "tabReview": "Дауыстар",
+      "commentPlaceholder": "Пікір (міндетті емес)",
+      "commentHint": "Таңбалар: {{count}}",
+      "promptHint": "Өз шешіміңізді сипаттаңыз. Кемінде 10 таңба.",
+      "promptPlaceholder": "Сіз не істейсіз және неге?",
+      "submitCustomAnswer": "Жауапты жіберу",
+      "reviewHint": "Варианттарды бағалап, қажет болса пікір қалдырыңыз",
+      "voteApprove": "Қолдаймын",
+      "voteReject": "Қарсымын",
+      "answerLabel": "Жауап №{{index}}",
+      "yourTurn": "Сіздің кезегіңіз — шешіміңізді жазыңыз",
+      "waitingForAnswer": "Кезек {{name}}",
+      "waitingForVotes": "Ойыншылар дауыстарын күтеміз",
+      "waitingNextRound": "Келесі раундқа дайындалуда",
+      "noAnswersYet": "Әзірге жауаптар жоқ"
+    },
+    "errors": {
+      "sync": "Ойын күйін жаңарту мүмкін болмады: {{message}}"
+    }
+  },
+  "admin": {
+    "cards": {
+      "title": "Карточкалар менеджері",
+      "subtitle": "Жағдай карточкаларын құрастырып, тізімін қараңыз.",
+      "form": {
+        "title": "Атауы",
+        "prompt": "Жағдай сипаттамасы",
+        "locale": "Локаль",
+        "category": "Санат",
+        "difficulty": "Қиындығы",
+        "tags": "Тегтер (үтір арқылы)",
+        "pluginKey": "Плагин кілті",
+        "impact": {
+          "honesty": "Адалдық",
+          "fairness": "Әділдік",
+          "responsibility": "Жауапкершілік"
+        },
+        "submit": "Карточка құру",
+        "submitting": "Құрылуда..."
+      },
+      "list": {
+        "title": "Бар карточкалар",
+        "empty": "Карточкалар әлі жоқ.",
+        "item": "{{title}} · {{category}} · {{locale}}"
+      },
+      "messages": {
+        "success": "Карточка құрылды",
+        "error": "Карточканы құру мүмкін болмады: {{message}}",
+        "loadError": "Карточкаларды жүктеу мүмкін болмады"
+      }
+    }
+  },
   "votingPanel": {
     "stateLabel": "Күйі: {{state}}",
     "states": {
@@ -182,7 +300,8 @@
       "displayName": "Көрсетілетін аты",
       "nickname": "Ойыншы никі",
       "nicknamePlaceholder": "Мысалы, Adal_Azamat",
-      "avatarUrl": "Аватар сілтемесі",
+  "avatarUrl": "Аватар сілтемесі",
+  "avatarPlaceholder": "https://avatar.example",
       "ageCategory": "Жас санаты",
       "ageUnset": "Көрсетпеу",
       "bio": "Өзіңіз туралы",
@@ -246,7 +365,8 @@
       "load_failed": "Профильді жүктеу мүмкін болмады",
       "unauthorized": "Қол жеткізу жоқ",
       "not_authenticated": "Авторизация қажет",
-      "user_not_found": "Пайдаланушы табылмады"
+      "user_not_found": "Пайдаланушы табылмады",
+      "generic": "Қате: {{message}}"
     }
   }
 }

@@ -1,4 +1,6 @@
+import type { GameState } from './game';
 import type { PlayerState, Room, RoomConfig, RoomPhase, RoomStatus, VirtueCategory, Vote } from './entities';
+import type { SubmitAnswerCommand, SubmitVoteCommand } from './round';
 
 export type RoomParticipantRole = 'PLAYER' | 'SPECTATOR';
 
@@ -56,18 +58,18 @@ export interface UpdateRoomConfigRequest {
   patch: RoomConfigPatch;
 }
 
-export interface SubmitResponseRequest {
+export type SubmitAnswerRequest = SubmitAnswerCommand;
+
+export interface RollDiceRequest {
   roomId: string;
-  responseText: string;
-  attachments?: string[];
 }
 
-export interface SubmitVoteRequest {
+export interface SubmitChoiceRequest {
   roomId: string;
-  answerId: string;
-  value: 'APPROVE' | 'REJECT';
-  comment?: string | null;
+  choiceId: string;
 }
+
+export type SubmitVoteRequest = SubmitVoteCommand;
 
 export interface SyncRequestPayload {
   roomId: string;
@@ -181,6 +183,17 @@ export interface RoomVoteUpdatedPayload {
   roomId: string;
   votes: Vote[];
   tally: VoteTally;
+}
+
+export interface DiceRollResultPayload {
+  roomId: string;
+  value: number;
+  state: GameState;
+}
+
+export interface GameStatePayload {
+  roomId: string;
+  state: GameState;
 }
 
 export interface RoundScoredPayload {

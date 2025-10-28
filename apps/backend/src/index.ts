@@ -17,7 +17,7 @@ registerSocketServer(server);
 
 const port = Number(process.env.PORT ?? 4000);
 server.listen(port, () => {
-  console.log(`[backend] server running on http://localhost:${port}`);
+  process.stdout.write(`[backend] server running on http://localhost:${port}\n`);
 });
 
 // @todo: add graceful shutdown for long-running game sessions.

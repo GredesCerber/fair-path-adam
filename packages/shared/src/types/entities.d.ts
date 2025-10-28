@@ -23,6 +23,8 @@ export interface User {
 export interface ChoiceOutcome {
     honestyDelta: number;
     reputationDelta?: number;
+    fairnessDelta?: number;
+    responsibilityDelta?: number;
     description: string;
 }
 export interface Choice {

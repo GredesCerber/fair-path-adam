@@ -3,21 +3,26 @@ import { Button } from '@fairpath/ui';
 
 export interface DiceProps {
   disabled?: boolean;
-  onRoll: () => void;
+  lastRoll?: number | null;
+  onRoll: () => Promise<void> | void;
 }
 
-export const Dice = ({ disabled, onRoll }: DiceProps) => {
+export const Dice = ({ disabled, lastRoll = null, onRoll }: DiceProps) => {
   const [isRolling, setIsRolling] = useState(false);
 
-  const handleRoll = () => {
+  const handleRoll = async () => {
+    if (isRolling) return;
     setIsRolling(true);
-    onRoll();
-    setTimeout(() => setIsRolling(false), 600);
+    try {
+      await onRoll();
+    } finally {
+      setTimeout(() => setIsRolling(false), 600);
+    }
   };
 
   return (
     <Button disabled={disabled || isRolling} onClick={handleRoll} variant="primary">
-      {isRolling ? '…' : '🎲'}
+      {isRolling ? '…' : lastRoll ? `🎲 ${lastRoll}` : '🎲'}
     </Button>
   );
 };

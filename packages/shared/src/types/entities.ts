@@ -53,6 +53,8 @@ export interface VirtueWeights {
 export interface ChoiceOutcome {
   honestyDelta: number;
   reputationDelta?: number;
+  fairnessDelta?: number;
+  responsibilityDelta?: number;
   description: string;
 }
 
@@ -79,6 +81,8 @@ export interface PlayerState {
   id: string;
   userId: string;
   displayName: string;
+  nickname?: string | null;
+  avatarUrl?: string | null;
   position: number;
   honestyPoints: number;
   fairnessPoints?: number;
@@ -105,6 +109,7 @@ export interface RoomConfig {
   virtueWeights: VirtueWeights;
   modifiers: RoomModifier[];
   autoAdvance: boolean;
+  botEnabled: boolean;
 }
 
 export interface Room {

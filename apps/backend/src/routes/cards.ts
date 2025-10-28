@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth';
+import { requireAdmin } from '../middleware/requireAdmin';
 import { createCard, getCardById, listCards } from '../services/cardService';
 
 const router = Router();
@@ -36,7 +37,7 @@ router.get('/:cardId', async (req, res, next) => {
   }
 });
 
-router.post('/', requireAuth, async (req, res, next) => {
+router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
   try {
     const { title, body, locale, category, difficulty, tags, pluginKey, impactHonesty, impactFairness, impactResponsibility, payload } = req.body as Record<string, unknown>;
 

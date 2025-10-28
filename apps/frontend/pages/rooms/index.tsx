@@ -22,6 +22,7 @@ export default function Rooms() {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [maxPlayers, setMaxPlayers] = useState<number | ''>('');
+  const [botEnabled, setBotEnabled] = useState(false);
   const [loading, setLoading] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
@@ -269,6 +270,7 @@ export default function Rooms() {
         configPatch.password = password;
         configPatch.privacy = 'PRIVATE';
       }
+      configPatch.botEnabled = botEnabled;
 
       const payload: Record<string, unknown> = {
         name: name || defaultRoomName
@@ -345,11 +347,34 @@ export default function Rooms() {
               className="rounded-md border bg-slate-800 p-2"
             />
           </label>
+          <label className="mb-4 flex items-start gap-3">
+            <input
+              type="checkbox"
+              className="mt-1 h-4 w-4 rounded border-slate-600 bg-slate-800"
+              checked={botEnabled}
+              onChange={(e) => setBotEnabled(e.target.checked)}
+            />
+            <span className="text-sm text-slate-200">
+              <span className="block font-medium">{t('rooms.form.botEnabled')}</span>
+              <span className="block text-xs text-slate-400">{t('rooms.form.botEnabledHint')}</span>
+            </span>
+          </label>
           <div className="flex gap-2">
             <button className="rounded-md bg-primary px-3 py-1 font-semibold" type="submit" disabled={loading}>
               {loading ? t('rooms.actions.creating') : t('rooms.actions.create')}
             </button>
-            <button type="button" className="rounded-md bg-gray-700 px-3 py-1" onClick={() => setShowCreate(false)}>
+            <button
+              type="button"
+              className="rounded-md bg-gray-700 px-3 py-1"
+              onClick={() => {
+                setShowCreate(false);
+                setBotEnabled(false);
+                setName('');
+                setPassword('');
+                setMaxPlayers('');
+                setCreateError(null);
+              }}
+            >
               {t('rooms.actions.cancel')}
             </button>
           </div>

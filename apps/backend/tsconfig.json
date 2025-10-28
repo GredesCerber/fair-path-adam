@@ -3,12 +3,24 @@
   "compilerOptions": {
     "outDir": "dist",
     "rootDir": ".",
-    "rootDirs": ["src", "../../packages/shared/src"],
+    "rootDirs": [
+      "src",
+      "../../packages/shared/src",
+      "../../packages/game-engine/src",
+      "../../packages/plugins/src",
+      "../../packages/plugins/example-plugin/src"
+    ],
     "module": "CommonJS",
     "target": "ES2021",
     "paths": {
-      "@fairpath/shared": ["../../packages/shared/dist/index.d.ts"],
-      "@fairpath/shared/*": ["../../packages/shared/dist/*"]
+      "@fairpath/shared": ["../../packages/shared/src/index.ts"],
+      "@fairpath/shared/*": ["../../packages/shared/src/*"],
+      "@fairpath/game-engine": ["../../packages/game-engine/src/index.ts"],
+      "@fairpath/game-engine/*": ["../../packages/game-engine/src/*"],
+      "@fairpath/plugins": ["../../packages/plugins/src/index.ts"],
+      "@fairpath/plugins/*": ["../../packages/plugins/src/*"],
+      "@fairpath/example-plugin": ["../../packages/plugins/example-plugin/src/index.ts"],
+      "@fairpath/example-plugin/*": ["../../packages/plugins/example-plugin/src/*"]
     }
   },
   "include": ["src/**/*"],

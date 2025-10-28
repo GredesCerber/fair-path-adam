@@ -11,7 +11,7 @@
     "forceConsistentCasingInFileNames": true,
     "strict": true,
     "noEmit": true,
-  "types": ["node"],
+  "types": ["node", "jest"],
     "baseUrl": ".",
     "paths": {
   "@fairpath/shared": ["packages/shared/src/index.ts"],

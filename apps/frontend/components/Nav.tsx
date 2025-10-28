@@ -2,10 +2,15 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslation } from 'next-i18next';
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/router';
 
 export const Nav = () => {
   const { t } = useTranslation('common');
   const [loggedIn, setLoggedIn] = useState(false);
+  const [isSwitchingLocale, setIsSwitchingLocale] = useState(false);
+  const [storedLocaleApplied, setStoredLocaleApplied] = useState(false);
+  const router = useRouter();
+  const { locale = 'ru', isReady, asPath, pathname, query } = router;
 
   useEffect(() => {
     try {
@@ -15,6 +20,33 @@ export const Nav = () => {
     }
   }, []);
 
+  useEffect(() => {
+    if (!isReady || storedLocaleApplied) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const applyStoredLocale = async () => {
+      try {
+        const storedLocale = typeof window !== 'undefined' ? window.localStorage.getItem('preferredLocale') : null;
+        if (storedLocale && storedLocale !== locale) {
+          await router.replace({ pathname, query }, asPath, { locale: storedLocale, scroll: false });
+        }
+      } catch {}
+
+      if (!cancelled) {
+        setStoredLocaleApplied(true);
+      }
+    };
+
+    applyStoredLocale();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [asPath, isReady, locale, pathname, query, router, storedLocaleApplied]);
+
   const handleLogout = () => {
     try {
       localStorage.removeItem('accessToken');
@@ -23,6 +55,22 @@ export const Nav = () => {
     // reload to reflect auth state
     window.location.href = '/';
   };
+
+  const handleLocaleToggle = async () => {
+    const nextLocale = locale === 'ru' ? 'kz' : 'ru';
+    try {
+      setIsSwitchingLocale(true);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('preferredLocale', nextLocale);
+      }
+  await router.replace({ pathname, query }, asPath, { locale: nextLocale, scroll: false });
+    } finally {
+      setIsSwitchingLocale(false);
+      setStoredLocaleApplied(true);
+    }
+  };
+
+  const nextLocale = locale === 'ru' ? 'kz' : 'ru';
 
   return (
     <nav className="mx-auto flex max-w-5xl items-center justify-between p-4">
@@ -44,9 +92,24 @@ export const Nav = () => {
         <Link href="/docs" className="text-sm text-slate-300 hover:text-white">
           {t('nav.docs')}
         </Link>
+        {loggedIn && (
+          <Link href="/admin/cards" className="text-sm text-slate-300 hover:text-white">
+            {t('nav.cards')}
+          </Link>
+        )}
       </div>
 
       <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={handleLocaleToggle}
+          disabled={isSwitchingLocale}
+          className="rounded-md border border-white/20 px-3 py-1 text-sm text-slate-200 transition hover:border-white/40 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+          aria-label={t('nav.localeToggle', { locale: nextLocale.toUpperCase() })}
+          title={t('nav.localeCurrent', { locale: locale.toUpperCase() })}
+        >
+          {locale.toUpperCase()}
+        </button>
         {!loggedIn ? (
           <>
             <Link href="/auth/login" className="text-sm text-slate-300 hover:text-white">

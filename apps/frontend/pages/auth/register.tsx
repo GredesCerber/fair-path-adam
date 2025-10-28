@@ -37,13 +37,20 @@ export default function Register() {
       }
 
       if (res.status === 409) {
-        setError(t('auth.errors.email_in_use'));
+        setError(t('auth.errors.email_in_use', { defaultValue: 'Email already used' }));
       } else {
         const json = await res.json().catch(() => ({}));
-        setError(json.error || t('auth.errors.unknown'));
+        const code = typeof json.error === 'string' ? json.error : undefined;
+        if (code) {
+          setError(t(`auth.errors.${code}`, { defaultValue: code }));
+        } else {
+          setError(t('auth.errors.unknown', { defaultValue: 'Unknown error' }));
+        }
       }
     } catch (err) {
-      setError(String(err));
+      const message = err instanceof Error ? err.message : String(err);
+      console.error(err);
+      setError(t('auth.errors.generic', { defaultValue: `Error: ${message}`, message }));
     } finally {
       setLoading(false);
     }
@@ -91,7 +98,7 @@ export default function Register() {
           type="submit"
           disabled={loading}
         >
-          {loading ? t('auth.register.loading') : t('auth.register.submit')}
+          {loading ? t('auth.register.loading', { defaultValue: 'Registering…' }) : t('auth.register.submit')}
         </button>
       </form>
       {error ? <p className="text-red-400">{error}</p> : null}

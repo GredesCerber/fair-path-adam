@@ -10,7 +10,8 @@ import type {
 import type {
   RoomConfigChangedPayload,
   RoomPhaseChangedPayload,
-  RoomStatePayload
+  RoomStatePayload,
+  RoundState
 } from '@fairpath/shared';
 import {
   createRoom,
@@ -20,8 +21,25 @@ import {
   startRoom,
   getRoomState,
   updateRoomConfig,
-  listRooms
+  listRooms,
+  syncRoomRoundPhase,
+  applyRoundOutcome
 } from '../services/roomService';
+import {
+  getGameState,
+  hasGameSession,
+  rollDiceForRoom,
+  startGameSession,
+  submitChoiceForRoom
+} from '../services/gameSessionService';
+import {
+  ensureRoundSession,
+  getRoundState as getRoundSessionState,
+  submitAnswer as submitRoundAnswer,
+  submitVote as submitRoundVote,
+  advanceRoundPhase as advanceRoundPhaseSession,
+  resolveNextHost
+} from '../services/roundSessionService';
 
 type SocketData = {
   userId?: string;
@@ -68,6 +86,8 @@ export function registerSocketServer(server: http.Server) {
         });
         socket.join(room.id);
         const state = await emitRoomState(io, room.id);
+        emitGameState(io, room.id);
+    emitRoundState(io, room.id, socket);
         sendAck(ack, state);
       } catch (err) {
         handleSocketError(socket, ack, err, 'join_failed');
@@ -81,6 +101,7 @@ export function registerSocketServer(server: http.Server) {
         if (room) {
           socket.leave(room.id);
           await emitRoomState(io, room.id);
+          emitGameState(io, room.id);
         }
         sendAckVoid(ack);
       } catch (err) {
@@ -109,6 +130,23 @@ export function registerSocketServer(server: http.Server) {
           phase: (room.phase ?? 'PROMPT') as RoomPhaseChangedPayload['phase']
         };
         io.to(room.id).emit('room:phase-changed', phasePayload);
+        try {
+          let roundState = getRoundSessionState(room.id);
+          if (!roundState) {
+            roundState = await ensureRoundSession(room.id);
+          }
+          emitRoundState(io, room.id, undefined, roundState);
+        } catch (roundError) {
+          handleSocketError(socket, ack, roundError, 'round_start_failed');
+          return;
+        }
+        try {
+          const gameState = await startGameSession(room.id);
+          io.to(room.id).emit('game:state', gameState);
+        } catch (error) {
+          handleSocketError(socket, ack, error, 'game_start_failed');
+          return;
+        }
         sendAckVoid(ack);
       } catch (err) {
         handleSocketError(socket, ack, err, 'start_failed');
@@ -143,19 +181,129 @@ export function registerSocketServer(server: http.Server) {
       }
     });
 
-    socket.on('turn:submit-response', (_payload, ack) => {
-      const error = Object.assign(new Error('not_implemented'), { code: 'not_implemented', statusCode: 501 });
-      handleSocketError(socket, ack, error, 'response_submit_failed');
+    socket.on('answer:submit', async (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        await assertPlayerMembership(payload.roomId, userId, payload.playerId);
+        const state = getRoundSessionState(payload.roomId);
+        if (!state) {
+          throw Object.assign(new Error('round_not_started'), { statusCode: 409, code: 'round_not_started' });
+        }
+        if (state.roundId !== payload.roundId) {
+          throw Object.assign(new Error('round_mismatch'), { statusCode: 409, code: 'round_mismatch' });
+        }
+        const submission = submitRoundAnswer(payload.roomId, payload);
+        emitRoundState(io, payload.roomId);
+        io.to(payload.roomId).emit('round:answer-submitted', submission);
+        sendAck(ack, submission);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'answer_submit_failed');
+      }
     });
 
-    socket.on('vote:submit', (_payload, ack) => {
-      const error = Object.assign(new Error('not_implemented'), { code: 'not_implemented', statusCode: 501 });
-      handleSocketError(socket, ack, error, 'vote_submit_failed');
+    socket.on('vote:submit', async (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        await assertPlayerMembership(payload.roomId, userId, payload.playerId);
+        const state = getRoundSessionState(payload.roomId);
+        if (!state) {
+          throw Object.assign(new Error('round_not_started'), { statusCode: 409, code: 'round_not_started' });
+        }
+        if (state.roundId !== payload.roundId) {
+          throw Object.assign(new Error('round_mismatch'), { statusCode: 409, code: 'round_mismatch' });
+        }
+        const update = submitRoundVote(payload.roomId, payload);
+        emitRoundState(io, payload.roomId);
+        io.to(payload.roomId).emit('round:votes-updated', update);
+        sendAck(ack, update);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'vote_submit_failed');
+      }
+    });
+
+    socket.on('round:phase:advance', async (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        await assertHostUser(payload.roomId, userId);
+        const result = advanceRoundPhaseSession(payload.roomId, payload);
+        await syncRoomRoundPhase(payload.roomId, result.state, payload.reason ?? null);
+        io.to(payload.roomId).emit('round:phase-changed', result.phase);
+        if (result.votes) {
+          io.to(payload.roomId).emit('round:votes-updated', result.votes);
+        }
+        emitRoundState(io, payload.roomId, undefined, result.state);
+        if (result.results) {
+          io.to(payload.roomId).emit('round:results', result.results);
+        }
+        if (result.summary) {
+          try {
+            await applyRoundOutcome(payload.roomId, result.summary, result.results ?? null);
+          } catch (persistError) {
+            handleSocketError(socket, ack, persistError, 'round_persist_failed');
+            return;
+          }
+        }
+        await emitRoomState(io, payload.roomId);
+        if (result.state.phase === 'COMPLETE') {
+          io.to(payload.roomId).emit('round:next-host', resolveNextHost(result.state));
+        }
+        sendAck(ack, result.phase);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'round_phase_advance_failed');
+      }
+    });
+
+    socket.on('round:sync', (payload, ack) => {
+      try {
+        const state = getRoundSessionState(payload.roomId);
+        if (!state) {
+          throw Object.assign(new Error('round_not_started'), { statusCode: 409, code: 'round_not_started' });
+        }
+        sendAck(ack, state);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'round_sync_failed');
+      }
+    });
+
+    socket.on('game:roll', (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        const result = rollDiceForRoom(payload.roomId, userId);
+        io.to(payload.roomId).emit('game:state', result.state);
+        sendAck(ack, { roomId: payload.roomId, value: result.value, state: result.state });
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'dice_roll_failed');
+      }
+    });
+
+    socket.on('game:submit-choice', (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        const state = submitChoiceForRoom(payload.roomId, userId, payload.choiceId);
+        io.to(payload.roomId).emit('game:state', state);
+        sendAck(ack, { roomId: payload.roomId, state });
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'submit_choice_failed');
+      }
+    });
+
+    socket.on('game:sync', (payload, ack) => {
+      try {
+        const state = getGameState(payload.roomId);
+        if (!state) {
+          throw Object.assign(new Error('game_not_started'), { statusCode: 404, code: 'game_not_started' });
+        }
+        sendAck(ack, { roomId: payload.roomId, state });
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'game_sync_failed');
+      }
     });
 
     socket.on('sync:request', async (payload, ack) => {
       try {
         const state = await emitRoomState(io, payload.roomId);
+        emitGameState(io, payload.roomId);
+        emitRoundState(io, payload.roomId);
         sendAck(ack, state);
       } catch (err) {
         handleSocketError(socket, ack, err, 'sync_failed');
@@ -171,6 +319,68 @@ async function emitRoomState(io: TypedServer, roomId: string): Promise<RoomState
   }
   io.to(roomId).emit('room:state', state);
   return state;
+}
+
+function emitGameState(io: TypedServer, roomId: string) {
+  if (!hasGameSession(roomId)) {
+    return null;
+  }
+  const gameState = getGameState(roomId);
+  if (gameState) {
+    io.to(roomId).emit('game:state', gameState);
+  }
+  return gameState;
+}
+
+function emitRoundState(
+  io: TypedServer,
+  roomId: string,
+  target?: TypedSocket,
+  provided?: RoundState
+): RoundState | null {
+  const state = provided ?? getRoundSessionState(roomId);
+  if (!state) {
+    return null;
+  }
+
+  if (target) {
+    target.emit('round:state', state);
+  } else {
+    io.to(roomId).emit('round:state', state);
+  }
+
+  return state;
+}
+
+async function requireRoomState(roomId: string): Promise<RoomStatePayload> {
+  const state = await getRoomState(roomId);
+  if (!state) {
+    throw Object.assign(new Error('room_not_found'), { statusCode: 404, code: 'room_not_found' });
+  }
+  return state;
+}
+
+async function assertPlayerMembership(roomId: string, userId: string, playerId: string): Promise<void> {
+  const state = await requireRoomState(roomId);
+  const player = state.room.players.find((item) => item.userId === userId);
+  if (!player) {
+    throw Object.assign(new Error('player_not_in_room'), { statusCode: 403, code: 'player_not_in_room' });
+  }
+
+  if (player.id !== playerId) {
+    throw Object.assign(new Error('player_mismatch'), { statusCode: 403, code: 'player_mismatch' });
+  }
+
+  if (player.status === 'LEFT') {
+    throw Object.assign(new Error('player_inactive'), { statusCode: 409, code: 'player_inactive' });
+  }
+}
+
+async function assertHostUser(roomId: string, userId: string): Promise<void> {
+  const state = await requireRoomState(roomId);
+  if (state.room.hostId !== userId) {
+    throw Object.assign(new Error('forbidden'), { statusCode: 403, code: 'forbidden' });
+  }
 }
 
 function sendAck<T>(ack: SocketAck<T> | undefined, data: T) {

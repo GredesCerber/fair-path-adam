@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { RoomStatePayload, RoomTimelineEvent } from '@fairpath/shared';
+import { useTranslation } from 'next-i18next';
+import type { RoomConfigChangedPayload, RoomStatePayload, RoomTimelineEvent } from '@fairpath/shared';
 import socketClient from './socket';
 
 type SocketAckSuccess<T> = { ok: true; data: T };
@@ -11,6 +12,7 @@ function isRoomStateAck(ack: SocketAck<unknown>): ack is SocketAckSuccess<RoomSt
 }
 
 export function useRoomState(roomId?: string | null) {
+  const { t } = useTranslation('common');
   const [state, setState] = useState<RoomStatePayload | null>(null);
   const [timeline, setTimeline] = useState<RoomTimelineEvent[]>([]);
   const [loading, setLoading] = useState(false);
@@ -38,14 +40,36 @@ export function useRoomState(roomId?: string | null) {
       setLoading(false);
     };
 
+    const handleConfigChanged = (payload: RoomConfigChangedPayload) => {
+      if (payload.roomId !== activeRoomId.current) {
+        return;
+      }
+      setState((prev) => {
+        if (!prev) {
+          return prev;
+        }
+        return {
+          ...prev,
+          room: {
+            ...prev.room,
+            config: {
+              ...(prev.room.config ?? {}),
+              ...payload.config
+            }
+          }
+        };
+      });
+    };
+
     const handleError = (payload: { code: string; message?: string }) => {
       if (payload.code === 'room_not_found') {
-        setError('Комната не найдена');
+        setError(payload.message ?? t('rooms.errors.notFound'));
         setLoading(false);
       }
     };
 
     socketClient.on('room:state', handleState);
+    socketClient.on('room:config-changed', handleConfigChanged);
     socketClient.on('error', handleError);
 
     socketClient.emit('room:join', { roomId }, (ack: SocketAck<RoomStatePayload>) => {
@@ -54,7 +78,7 @@ export function useRoomState(roomId?: string | null) {
         return;
       }
       setLoading(false);
-      setError(ack.error?.message ?? 'Не удалось подключиться к комнате');
+      setError(ack.error?.message ?? t('rooms.errors.joinFailed'));
     });
 
     socketClient.emit('sync:request', { roomId }, (ack: SocketAck<RoomStatePayload>) => {
@@ -65,10 +89,11 @@ export function useRoomState(roomId?: string | null) {
 
     return () => {
       socketClient.off('room:state', handleState);
+      socketClient.off('room:config-changed', handleConfigChanged);
       socketClient.off('error', handleError);
       socketClient.emit('room:leave', { roomId }, () => {});
     };
-  }, [roomId]);
+  }, [roomId, t]);
 
   const timelineDerived = useMemo(() => timeline.slice().reverse(), [timeline]);
 
@@ -79,17 +104,4 @@ export function useRoomState(roomId?: string | null) {
     loading,
     error
   } as const;
-}
-
-export function useRoomTimeline(roomId?: string | null) {
-  const { timeline, reversedTimeline, loading, error } = useRoomState(roomId);
-  return useMemo(
-    () => ({
-      timeline,
-      reversedTimeline,
-      loading,
-      error
-    }),
-    [timeline, reversedTimeline, loading, error]
-  );
 }

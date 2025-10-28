@@ -12,7 +12,10 @@
     "register": "Регистрация",
     "profile": "Профиль",
     "logout": "Выйти",
-    "logoAlt": "Логотип FairPathAdam"
+    "cards": "Карточки",
+    "logoAlt": "Логотип FairPathAdam",
+    "localeToggle": "Сменить язык на {{locale}}",
+    "localeCurrent": "Текущий язык: {{locale}}"
   },
   "layout": {
     "footer": "FairPathAdam © {{year}}. Все права защищены."
@@ -21,7 +24,8 @@
     "login": {
       "title": "Вход",
       "submit": "Войти",
-      "link": "Войти"
+      "link": "Войти",
+      "loading": "Входим..."
     },
     "register": {
       "title": "Регистрация",
@@ -35,7 +39,8 @@
     "errors": {
       "email_in_use": "Почта уже используется",
       "invalid_credentials": "Неверные учетные данные",
-      "unknown": "Неизвестная ошибка"
+      "unknown": "Неизвестная ошибка",
+      "generic": "Ошибка: {{message}}"
     }
   },
   "rooms": {
@@ -53,7 +58,9 @@
     },
     "form": {
       "passwordOptional": "Пароль (необязательно)",
-      "maxPlayersOptional": "Макс. игроков (необязательно)"
+      "maxPlayersOptional": "Макс. игроков (необязательно)",
+      "botEnabled": "Включить FairBot",
+      "botEnabledHint": "Бот автоматически заполнит недостающего участника и будет отвечать в раундах"
     },
     "actions": {
       "create": "Создать комнату",
@@ -64,7 +71,11 @@
       "updatingReady": "Обновляем...",
       "start": "Запустить игру",
       "starting": "Запуск...",
-      "startDisabledTooltip": "Нужно больше готовых игроков"
+      "startDisabledTooltip": "Нужно больше готовых игроков",
+      "refresh": "Обновить состояние",
+      "enableBot": "Включить FairBot",
+      "disableBot": "Отключить FairBot",
+      "updatingBot": "Обновляем бота..."
     },
     "labels": {
       "status": {
@@ -76,10 +87,17 @@
       "private": "Приватная",
       "host": "Хост: {{name}}",
       "noData": "-",
-      "readyCount": "Готовы: {{ready}} / {{total}}"
+      "readyCount": "Готовы: {{ready}} / {{total}}",
+      "code": "Код",
+      "players": "Игроки",
+      "round": "Раунд",
+      "updatedAt": "Обновлено"
     },
     "alerts": {
       "adminSettingsPlaceholder": "Администраторские настройки (заглушка)"
+    },
+    "loading": {
+      "connecting": "Подключение к комнате..."
     },
     "errors": {
       "authRequired": "Войдите в систему, чтобы создавать комнаты",
@@ -91,14 +109,27 @@
       "startFailed": "Не удалось запустить комнату",
       "updateReadyFailed": "Не удалось обновить готовность",
       "createFailed": "Не удалось создать комнату",
+      "updateConfigFailed": "Не удалось обновить настройки комнаты",
       "authUnavailable": "Авторизация недоступна в текущем окружении",
+      "notFound": "Комната не найдена",
+      "joinFailed": "Не удалось подключиться к комнате",
       "generic": "Ошибка: {{message}}"
     }
   },
   "lobby": {
     "title": "Комната {{code}}",
     "hostBadge": "Хост",
-    "waiting": "Ожидаем подключения второй стороны..."
+    "waiting": "Ожидаем подключения второй стороны...",
+    "readySummary": "Готовность: {{ready}} из {{total}}",
+    "readyNeedMore": "Нужно ещё {{count}} готовых игроков.",
+    "readyAllSet": "Все готовы — можно запускать!",
+    "readyPrompt": "Все готовы — хост может начать игру.",
+    "playerReady": "Готов",
+  "playerWaiting": "Ожидает",
+  "playerDisconnected": "Отключён",
+  "playerLeft": "Покинул",
+  "botEnabled": "FairBot активен",
+    "botDisabled": "FairBot отключен"
   },
   "chat": {
     "you": "Вы",
@@ -128,6 +159,10 @@
       "SCORING": "Подсчет очков",
       "ADVANCE": "Следующий ход",
       "FINISHED": "Финал"
+    },
+    "bot": {
+      "enabled": "FairBot активен в этой комнате.",
+      "disabled": "FairBot сейчас отключен."
     },
     "timeline": {
       "latest": "Последнее событие",
@@ -159,6 +194,89 @@
       "unknown": "[объект]"
     }
   },
+  "game": {
+    "panel": {
+      "title": "Игровое поле",
+      "status": "Состояние: {{state}}",
+      "currentPlayer": "Ходит: {{name}}",
+      "round": "Раунд {{round}}"
+    },
+    "status": {
+      "loading": "Загружаем состояние игры...",
+      "noGame": "Игра ещё не запущена",
+      "lifecycle": {
+        "LOBBY": "Ожидание",
+        "RUNNING": "Ход",
+        "VOTING": "Выбор решения",
+        "PAUSED": "Пауза",
+        "FINISHED": "Завершена"
+      }
+    },
+    "dice": {
+      "label": "Бросить кубик",
+      "lastRoll": "Последний бросок: {{value}}",
+      "error": "Не удалось бросить кубик: {{message}}"
+    },
+    "event": {
+      "title": "Активная карточка",
+      "waiting": "Ожидаем событие",
+      "error": "Не удалось отправить решение: {{message}}",
+      "actionHint": "Выберите один из вариантов",
+      "cardLabel": "Ситуация",
+      "tabChoices": "Выбор",
+      "tabPrompt": "Ответ",
+      "tabReview": "Голоса",
+      "commentPlaceholder": "Комментарий (необязательно)",
+      "commentHint": "Символов: {{count}}",
+      "promptHint": "Опишите свой вариант решения. Минимум 10 символов.",
+      "promptPlaceholder": "Что вы сделаете и почему?",
+      "submitCustomAnswer": "Отправить ответ",
+      "reviewHint": "Оцените варианты и при необходимости оставьте комментарий",
+      "voteApprove": "Одобряю",
+  "voteReject": "Не одобряю",
+      "answerLabel": "Ответ №{{index}}",
+      "yourTurn": "Ваш ход – опишите своё решение",
+      "waitingForAnswer": "Слово у {{name}}",
+      "waitingForVotes": "Ждём голосов игроков",
+      "waitingNextRound": "Подготовка следующего раунда",
+      "noAnswersYet": "Ответы ещё не собраны"
+    },
+    "errors": {
+      "sync": "Не удалось обновить состояние игры: {{message}}"
+    }
+  },
+  "admin": {
+    "cards": {
+      "title": "Менеджер карточек",
+      "subtitle": "Создавайте и просматривайте карточки ситуаций.",
+      "form": {
+        "title": "Заголовок",
+        "prompt": "Описание ситуации",
+        "locale": "Локаль",
+        "category": "Категория",
+        "difficulty": "Сложность",
+        "tags": "Теги (через запятую)",
+        "pluginKey": "Ключ плагина",
+        "impact": {
+          "honesty": "Честность",
+          "fairness": "Справедливость",
+          "responsibility": "Ответственность"
+        },
+        "submit": "Создать карточку",
+        "submitting": "Создаем..."
+      },
+      "list": {
+        "title": "Существующие карточки",
+        "empty": "Карточек пока нет.",
+        "item": "{{title}} · {{category}} · {{locale}}"
+      },
+      "messages": {
+        "success": "Карточка создана",
+        "error": "Не удалось создать карточку: {{message}}",
+        "loadError": "Не удалось загрузить карточки"
+      }
+    }
+  },
   "votingPanel": {
     "stateLabel": "Состояние: {{state}}",
     "states": {
@@ -182,7 +300,8 @@
       "displayName": "Отображаемое имя",
       "nickname": "Игровой ник",
       "nicknamePlaceholder": "Например, Адал_Азамат",
-      "avatarUrl": "Ссылка на аватар",
+  "avatarUrl": "Ссылка на аватар",
+  "avatarPlaceholder": "https://avatar.example",
       "ageCategory": "Возрастная категория",
       "ageUnset": "Не указывать",
       "bio": "О себе",
@@ -246,7 +365,8 @@
       "load_failed": "Не удалось загрузить профиль",
       "unauthorized": "Нет доступа",
       "not_authenticated": "Требуется авторизация",
-      "user_not_found": "Пользователь не найден"
+      "user_not_found": "Пользователь не найден",
+      "generic": "Ошибка: {{message}}"
     }
   }
 }

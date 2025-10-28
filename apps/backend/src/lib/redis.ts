@@ -29,9 +29,3 @@ export function getRedisClient(): RedisClient | null {
   return cached;
 }
 
-export async function disconnectRedis() {
-  if (cached) {
-    await cached.quit();
-    cached = null;
-  }
-}

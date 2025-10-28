@@ -2,8 +2,8 @@
   "name": "@fairpath/example-plugin",
   "version": "0.1.0",
   "private": false,
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "main": "dist/plugins/example-plugin/src/index.js",
+  "types": "dist/plugins/example-plugin/src/index.d.ts",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsc -w -p tsconfig.build.json"

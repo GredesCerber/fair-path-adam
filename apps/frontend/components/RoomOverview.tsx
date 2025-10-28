@@ -7,9 +7,10 @@ export interface RoomOverviewProps {
   phase?: string;
   timers: RoomTimerState;
   timeline: RoomTimelineEvent[];
+  botEnabled?: boolean;
 }
 
-export function RoomOverview({ hostName, status, phase, timers, timeline }: RoomOverviewProps) {
+export function RoomOverview({ hostName, status, phase, timers, timeline, botEnabled = false }: RoomOverviewProps) {
   const { t, i18n } = useTranslation('common');
   const locale = resolveLocale(i18n.language);
   const translate = (key: string, fallback: string) => {
@@ -39,6 +40,11 @@ export function RoomOverview({ hostName, status, phase, timers, timeline }: Room
         {hostName ? (
           <p className="text-xs text-slate-500">{t('roomOverview.hostLabel', { name: hostName })}</p>
         ) : null}
+        <p className={botEnabled ? 'text-xs text-emerald-400' : 'text-xs text-slate-500'}>
+          {botEnabled
+            ? translate('roomOverview.bot.enabled', 'FairBot is active for this room.')
+            : translate('roomOverview.bot.disabled', 'FairBot is currently disabled.')}
+        </p>
       </header>
 
       <div className="grid gap-3 text-xs text-slate-300 sm:grid-cols-2">

@@ -28,7 +28,6 @@ export default function Rooms() {
   const [banner, setBanner] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [viewerStates, setViewerStates] = useState<Record<string, ViewerState>>({});
-  const [startingRoomId, setStartingRoomId] = useState<string | null>(null);
   const [readyRoomId, setReadyRoomId] = useState<string | null>(null);
 
   async function loadRooms() {
@@ -150,51 +149,6 @@ export default function Rooms() {
   }, [currentUserId, rooms]);
 
   const resolveAccessToken = () => (typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null);
-
-  const handleStartRoom = async (roomId: string) => {
-    const token = resolveAccessToken();
-    if (!token) {
-      setBanner(t('rooms.errors.authRequiredManage'));
-      return;
-    }
-
-    setStartingRoomId(roomId);
-    setBanner(null);
-    let redirected = false;
-
-    try {
-      const res = await fetch(`${BACKEND_BASE}/api/rooms/${roomId}/start`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        }
-      });
-
-      if (res.ok) {
-        const { room } = await res.json();
-        redirected = true;
-        window.location.href = `/game/${room.id}`;
-        return;
-      }
-
-      const json = await res.json().catch(() => ({}));
-      if (res.status === 409 && json.error === 'not_enough_ready_players') {
-        setBanner(t('rooms.errors.notEnoughReadyPlayers'));
-      } else if (res.status === 403) {
-        setBanner(t('rooms.errors.hostOnlyStart'));
-      } else {
-        setBanner(json.error || t('rooms.errors.startFailed'));
-      }
-    } catch (err) {
-      setBanner(t('rooms.errors.generic', { message: String(err) }));
-    } finally {
-      setStartingRoomId(null);
-      if (!redirected) {
-        await loadRooms();
-      }
-    }
-  };
 
   const toggleReadyStatus = async (roomId: string, currentReady: boolean) => {
     const token = resolveAccessToken();
@@ -387,8 +341,6 @@ export default function Rooms() {
           const viewer = viewerStates[room.id];
           const readyCount = room.readyCount ?? 0;
           const readyThreshold = room.readyThreshold ?? room.minPlayers ?? room.playersCount ?? 0;
-          const canStart = Boolean(viewer?.isHost) && room.status === 'LOBBY';
-          const startLoading = startingRoomId === room.id;
           const readyLoading = readyRoomId === room.id;
           const readyButtonLabel = viewer?.isReady ? t('rooms.actions.unready') : t('rooms.actions.ready');
           const statusLabel = t(`rooms.labels.status.${room.status}`, { defaultValue: room.status });
@@ -426,22 +378,11 @@ export default function Rooms() {
                     {readyLoading ? t('rooms.actions.updatingReady') : readyButtonLabel}
                   </button>
                 ) : null}
-                {canStart ? (
-                  <button
-                    className="inline-flex items-center rounded bg-indigo-600 px-3 py-2 text-sm font-semibold text-indigo-50 hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
-                    onClick={() => handleStartRoom(room.id)}
-                    disabled={startLoading || !room.isReadyToStart}
-                    title={!room.isReadyToStart ? t('rooms.actions.startDisabledTooltip') : undefined}
-                  >
-                    {startLoading ? t('rooms.actions.starting') : t('rooms.actions.start')}
-                  </button>
+                {viewer?.isHost ? (
+                  <span className="inline-flex items-center rounded border border-indigo-500/40 px-3 py-2 text-xs text-indigo-200">
+                    {t('rooms.actions.manageInLobby')}
+                  </span>
                 ) : null}
-                <button
-                  className="inline-flex rounded border border-slate-600 px-3 py-2 text-sm text-slate-300 hover:bg-slate-800"
-                  onClick={() => alert(t('rooms.alerts.adminSettingsPlaceholder'))}
-                >
-                  {t('rooms.settings')}
-                </button>
               </div>
             </article>
           );

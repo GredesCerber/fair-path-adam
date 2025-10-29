@@ -3,6 +3,7 @@ import { useTranslation } from 'next-i18next';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import { syncSocketAuthToken, syncSocketUserId } from '../../lib/socket';
 
 export default function Register() {
   const { t } = useTranslation('common');
@@ -28,8 +29,11 @@ export default function Register() {
       if (res.status === 201) {
         const data = await res.json();
         try {
-          if (typeof window !== 'undefined' && data?.accessToken) {
-            localStorage.setItem('accessToken', data.accessToken);
+          if (typeof window !== 'undefined') {
+            syncSocketAuthToken(data?.accessToken ?? null);
+            if (data?.user?.id) {
+              syncSocketUserId(data.user.id);
+            }
           }
         } catch {}
         router.push('/');

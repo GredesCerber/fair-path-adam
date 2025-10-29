@@ -1,57 +1,130 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { GetServerSideProps } from 'next';
 import { useRouter } from 'next/router';
 import { useTranslation } from 'next-i18next';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import type {
-  AnswerSubmittedPayload,
-  Card,
   PlayerState,
   RoomConfigChangedPayload,
-  SocketAckError,
-  SocketAckSuccess,
-  VotesUpdatedPayload
+  RoomConfigPatch,
+  RoomDeletedPayload,
+  RoomStatePayload
 } from '@fairpath/shared';
-import { socketClient, socketUserId } from '../../lib/socket';
-import { useRoomState } from '../../lib/useRoomState';
-import { useGameSession } from '../../lib/useGameSession';
-import { useRoundState } from '../../lib/useRoundState';
 import { Lobby } from '../../components/Lobby';
-import { TimelinePanel } from '../../components/TimelinePanel';
 import { RoomOverview } from '../../components/RoomOverview';
-import { Board } from '../../components/Board';
-import { Dice } from '../../components/Dice';
-import { EventModal } from '../../components/EventModal';
+import { TimelinePanel } from '../../components/TimelinePanel';
+import { RoomSettingsModal, type RoomSettingsValues } from '../../components/RoomSettingsModal';
+import { useRoomState } from '../../lib/useRoomState';
+import { socketClient, syncSocketUserId, getSocketUserId } from '../../lib/socket';
 
 const BACKEND_BASE = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
 
-export default function GameRoom() {
+const DEFAULT_ROOM_SETTINGS: RoomSettingsValues = {
+  name: '',
+  minPlayers: 1,
+  maxPlayers: 6,
+  roundLimit: 6,
+  turnTimerSec: 120,
+  voteTimerSec: 60,
+  readyTimerSec: 60,
+  privacy: 'PUBLIC',
+  allowSpectators: false,
+  autoAdvance: true,
+  botEnabled: false
+};
+
+type SocketAckSuccess<T> = { ok: true; data: T };
+type SocketAckError = { ok: false; error: { code: string; message?: string } };
+type SocketAck<T> = SocketAckSuccess<T> | SocketAckError | undefined;
+
+function decodeUserIdFromToken(token: string | null): string | null {
+  if (!token || typeof token !== 'string') {
+    return null;
+  }
+
+  if (typeof window === 'undefined' || typeof window.atob !== 'function') {
+    return null;
+  }
+
+  const segments = token.split('.');
+  if (segments.length < 2) {
+    return null;
+  }
+
+  try {
+    const payloadSegment = segments[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = payloadSegment.padEnd(payloadSegment.length + ((4 - (payloadSegment.length % 4)) % 4), '=');
+    const decoded = window.atob(padded);
+    const payload = JSON.parse(decoded);
+    const sub = payload?.sub;
+    return typeof sub === 'string' && sub.trim().length > 0 ? sub : null;
+  } catch (error) {
+    console.warn('Failed to decode access token payload', error);
+    return null;
+  }
+}
+
+function openGameWindow(roomId: string) {
+  if (typeof window === 'undefined') {
+    return;
+  }
+
+  const url = `/play/${roomId}`;
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+function mapValuesToPatch(values: RoomSettingsValues): RoomConfigPatch {
+  return {
+    name: values.name,
+    minPlayers: values.minPlayers,
+    maxPlayers: values.maxPlayers,
+    roundLimit: values.roundLimit,
+    turnTimerSec: values.turnTimerSec,
+    voteTimerSec: values.voteTimerSec,
+    readyTimerSec: values.readyTimerSec,
+    privacy: values.privacy,
+    allowSpectators: values.allowSpectators,
+    autoAdvance: values.autoAdvance,
+    botEnabled: values.botEnabled
+  } satisfies RoomConfigPatch;
+}
+
+export default function GameRoomPage() {
   const { t } = useTranslation('common');
   const router = useRouter();
   const roomIdParam = router.query.roomId;
   const roomId = typeof roomIdParam === 'string' ? roomIdParam : undefined;
-  const { state, reversedTimeline, loading, error } = useRoomState(roomId);
-  const {
-    state: gameState,
-    loading: gameLoading,
-    error: gameError
-  } = useGameSession(roomId);
-  const {
-    state: roundState,
-    loading: roundLoading,
-    error: roundError,
-    refresh: refreshRound
-  } = useRoundState(roomId);
 
-  const lobbyPlayers: PlayerState[] = useMemo(
-    () => state?.room.players ?? [],
-    [state?.room.players]
-  );
-  const participants: PlayerState[] = useMemo(
-    () => gameState?.players ?? lobbyPlayers,
-    [gameState?.players, lobbyPlayers]
-  );
+  const { state, reversedTimeline, loading, error, deletion, deleted } = useRoomState(roomId);
+  const room = state?.room ?? null;
+
+  const players = useMemo<PlayerState[]>(() => room?.players ?? [], [room]);
+  const activePlayers = useMemo(() => players.filter((player) => player.status !== 'LEFT'), [players]);
 
   const [viewerUserId, setViewerUserId] = useState<string | null>(null);
+  const [socketIdentity, setSocketIdentity] = useState<string | null>(() => getSocketUserId());
+
+  const [readyPending, setReadyPending] = useState(false);
+  const [readyError, setReadyError] = useState<string | null>(null);
+  const [startPending, setStartPending] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [configUpdating, setConfigUpdating] = useState(false);
+  const [configError, setConfigError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    const token = window.localStorage.getItem('accessToken');
+    const decoded = decodeUserIdFromToken(token);
+    if (decoded) {
+      setViewerUserId(decoded);
+    }
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -65,29 +138,33 @@ export default function GameRoom() {
     }
 
     let cancelled = false;
+    const controller = new AbortController();
 
     const fetchProfile = async () => {
       try {
-        const res = await fetch(`${BACKEND_BASE}/api/profile`, {
+        const response = await fetch(`${BACKEND_BASE}/api/profile`, {
           headers: {
             Authorization: `Bearer ${accessToken}`
-          }
+          },
+          signal: controller.signal
         });
-        if (!res.ok) {
-          if (!cancelled) {
+
+        if (!response.ok) {
+          if (!cancelled && response.status === 401) {
             setViewerUserId(null);
           }
           return;
         }
 
-        const json = await res.json();
+        const json = await response.json();
         if (!cancelled) {
-          setViewerUserId(json.profile?.id ?? null);
+          const profileId = json?.profile?.id;
+          if (typeof profileId === 'string' && profileId.trim().length > 0) {
+            setViewerUserId(profileId);
+          }
         }
-      } catch {
-        if (!cancelled) {
-          setViewerUserId(null);
-        }
+      } catch (profileError) {
+        console.warn('Failed to fetch profile for room view', profileError);
       }
     };
 
@@ -95,520 +172,307 @@ export default function GameRoom() {
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, []);
 
-  const currentUserId = viewerUserId ?? socketUserId ?? undefined;
-  const room = state?.room;
-  const self = useMemo(
-    () => (currentUserId ? participants.find((player) => player.userId === currentUserId) ?? null : null),
-    [participants, currentUserId]
-  );
-
-  const isHost = room?.hostId === currentUserId;
-  const botEnabled = Boolean(room?.config?.botEnabled);
-  const readyThreshold = room?.minPlayers ?? room?.config?.minPlayers ?? null;
-  const activeLobbyPlayers = useMemo(
-    () => lobbyPlayers.filter((player) => player.status !== 'LEFT'),
-    [lobbyPlayers]
-  );
-  const readyCount = useMemo(
-    () => activeLobbyPlayers.filter((player) => player.isReady).length,
-    [activeLobbyPlayers]
-  );
-  const allowSoloStart = activeLobbyPlayers.length <= 1;
-
-  const activePlayerId = gameState ? gameState.turn.order[gameState.turn.index] ?? null : null;
-  const activePlayer = useMemo(
-    () => (activePlayerId ? participants.find((player) => player.id === activePlayerId) ?? null : null),
-    [participants, activePlayerId]
-  );
-
-  const [isClient, setIsClient] = useState(false);
-  const [diceError, setDiceError] = useState<string | null>(null);
-  const [eventError, setEventError] = useState<string | null>(null);
-  const [pendingActionId, setPendingActionId] = useState<string | null>(null);
-  const [submittingCustomAnswer, setSubmittingCustomAnswer] = useState(false);
-  const [configUpdating, setConfigUpdating] = useState(false);
-  const [configError, setConfigError] = useState<string | null>(null);
-  const showHostControls = isClient && isHost;
-  const isLobbyPhase = room?.status === 'LOBBY';
-  const readyDisabled = !roomId || loading || !isLobbyPhase;
-  const notEnoughReady = readyThreshold != null && readyCount < readyThreshold && !allowSoloStart;
-  const hostLobbyActionsEnabled = showHostControls && isLobbyPhase;
-  const startDisabled = !roomId || loading || !isLobbyPhase || notEnoughReady;
-
   useEffect(() => {
-    setIsClient(true);
-  }, []);
-
-  useEffect(() => {
-    if (gameState?.dice.lastRoll != null) {
-      setDiceError(null);
-    }
-  }, [gameState?.dice.lastRoll]);
-
-  useEffect(() => {
-    setEventError(null);
-    setPendingActionId(null);
-    setSubmittingCustomAnswer(false);
-  }, [gameState?.currentCard?.id, roundState?.roundId, roundState?.phase]);
-
-  const canRollDice = Boolean(
-    roomId &&
-      self &&
-      activePlayer &&
-      self.id === activePlayer.id &&
-      gameState?.lifecycle.state === 'RUNNING'
-  );
-
-  const canSubmitChoice = Boolean(
-    roomId &&
-      self &&
-      activePlayer &&
-      self.id === activePlayer.id &&
-      gameState?.currentCard &&
-      gameState.lifecycle.state === 'VOTING' &&
-      !roundState
-  );
-
-  const canSubmitCustomAnswer = Boolean(
-    roundState &&
-      self &&
-      roundState.activePlayerId === self.id &&
-      roundState.phase === 'COLLECTING'
-  );
-
-  const canVote = Boolean(
-    roundState &&
-      self &&
-      roundState.phase === 'VOTING' &&
-      roundState.activePlayerId !== self.id
-  );
-
-  const roundActiveParticipant = useMemo(
-    () => (roundState ? participants.find((player) => player.id === roundState.activePlayerId) ?? null : null),
-    [roundState, participants]
-  );
-
-  const gameLifecycleState = gameState?.lifecycle.state;
-  const gameCurrentCard = gameState?.currentCard ?? null;
-
-  const roundChoices = useMemo<Card['choices']>(() => {
-    if (!roundState) {
-      return [];
-    }
-
-    if (roundState.phase === 'COLLECTING') {
-      return [];
-    }
-
-    const visibleAnswers = roundState.answers
-      .filter((answer) => roundState.phase !== 'SHOWCASE' || Boolean(answer.revealedAt))
-      .slice()
-      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
-      .map((answer, index) => ({
-        id: answer.id,
-        label: t('game.event.answerLabel', { index: index + 1 }),
-        explanation: answer.text,
-        outcome: {
-          honestyDelta: 0,
-          fairnessDelta: 0,
-          responsibilityDelta: 0,
-          reputationDelta: 0,
-          description: answer.text
-        }
-      }));
-
-    return visibleAnswers;
-  }, [roundState, t]);
-
-  const eventCard: Card | null = useMemo(() => {
-    if (roundState) {
-      const scenarioCard: Card = {
-        id: roundState.scenario.cardId ?? roundState.scenario.id,
-        title: roundState.scenario.title,
-        body: roundState.scenario.prompt,
-        pluginKey: undefined,
-        choices: roundChoices,
-        tags: [],
-        locale: roundState.scenario.locale
-      };
-      return scenarioCard;
-    }
-    return gameCurrentCard;
-  }, [roundState, roundChoices, gameCurrentCard]);
-
-  const allowVoteComments = Boolean(roundState?.settings.allowComments && canVote);
-
-  const eventMode = useMemo(() => {
-    if (roundState) {
-      if (canSubmitCustomAnswer) {
-        return 'prompt';
-      }
-      if (canVote) {
-        return 'review';
-      }
-      return 'choices';
-    }
-    if (gameCurrentCard && gameLifecycleState === 'VOTING') {
-      return canSubmitChoice ? 'choices' : 'review';
-    }
-    return 'choices';
-  }, [roundState, canSubmitCustomAnswer, canVote, gameCurrentCard, gameLifecycleState, canSubmitChoice]);
-
-  const eventStatusMessage = useMemo(() => {
-    if (roundState) {
-      switch (roundState.phase) {
-        case 'COLLECTING':
-          if (canSubmitCustomAnswer) {
-            return t('game.event.yourTurn');
-          }
-          return t('game.event.waitingForAnswer', {
-            name: roundActiveParticipant?.displayName ?? t('rooms.labels.noData')
-          });
-        case 'SHOWCASE':
-          return t('game.event.waiting');
-        case 'VOTING':
-          return canVote ? null : t('game.event.waitingForVotes');
-        case 'SCORING':
-          return t('game.event.waiting');
-        case 'COMPLETE':
-          return t('game.event.waitingNextRound');
-        default:
-          return null;
-      }
-    }
-
-    if (gameCurrentCard && gameLifecycleState === 'VOTING' && !canSubmitChoice) {
-      return t('game.event.waiting');
-    }
-
-    return null;
-  }, [
-    roundState,
-    canSubmitCustomAnswer,
-    roundActiveParticipant,
-    t,
-    canVote,
-    gameCurrentCard,
-    gameLifecycleState,
-    canSubmitChoice
-  ]);
-
-  const isActionable = canSubmitChoice || canSubmitCustomAnswer || canVote;
-  const eventDisabled = !isActionable || pendingActionId !== null || submittingCustomAnswer;
-
-  const handleRollDice = useCallback(async () => {
-    if (!roomId || !canRollDice) {
+    if (!viewerUserId) {
+      setSocketIdentity(getSocketUserId());
       return;
     }
 
-    setDiceError(null);
+    const current = getSocketUserId();
+    if (viewerUserId !== current) {
+      syncSocketUserId(viewerUserId);
+      setSocketIdentity(viewerUserId);
+    } else {
+      setSocketIdentity(current);
+    }
+  }, [viewerUserId]);
 
-    await new Promise<void>((resolve) => {
-      socketClient.emit('game:roll', { roomId }, (response) => {
-        if (!response.ok) {
-          setDiceError(response.error.message ?? response.error.code);
-        }
-        resolve();
-      });
+  const resolvedUserId = viewerUserId ?? socketIdentity ?? undefined;
+
+  const self = useMemo(() => {
+    if (!resolvedUserId) {
+      return null;
+    }
+
+    return (
+      players.find((player) => player.userId === resolvedUserId || player.id === resolvedUserId) ?? null
+    );
+  }, [players, resolvedUserId]);
+
+  const hostPlayer = useMemo(
+    () =>
+      room
+        ? players.find((player) => player.id === room.hostId || player.userId === room.hostId) ?? null
+        : null,
+    [room, players]
+  );
+
+  const isHost = Boolean(
+    (resolvedUserId && room?.hostId && room.hostId === resolvedUserId) || self?.role === 'HOST' || self?.isHost
+  );
+
+  const isLobbyPhase = room?.status === 'LOBBY' || room?.phase === 'LOBBY';
+  const readyThreshold = room?.readyThreshold ?? room?.config?.minPlayers ?? null;
+  const readyCount = useMemo(() => activePlayers.filter((player) => player.isReady).length, [activePlayers]);
+  const allowSoloStart = activePlayers.length <= 1;
+  const notEnoughReady = readyThreshold != null && readyCount < readyThreshold && !allowSoloStart;
+
+  const readyDisabled = !roomId || loading || !isLobbyPhase || deletePending || readyPending;
+  const hostLobbyActionsEnabled = Boolean(isHost && isLobbyPhase);
+  const startDisabled =
+    !roomId || !hostLobbyActionsEnabled || notEnoughReady || deletePending || startPending || activePlayers.length === 0;
+
+  const settingsValues = useMemo<RoomSettingsValues>(() => {
+    if (!room) {
+      return DEFAULT_ROOM_SETTINGS;
+    }
+
+    const config = room.config ?? {};
+    return {
+      name: room.name ?? DEFAULT_ROOM_SETTINGS.name,
+      minPlayers: config.minPlayers ?? DEFAULT_ROOM_SETTINGS.minPlayers,
+      maxPlayers: config.maxPlayers ?? DEFAULT_ROOM_SETTINGS.maxPlayers,
+      roundLimit: config.roundLimit ?? room.roundLimit ?? DEFAULT_ROOM_SETTINGS.roundLimit,
+      turnTimerSec: config.turnTimerSec ?? DEFAULT_ROOM_SETTINGS.turnTimerSec,
+      voteTimerSec: config.voteTimerSec ?? DEFAULT_ROOM_SETTINGS.voteTimerSec,
+      readyTimerSec: config.readyTimerSec ?? DEFAULT_ROOM_SETTINGS.readyTimerSec,
+      privacy: config.privacy ?? (room.isPrivate ? 'PRIVATE' : 'PUBLIC'),
+      allowSpectators: config.allowSpectators ?? room.allowSpectators ?? DEFAULT_ROOM_SETTINGS.allowSpectators,
+      autoAdvance: config.autoAdvance ?? room.autoAdvance ?? DEFAULT_ROOM_SETTINGS.autoAdvance,
+      botEnabled: config.botEnabled ?? DEFAULT_ROOM_SETTINGS.botEnabled
+    } satisfies RoomSettingsValues;
+  }, [room]);
+
+  const handleToggleReady = useCallback(() => {
+    if (!roomId || !self || readyPending) {
+      return;
+    }
+
+    setReadyPending(true);
+    setReadyError(null);
+
+    const nextReady = !self.isReady;
+
+    socketClient.emit('room:ready', { roomId, ready: nextReady }, (ack: SocketAck<void>) => {
+      setReadyPending(false);
+
+      if (!ack || !ack.ok) {
+        const message = ack?.error?.message ?? t('rooms.errors.updateReadyFailed');
+        setReadyError(message);
+      }
     });
-  }, [roomId, canRollDice]);
+  }, [readyPending, roomId, self, t]);
 
-  const handleSubmitChoice = useCallback(
-    async (choiceId: string) => {
-      if (!roomId || !canSubmitChoice) {
+  const handleStart = useCallback(() => {
+    if (!roomId || !isHost || startPending) {
+      return;
+    }
+
+    setStartPending(true);
+    setStartError(null);
+
+    socketClient.emit('room:start', { roomId }, (ack: SocketAck<RoomStatePayload>) => {
+      setStartPending(false);
+
+      if (!ack || !ack.ok) {
+        const message = ack?.error?.message ?? t('rooms.errors.startFailed');
+        setStartError(message);
         return;
       }
 
-      setEventError(null);
-      setPendingActionId(choiceId);
+      openGameWindow(roomId);
+    });
+  }, [isHost, roomId, startPending, t]);
 
-      await new Promise<void>((resolve) => {
-        socketClient.emit('game:submit-choice', { roomId, choiceId }, (response) => {
-          if (!response.ok) {
-            setEventError(response.error.message ?? response.error.code);
+  const handleConfigUpdate = useCallback(
+    (patch: RoomConfigPatch) =>
+      new Promise<void>((resolve) => {
+        if (!roomId) {
+          setConfigError(t('rooms.errors.updateConfigFailed'));
+          resolve();
+          return;
+        }
+
+        setConfigUpdating(true);
+        setConfigError(null);
+
+        socketClient.emit('room:config:update', { roomId, patch }, (ack: SocketAck<RoomConfigChangedPayload>) => {
+          setConfigUpdating(false);
+
+          if (!ack || !ack.ok) {
+            const message = ack?.error?.message ?? t('rooms.errors.updateConfigFailed');
+            setConfigError(message);
+          } else {
+            setSettingsOpen(false);
           }
-          setPendingActionId(null);
+
           resolve();
         });
-      });
-    },
-    [roomId, canSubmitChoice]
+      }),
+    [roomId, t]
   );
 
-  const handleSubmitCustomAnswer = useCallback(
-    async ({ text }: { text: string }) => {
-      if (!roomId || !roundState || !self || !roundState.roundId) {
-        return;
-      }
-      if (roundState.phase !== 'COLLECTING') {
-        setEventError('round_phase_invalid');
-        return;
-      }
-
-      setEventError(null);
-      setSubmittingCustomAnswer(true);
-
-      await new Promise<void>((resolve) => {
-        socketClient.emit(
-          'answer:submit',
-          {
-            roomId,
-            roundId: roundState.roundId,
-            playerId: self.id,
-            text,
-            attachments: []
-          },
-          (response: SocketAckSuccess<AnswerSubmittedPayload> | SocketAckError) => {
-            if (!response.ok) {
-              setEventError(response.error.message ?? response.error.code);
-            }
-            setSubmittingCustomAnswer(false);
-            resolve();
-          }
-        );
-      });
+  const handleSettingsSubmit = useCallback(
+    async (values: RoomSettingsValues) => {
+      await handleConfigUpdate(mapValuesToPatch(values));
     },
-    [roomId, roundState, self]
+    [handleConfigUpdate]
   );
-
-  const handleSubmitVote = useCallback(
-    async ({ choiceId, value, comment }: { choiceId: string; value: 'APPROVE' | 'REJECT'; comment?: string }) => {
-      if (!roomId || !roundState || !self || !roundState.roundId) {
-        return;
-      }
-      if (roundState.phase !== 'VOTING') {
-        setEventError('round_phase_invalid');
-        return;
-      }
-
-      setEventError(null);
-      setPendingActionId(choiceId);
-
-      await new Promise<void>((resolve) => {
-        socketClient.emit(
-          'vote:submit',
-          {
-            roomId,
-            roundId: roundState.roundId,
-            playerId: self.id,
-            answerId: choiceId,
-            value,
-            comment: comment ?? undefined
-          },
-          (response: SocketAckSuccess<VotesUpdatedPayload> | SocketAckError) => {
-            if (!response.ok) {
-              setEventError(response.error.message ?? response.error.code);
-            }
-            setPendingActionId(null);
-            resolve();
-          }
-        );
-      });
-    },
-    [roomId, roundState, self]
-  );
-
-  const statusLabel = room?.status
-    ? t(`rooms.labels.status.${room.status}`, { defaultValue: room.status })
-    : t('rooms.labels.noData');
-  const phaseLabel = room?.phase
-    ? t(`roomOverview.phase.${room.phase}`, { defaultValue: room.phase })
-    : t('roomOverview.phase.LOBBY');
-
-  const handleReadyToggle = () => {
-    if (!roomId || !self) {
-      return;
-    }
-    socketClient.emit('room:ready', { roomId, ready: !(self.isReady ?? false) });
-  };
-
-  const handleStartRoom = () => {
-    if (!roomId) {
-      return;
-    }
-    socketClient.emit('room:start', { roomId });
-  };
 
   const handleToggleBot = useCallback(() => {
-    if (!roomId || !isHost) {
+    if (!room) {
       return;
     }
-    setConfigError(null);
-    setConfigUpdating(true);
 
-    socketClient.emit(
-      'room:config:update',
-      { roomId, patch: { botEnabled: !botEnabled } },
-      (ack: SocketAckSuccess<RoomConfigChangedPayload> | SocketAckError) => {
-        setConfigUpdating(false);
-        if (!ack || ack.ok !== true) {
-          setConfigError(ack?.error?.message ?? t('rooms.errors.updateConfigFailed'));
-        }
+    void handleConfigUpdate({ botEnabled: !room.config?.botEnabled });
+  }, [handleConfigUpdate, room]);
+
+  const handleDeleteRoom = useCallback(() => {
+    if (!roomId || deletePending) {
+      return;
+    }
+
+    setDeletePending(true);
+    setDeleteError(null);
+
+    socketClient.emit('room:delete', { roomId }, (ack: SocketAck<RoomDeletedPayload>) => {
+      setDeletePending(false);
+
+      if (!ack || !ack.ok) {
+        const message = ack?.error?.message ?? t('rooms.errors.deleteFailed');
+        setDeleteError(message);
+        return;
       }
-    );
-  }, [roomId, isHost, botEnabled, t]);
+    });
+  }, [deletePending, roomId, t]);
 
-  const handleRefreshState = () => {
-    if (!roomId) {
+  useEffect(() => {
+    if (!deleted || deletePending) {
       return;
     }
-    socketClient.emit('sync:request', { roomId });
-  };
+
+    const redirect = setTimeout(() => {
+      void router.replace('/rooms');
+    }, 2500);
+
+    return () => clearTimeout(redirect);
+  }, [deleted, deletePending, router]);
+
+  const hostName = hostPlayer?.displayName ?? null;
+  const timelineEvents = reversedTimeline ?? [];
+
+  const alertMessages = [readyError, startError, deleteError].filter(Boolean) as string[];
+  const showEmptyState = !room && !loading && !deleted;
 
   return (
-    <main className="flex min-h-screen flex-col gap-6 bg-slate-950 p-6 text-slate-100">
-      <header className="flex flex-col gap-2 rounded-lg bg-slate-900/80 p-6 shadow-xl">
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">
-              {room?.name ?? t('rooms.labels.noData')}
-            </h1>
-            <p className="text-xs uppercase text-slate-400">
-              {t('roomOverview.statusLabel')}{' '}
-              <span className="text-slate-200">{statusLabel}</span> · {t('roomOverview.phaseLabel')}{' '}
-              <span className="text-slate-200">{phaseLabel}</span>
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2 text-xs">
-            <button
-              type="button"
-              onClick={handleRefreshState}
-              className="rounded bg-slate-800 px-3 py-2 font-medium text-slate-200 shadow hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
-              disabled={!roomId || loading}
-            >
-              {t('rooms.actions.refresh')}
-            </button>
-          </div>
-        </div>
-        {room && (
-          <dl className="grid gap-2 text-xs text-slate-300 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <dt className="uppercase tracking-wide text-slate-500">{t('rooms.labels.code')}</dt>
-              <dd className="font-semibold text-slate-200">{room.code}</dd>
-            </div>
-            <div>
-              <dt className="uppercase tracking-wide text-slate-500">{t('rooms.labels.players')}</dt>
-              <dd className="font-semibold text-slate-200">
-                {participants.filter((player) => player.status !== 'LEFT').length} / {room.maxPlayers ?? participants.length}
-              </dd>
-            </div>
-            <div>
-              <dt className="uppercase tracking-wide text-slate-500">{t('rooms.labels.round')}</dt>
-              <dd className="font-semibold text-slate-200">{room.currentRound ?? 0}</dd>
-            </div>
-            <div>
-              <dt className="uppercase tracking-wide text-slate-500">{t('rooms.labels.updatedAt')}</dt>
-              <dd className="font-semibold text-slate-200">
-                {new Date(room.updatedAt).toLocaleTimeString()}
-              </dd>
-            </div>
-          </dl>
-        )}
-        {error && <p className="text-sm text-red-400">{error}</p>}
-        {configError && <p className="text-sm text-amber-300">{configError}</p>}
-        {loading && <p className="text-sm text-slate-400">{t('rooms.loading.connecting')}</p>}
-      </header>
+    <>
+      <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6">
+        <header className="flex flex-col gap-2 text-slate-100">
+          <h1 className="text-2xl font-semibold">
+            {room?.name ?? t('rooms.title')}
+          </h1>
+          <p className="text-sm text-slate-400">
+            {t('rooms.subtitle')}
+          </p>
+        </header>
 
-      <section className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-        <article className="space-y-4">
-          <RoomOverview
-            hostName={room?.host?.displayName ?? null}
-            status={room?.status}
-            phase={room?.phase}
-            timers={state?.timers ?? {}}
-            timeline={reversedTimeline}
-            botEnabled={botEnabled}
-          />
-          {isLobbyPhase ? (
-            <Lobby
-              players={lobbyPlayers}
-              roomCode={room?.code ?? roomId ?? '—'}
-              self={self}
-              onToggleReady={handleReadyToggle}
-              readyDisabled={readyDisabled}
-              hostActionsEnabled={hostLobbyActionsEnabled}
-              onStart={hostLobbyActionsEnabled ? handleStartRoom : undefined}
-              startDisabled={startDisabled}
-              onToggleBot={hostLobbyActionsEnabled ? handleToggleBot : undefined}
-              botEnabled={botEnabled}
-              configUpdating={configUpdating}
-              readyThreshold={readyThreshold}
-            />
-          ) :
-          gameState ? (
-            <div className="space-y-4 rounded-lg bg-slate-900/80 p-6 shadow-xl">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="space-y-1">
-                  <h2 className="text-lg font-semibold tracking-tight">{t('game.panel.title')}</h2>
-                  <p className="text-xs text-slate-400">
-                    {t('game.panel.status', {
-                      state: t(`game.status.lifecycle.${gameState.lifecycle.state}`, {
-                        defaultValue: gameState.lifecycle.state
-                      })
-                    })}
-                  </p>
-                  <p className="text-xs text-slate-400">{t('game.panel.round', { round: gameState.turn.round ?? 1 })}</p>
-                  {activePlayer && (
-                    <p className="text-xs text-slate-400">
-                      {t('game.panel.currentPlayer', { name: activePlayer.displayName })}
-                    </p>
-                  )}
-                </div>
-                <div className="flex flex-col items-start gap-1 text-xs text-slate-400 sm:items-end">
-                  <Dice disabled={!canRollDice} lastRoll={gameState.dice.lastRoll} onRoll={handleRollDice} />
-                  <span>
-                    {gameState.dice.lastRoll != null
-                      ? t('game.dice.lastRoll', { value: gameState.dice.lastRoll })
-                      : t('game.dice.label')}
-                  </span>
-                  {diceError && (
-                    <span className="text-red-400">{t('game.dice.error', { message: diceError })}</span>
-                  )}
-                </div>
+        {error ? (
+          <div className="rounded-md border border-rose-500 bg-rose-900/40 p-4 text-sm text-rose-100" role="alert">
+            {t('rooms.errors.generic', { message: error })}
+          </div>
+        ) : null}
+
+        {alertMessages.length > 0 ? (
+          <div className="space-y-2">
+            {alertMessages.map((message) => (
+              <div
+                key={message}
+                className="rounded-md border border-amber-500/60 bg-amber-900/30 p-3 text-sm text-amber-100"
+                role="alert"
+              >
+                {message}
               </div>
-              <Board board={gameState.board} players={participants} />
-              {eventError && (
-                <p className="text-sm text-red-400">{t('game.event.error', { message: eventError })}</p>
-              )}
-              {roundError && (
-                <p className="text-sm text-red-400">{t('game.errors.sync', { message: roundError })}</p>
-              )}
+            ))}
+          </div>
+        ) : null}
+
+        {deleted && deletion ? (
+          <section className="rounded-md border border-rose-500/70 bg-rose-900/30 p-4 text-sm text-rose-100">
+            <h2 className="text-lg font-semibold">{t('rooms.alerts.deletedTitle')}</h2>
+            <p className="mt-1 text-slate-100">
+              {t('rooms.alerts.deletedDescription', { name: deletion.name ?? room?.name ?? deletion.code })}
+            </p>
+          </section>
+        ) : null}
+
+        {loading ? (
+          <p className="text-sm text-slate-400">{t('rooms.loading.connecting')}</p>
+        ) : null}
+
+        {showEmptyState ? (
+          <p className="text-sm text-slate-400">{t('rooms.errors.notFound')}</p>
+        ) : null}
+
+        {room ? (
+          <section className="grid gap-6 lg:grid-cols-[2fr,1fr]">
+            <div className="space-y-6">
+              <Lobby
+                players={players}
+                roomCode={room.code}
+                self={self ?? undefined}
+                onToggleReady={self ? handleToggleReady : undefined}
+                readyDisabled={readyDisabled}
+                hostActionsEnabled={hostLobbyActionsEnabled}
+                onStart={hostLobbyActionsEnabled ? handleStart : undefined}
+                startDisabled={startDisabled}
+                onToggleBot={hostLobbyActionsEnabled ? handleToggleBot : undefined}
+                botEnabled={Boolean(room.config?.botEnabled)}
+                configUpdating={configUpdating}
+                readyThreshold={readyThreshold}
+                onDeleteRoom={isHost ? handleDeleteRoom : undefined}
+                deleteDisabled={deletePending}
+                deleting={deletePending}
+                onOpenSettings={isHost ? () => setSettingsOpen(true) : undefined}
+                settingsDisabled={configUpdating}
+              />
+
+              <TimelinePanel events={timelineEvents} loading={loading} />
             </div>
-          ) : null}
-          {gameLoading && <p className="text-sm text-slate-400">{t('game.status.loading')}</p>}
-          {roundLoading && !roundState && <p className="text-sm text-slate-400">{t('game.status.loading')}</p>}
-          {!gameState && !gameLoading && room?.status && room.status !== 'LOBBY' && (
-            <p className="text-sm text-slate-400">{t('game.status.noGame')}</p>
-          )}
-          {gameError && (
-            <p className="text-sm text-red-400">{t('game.errors.sync', { message: gameError })}</p>
-          )}
-        </article>
-        <TimelinePanel events={reversedTimeline} loading={loading} />
-      </section>
-      <EventModal
-        activeCard={eventCard}
-        onSubmitAnswer={handleSubmitChoice}
-        onSubmitCustomAnswer={canSubmitCustomAnswer ? handleSubmitCustomAnswer : undefined}
-        onSubmitVote={canVote ? handleSubmitVote : undefined}
-        disabled={eventDisabled}
-        submittingChoiceId={pendingActionId}
-        mode={eventMode}
-        allowCustomAnswer={canSubmitCustomAnswer}
-        allowComments={allowVoteComments}
-        statusMessage={eventStatusMessage ?? undefined}
+
+            <RoomOverview
+              hostName={hostName}
+              status={room.status}
+              phase={room.phase}
+              timers={state?.timers ?? {}}
+              timeline={timelineEvents}
+              botEnabled={Boolean(room.config?.botEnabled)}
+            />
+          </section>
+        ) : null}
+      </main>
+
+      <RoomSettingsModal
+        open={settingsOpen}
+        initialValues={settingsValues}
+        saving={configUpdating}
+        error={configError}
+        onSubmit={handleSettingsSubmit}
+        onClose={() => setSettingsOpen(false)}
       />
-    </main>
+    </>
   );
 }
 
-export async function getServerSideProps({ locale = 'ru' }) {
+export const getServerSideProps: GetServerSideProps = async ({ locale }) => {
+  const nextLocale = locale ?? 'ru';
+
   return {
     props: {
-      ...(await serverSideTranslations(locale, ['common']))
+      ...(await serverSideTranslations(nextLocale, ['common']))
     }
   };
-}
+};

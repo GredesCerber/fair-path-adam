@@ -5,13 +5,17 @@ import type {
   InterServerEvents,
   ServerToClientEvents,
   SocketAck,
-  SocketErrorPayload
-} from '@fairpath/shared';
-import type {
+  SocketErrorPayload,
   RoomConfigChangedPayload,
   RoomPhaseChangedPayload,
   RoomStatePayload,
-  RoundState
+  RoomDeletedPayload,
+  RoundState,
+  SyncBundlePayload,
+  RoomTimelineEvent,
+  GameStatePayload,
+  RoomTimerInfo,
+  RoundAutomationSnapshot
 } from '@fairpath/shared';
 import {
   createRoom,
@@ -22,13 +26,13 @@ import {
   getRoomState,
   updateRoomConfig,
   listRooms,
+  deleteRoom,
   syncRoomRoundPhase,
   applyRoundOutcome
 } from '../services/roomService';
 import {
   getGameState,
   hasGameSession,
-  rollDiceForRoom,
   startGameSession,
   submitChoiceForRoom
 } from '../services/gameSessionService';
@@ -38,11 +42,19 @@ import {
   submitAnswer as submitRoundAnswer,
   submitVote as submitRoundVote,
   advanceRoundPhase as advanceRoundPhaseSession,
-  resolveNextHost
+  resolveNextHost,
+  getPendingAutomation
 } from '../services/roundSessionService';
+import { roomManager } from '../services/roomManager';
+import { extractAccessTokenFromHeaders, verifyAccessToken } from '../lib/jwt';
+import type { AccessTokenClaims } from '../lib/jwt';
 
 type SocketData = {
   userId?: string;
+  email?: string;
+  sessionId?: string | null;
+  roles?: string[];
+  lastHeartbeatAt?: number;
 };
 
 type TypedServer = Server<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>;
@@ -61,12 +73,51 @@ export function registerSocketServer(server: http.Server) {
   io.on('connection', (socket) => {
     hydrateSocketIdentity(socket);
 
+    socket.on('auth:refresh', (payload, ack) => {
+      try {
+        if (!payload || typeof payload.token !== 'string' || payload.token.trim().length === 0) {
+          throw Object.assign(new Error('token_missing'), { statusCode: 401, code: 'token_missing' });
+        }
+        const claims = verifyAccessToken(payload.token);
+        applySocketIdentity(socket, claims, payload.sessionId ?? claims.sessionId ?? null);
+        sendAckVoid(ack);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'auth_refresh_failed');
+      }
+    });
+
+    socket.on('heartbeat:ping', (payload, ack) => {
+      const now = Date.now();
+      socket.data = socket.data ?? {};
+      socket.data.lastHeartbeatAt = now;
+      const response = { now: new Date(now).toISOString() };
+      if (payload && typeof payload === 'object' && 'lastEventId' in payload) {
+        // placeholder for future drift detection; intentionally left as-is
+      }
+      sendAck(ack, response);
+    });
+
+    socket.on('answer:retract', (_payload, ack) => {
+      handleSocketError(socket, ack, unsupportedOperationError('not_supported'), 'answer_retract_failed');
+    });
+
+    socket.on('round:timer:override', (_payload, ack) => {
+      handleSocketError(socket, ack, unsupportedOperationError('not_supported'), 'timer_override_failed');
+    });
+
+    socket.on('room:transfer-host', (_payload, ack) => {
+      handleSocketError(socket, ack, unsupportedOperationError('not_supported'), 'transfer_host_failed');
+    });
+
     socket.on('room:create', async (payload, ack) => {
       try {
         const userId = requireUserId(socket);
         const room = await createRoom({ name: payload.name, config: payload.config, hostUserId: userId });
         socket.join(room.id);
         const state = await emitRoomState(io, room.id);
+        if (state.timeline) {
+          socket.emit('room:timeline', state.timeline);
+        }
         sendAck(ack, state);
       } catch (err) {
         handleSocketError(socket, ack, err, 'create_failed');
@@ -86,8 +137,11 @@ export function registerSocketServer(server: http.Server) {
         });
         socket.join(room.id);
         const state = await emitRoomState(io, room.id);
+        if (state.timeline) {
+          socket.emit('room:timeline', state.timeline);
+        }
         emitGameState(io, room.id);
-    emitRoundState(io, room.id, socket);
+        emitRoundState(io, room.id, socket);
         sendAck(ack, state);
       } catch (err) {
         handleSocketError(socket, ack, err, 'join_failed');
@@ -97,15 +151,31 @@ export function registerSocketServer(server: http.Server) {
     socket.on('room:leave', async (payload, ack) => {
       try {
         const userId = requireUserId(socket);
-        const room = await leaveRoom({ roomId: payload.roomId, userId });
-        if (room) {
-          socket.leave(room.id);
-          await emitRoomState(io, room.id);
-          emitGameState(io, room.id);
+        const result = await leaveRoom({ roomId: payload.roomId, userId });
+        if (result.deleted) {
+          io.to(payload.roomId).emit('room:deleted', result.deleted);
+          io.in(payload.roomId).socketsLeave(payload.roomId);
+          socket.leave(payload.roomId);
+        } else if (result.room) {
+          socket.leave(result.room.id);
+          await emitRoomState(io, result.room.id);
+          emitGameState(io, result.room.id);
         }
         sendAckVoid(ack);
       } catch (err) {
         handleSocketError(socket, ack, err, 'leave_failed');
+      }
+    });
+
+    socket.on('room:delete', async (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        const result = await deleteRoom({ roomId: payload.roomId, userId });
+        io.to(payload.roomId).emit('room:deleted', result);
+        io.in(payload.roomId).socketsLeave(payload.roomId);
+        sendAck(ack, result);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'delete_failed');
       }
     });
 
@@ -127,7 +197,9 @@ export function registerSocketServer(server: http.Server) {
         const state = await emitRoomState(io, room.id);
         const phasePayload: RoomPhaseChangedPayload = {
           roomId: room.id,
-          phase: (room.phase ?? 'PROMPT') as RoomPhaseChangedPayload['phase']
+          phase: state.room.phase as RoomPhaseChangedPayload['phase'],
+          phaseVersion: state.phaseVersion,
+          timers: state.timers
         };
         io.to(room.id).emit('room:phase-changed', phasePayload);
         try {
@@ -142,12 +214,13 @@ export function registerSocketServer(server: http.Server) {
         }
         try {
           const gameState = await startGameSession(room.id);
-          io.to(room.id).emit('game:state', gameState);
+          const payloadState: GameStatePayload = { roomId: room.id, state: gameState };
+          io.to(room.id).emit('game:state', payloadState);
         } catch (error) {
           handleSocketError(socket, ack, error, 'game_start_failed');
           return;
         }
-        sendAckVoid(ack);
+        sendAck(ack, state);
       } catch (err) {
         handleSocketError(socket, ack, err, 'start_failed');
       }
@@ -192,9 +265,10 @@ export function registerSocketServer(server: http.Server) {
         if (state.roundId !== payload.roundId) {
           throw Object.assign(new Error('round_mismatch'), { statusCode: 409, code: 'round_mismatch' });
         }
-        const submission = submitRoundAnswer(payload.roomId, payload);
+  const { submission, automation } = submitRoundAnswer(payload.roomId, payload);
         emitRoundState(io, payload.roomId);
         io.to(payload.roomId).emit('round:answer-submitted', submission);
+  emitAutomationSnapshots(io, payload.roomId, automation);
         sendAck(ack, submission);
       } catch (err) {
         handleSocketError(socket, ack, err, 'answer_submit_failed');
@@ -212,9 +286,10 @@ export function registerSocketServer(server: http.Server) {
         if (state.roundId !== payload.roundId) {
           throw Object.assign(new Error('round_mismatch'), { statusCode: 409, code: 'round_mismatch' });
         }
-        const update = submitRoundVote(payload.roomId, payload);
+  const { update, automation } = submitRoundVote(payload.roomId, payload);
         emitRoundState(io, payload.roomId);
         io.to(payload.roomId).emit('round:votes-updated', update);
+  emitAutomationSnapshots(io, payload.roomId, automation);
         sendAck(ack, update);
       } catch (err) {
         handleSocketError(socket, ack, err, 'vote_submit_failed');
@@ -235,6 +310,7 @@ export function registerSocketServer(server: http.Server) {
         if (result.results) {
           io.to(payload.roomId).emit('round:results', result.results);
         }
+        emitAutomationSnapshots(io, payload.roomId, result.automation ?? []);
         if (result.summary) {
           try {
             await applyRoundOutcome(payload.roomId, result.summary, result.results ?? null);
@@ -265,23 +341,13 @@ export function registerSocketServer(server: http.Server) {
       }
     });
 
-    socket.on('game:roll', (payload, ack) => {
-      try {
-        const userId = requireUserId(socket);
-        const result = rollDiceForRoom(payload.roomId, userId);
-        io.to(payload.roomId).emit('game:state', result.state);
-        sendAck(ack, { roomId: payload.roomId, value: result.value, state: result.state });
-      } catch (err) {
-        handleSocketError(socket, ack, err, 'dice_roll_failed');
-      }
-    });
-
     socket.on('game:submit-choice', (payload, ack) => {
       try {
         const userId = requireUserId(socket);
         const state = submitChoiceForRoom(payload.roomId, userId, payload.choiceId);
-        io.to(payload.roomId).emit('game:state', state);
-        sendAck(ack, { roomId: payload.roomId, state });
+        const payloadState: GameStatePayload = { roomId: payload.roomId, state };
+        io.to(payload.roomId).emit('game:state', payloadState);
+        sendAck(ack, payloadState);
       } catch (err) {
         handleSocketError(socket, ack, err, 'submit_choice_failed');
       }
@@ -293,7 +359,8 @@ export function registerSocketServer(server: http.Server) {
         if (!state) {
           throw Object.assign(new Error('game_not_started'), { statusCode: 404, code: 'game_not_started' });
         }
-        sendAck(ack, { roomId: payload.roomId, state });
+        const payloadState: GameStatePayload = { roomId: payload.roomId, state };
+        sendAck(ack, payloadState);
       } catch (err) {
         handleSocketError(socket, ack, err, 'game_sync_failed');
       }
@@ -301,10 +368,18 @@ export function registerSocketServer(server: http.Server) {
 
     socket.on('sync:request', async (payload, ack) => {
       try {
-        const state = await emitRoomState(io, payload.roomId);
-        emitGameState(io, payload.roomId);
-        emitRoundState(io, payload.roomId);
-        sendAck(ack, state);
+        const roomState = await emitRoomState(io, payload.roomId);
+        const roundState = emitRoundState(io, payload.roomId);
+        const gameState = emitGameState(io, payload.roomId);
+        const bundle = await buildSyncBundle(payload.roomId, {
+          room: roomState,
+          round: roundState ?? undefined,
+          game: gameState ?? undefined
+        });
+        if (bundle.timeline) {
+          socket.emit('room:timeline', bundle.timeline);
+        }
+        sendAck(ack, bundle);
       } catch (err) {
         handleSocketError(socket, ack, err, 'sync_failed');
       }
@@ -318,18 +393,25 @@ async function emitRoomState(io: TypedServer, roomId: string): Promise<RoomState
     throw Object.assign(new Error('room_not_found'), { statusCode: 404, code: 'room_not_found' });
   }
   io.to(roomId).emit('room:state', state);
+  io.to(roomId).emit('room:timeline', state.timeline ?? []);
   return state;
 }
 
-function emitGameState(io: TypedServer, roomId: string) {
+function emitGameState(io: TypedServer, roomId: string): GameStatePayload | null {
   if (!hasGameSession(roomId)) {
     return null;
   }
   const gameState = getGameState(roomId);
-  if (gameState) {
-    io.to(roomId).emit('game:state', gameState);
+  if (!gameState) {
+    return null;
   }
-  return gameState;
+
+  const payload: GameStatePayload = {
+    roomId,
+    state: gameState
+  };
+  io.to(roomId).emit('game:state', payload);
+  return payload;
 }
 
 function emitRoundState(
@@ -387,8 +469,8 @@ function sendAck<T>(ack: SocketAck<T> | undefined, data: T) {
   ack?.({ ok: true, data });
 }
 
-function sendAckVoid(ack: SocketAck | undefined) {
-  ack?.({ ok: true, data: undefined });
+function sendAckVoid<T>(ack: SocketAck<T> | undefined) {
+  ack?.({ ok: true, data: undefined as T });
 }
 
 function mapError(err: unknown, fallbackCode: string): SocketErrorPayload {
@@ -414,6 +496,116 @@ function handleSocketError(socket: TypedSocket, ack: SocketAck<any> | undefined,
   socket.emit('error', payload);
 }
 
+function unsupportedOperationError(code: string): Error {
+  return Object.assign(new Error(code), { statusCode: 501, code });
+}
+
+type SyncBundleOverrides = {
+  room?: RoomStatePayload;
+  round?: RoundState | undefined;
+  game?: GameStatePayload | undefined;
+};
+
+async function buildSyncBundle(roomId: string, overrides: SyncBundleOverrides = {}): Promise<SyncBundlePayload> {
+  const room = overrides.room ?? (await requireRoomState(roomId));
+  const roundState = overrides.round ?? getRoundSessionState(roomId) ?? undefined;
+
+  const gamePayload =
+    overrides.game !== undefined
+      ? overrides.game
+      : (() => {
+          const currentGame = getGameState(roomId);
+          return currentGame ? { roomId, state: currentGame } : undefined;
+        })();
+
+  const timelineFromManager = roomManager.getTimeline(roomId);
+  const timelinePayload: RoomTimelineEvent[] = timelineFromManager.length > 0 ? timelineFromManager : room.timeline ?? [];
+  const pendingTimers = mapPendingTimers(roomId);
+  const automation = getPendingAutomation(roomId);
+
+  const bundle: SyncBundlePayload = {
+    room,
+    pendingTimers
+  };
+
+  if (roundState) {
+    bundle.round = roundState;
+  }
+
+  if (gamePayload) {
+    bundle.game = gamePayload;
+  }
+
+  if (timelinePayload.length > 0) {
+    bundle.timeline = timelinePayload;
+  }
+
+  if (automation.length > 0) {
+    bundle.automation = automation;
+  }
+
+  return bundle;
+}
+
+function mapPendingTimers(roomId: string): RoomTimerInfo[] {
+  const timers = roomManager.getTimers(roomId) as Array<{ startedAt: number; expiresAt: number }>;
+  if (!timers || timers.length === 0) {
+    return [];
+  }
+
+  const now = Date.now();
+  return timers.map((entry) => ({
+    startedAt: new Date(entry.startedAt).toISOString(),
+    expiresAt: new Date(entry.expiresAt).toISOString(),
+    remainingMs: Math.max(0, entry.expiresAt - now)
+  }));
+}
+
+function emitAutomationSnapshots(io: TypedServer, roomId: string, snapshots: RoundAutomationSnapshot[]): void {
+  if (!snapshots || snapshots.length === 0) {
+    return;
+  }
+
+  snapshots.forEach((snapshot) => {
+    if (snapshot.botAnswer) {
+      io.to(roomId).emit('round:answer-submitted', snapshot.botAnswer);
+    }
+    if (snapshot.botVote) {
+      io.to(roomId).emit('round:votes-updated', snapshot.botVote);
+    }
+  });
+}
+
+function applySocketIdentity(socket: TypedSocket, claims: AccessTokenClaims, sessionId: string | null): void {
+  socket.data = socket.data ?? {};
+  socket.data.userId = claims.userId;
+  socket.data.email = claims.email;
+  socket.data.sessionId = sessionId;
+  socket.data.roles = Array.isArray(claims.roles) ? claims.roles : [];
+}
+
+function resolveSocketToken(socket: TypedSocket): string | null {
+  const authToken = socket.handshake.auth?.token;
+  if (typeof authToken === 'string' && authToken.trim().length > 0) {
+    return authToken;
+  }
+
+  const authorization = normalizeHeaderValue(socket.handshake.headers?.authorization);
+  const cookie = normalizeHeaderValue(socket.handshake.headers?.cookie);
+
+  return extractAccessTokenFromHeaders({ authorization, cookie });
+}
+
+function normalizeHeaderValue(value?: string | string[]): string | undefined {
+  if (!value) {
+    return undefined;
+  }
+  if (Array.isArray(value)) {
+    return value.find((item) => typeof item === 'string' && item.trim().length > 0);
+  }
+  return value;
+}
+
 function requireUserId(socket: TypedSocket): string {
   const userId = socket.data?.userId;
   if (!userId) {
@@ -427,11 +619,36 @@ function hydrateSocketIdentity(socket: TypedSocket) {
     return;
   }
 
-  const fromAuth = socket.handshake.auth?.userId;
-  const fromQuery = socket.handshake.query?.userId;
-  const candidate = typeof fromAuth === 'string' && fromAuth.trim().length > 0 ? fromAuth : typeof fromQuery === 'string' ? fromQuery : null;
-  if (candidate) {
-    socket.data = socket.data ?? {};
-    socket.data.userId = candidate;
+  const token = resolveSocketToken(socket);
+  if (!token) {
+    const legacyUserId = resolveLegacyUserId(socket);
+    if (legacyUserId) {
+      socket.data = socket.data ?? {};
+      socket.data.userId = legacyUserId;
+    }
+    return;
   }
+
+  try {
+    const claims = verifyAccessToken(token);
+    applySocketIdentity(socket, claims, claims.sessionId ?? null);
+  } catch (error) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.warn('[socket] failed to hydrate identity', error);
+    }
+  }
+}
+
+function resolveLegacyUserId(socket: TypedSocket): string | null {
+  const authUserId = socket.handshake.auth?.userId;
+  if (typeof authUserId === 'string' && authUserId.trim().length > 0) {
+    return authUserId;
+  }
+
+  const queryUserId = socket.handshake.query?.userId;
+  if (typeof queryUserId === 'string' && queryUserId.trim().length > 0) {
+    return queryUserId;
+  }
+
+  return null;
 }

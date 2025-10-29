@@ -2,16 +2,9 @@ export type AgeCategory = 'CHILD' | 'TEEN' | 'YOUNG_ADULT' | 'ADULT' | 'SENIOR';
 
 export type VirtueCategory = 'HONESTY' | 'FAIRNESS' | 'RESPONSIBILITY';
 
-export type RoomStatus = 'LOBBY' | 'IN_GAME' | 'PAUSED' | 'FINISHED' | 'ARCHIVED';
+export type RoomStatus = 'LOBBY' | 'IN_PROGRESS' | 'PAUSED' | 'FINISHED' | 'ARCHIVED';
 
-export type RoomPhase =
-  | 'LOBBY'
-  | 'MATCHMAKING'
-  | 'PROMPT'
-  | 'RESPONSE_REVIEW'
-  | 'SCORING'
-  | 'ADVANCE'
-  | 'FINISHED';
+export type RoomPhase = 'LOBBY' | 'ROUND_SETUP' | 'ROUND_ACTIVE' | 'BREAK' | 'FINISHED';
 
 export type RoomPrivacy = 'PUBLIC' | 'PRIVATE';
 
@@ -77,6 +70,8 @@ export interface Card {
 
 export type PlayerStatus = 'ACTIVE' | 'DISCONNECTED' | 'LEFT';
 
+export type PlayerRole = 'HOST' | 'PLAYER' | 'SPECTATOR' | 'BOT';
+
 export interface PlayerState {
   id: string;
   userId: string;
@@ -89,8 +84,9 @@ export interface PlayerState {
   responsibilityPoints?: number;
   reputationPoints: number;
   status: PlayerStatus;
-  isHost: boolean;
+  role: PlayerRole;
   isReady?: boolean;
+  isHost?: boolean;
   socketId?: string;
   joinedAt?: string;
   lastActiveAt?: string | null;
@@ -100,9 +96,12 @@ export interface RoomConfig {
   minPlayers: number;
   maxPlayers: number;
   roundLimit: number;
-  turnTimerSec: number;
-  voteTimerSec: number;
-  readyTimerSec: number;
+  collectTimerSec?: number;
+  showcaseTimerSec?: number;
+  voteTimerSec?: number;
+  readyTimerSec?: number;
+  gracePeriodSec?: number;
+  breakTimerSec?: number;
   privacy: RoomPrivacy;
   allowSpectators: boolean;
   cardPackIds: string[];
@@ -110,28 +109,30 @@ export interface RoomConfig {
   modifiers: RoomModifier[];
   autoAdvance: boolean;
   botEnabled: boolean;
+  /** @deprecated Use collectTimerSec */
+  turnTimerSec?: number;
 }
 
 export interface Room {
   id: string;
   code: string;
   name: string;
-  hostId?: string | null;
-  host?: { id: string; displayName: string } | null;
+  hostId: string;
   status: RoomStatus;
-  phase?: RoomPhase;
+  phase: RoomPhase;
   createdAt: string;
   updatedAt: string;
-  currentRound?: number;
-  roundLimit?: number;
+  currentRound: number;
+  roundLimit: number;
   currentPlayerId?: string | null;
-  maxPlayers?: number | null;
-  minPlayers?: number | null;
-  isPrivate?: boolean;
-  allowSpectators?: boolean;
-  autoAdvance?: boolean;
-  config?: Partial<RoomConfig>;
+  config: RoomConfig;
   players: PlayerState[];
+  spectators: PlayerState[];
+  readyCount: number;
+  readyThreshold: number;
+  isPrivate: boolean;
+  allowSpectators: boolean;
+  autoAdvance: boolean;
 }
 
 export interface Vote {

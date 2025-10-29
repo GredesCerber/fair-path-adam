@@ -15,6 +15,7 @@ import type {
   RoundVoteBreakdown,
   SubmitAnswerCommand,
   SubmitVoteCommand,
+  TimerWindow,
   VotesUpdatedPayload
 } from '@fairpath/shared';
 
@@ -26,6 +27,8 @@ interface RoundEngineOptions extends RoundBootstrap {
 type Participant = RoundBootstrap['participants'][number];
 
 type TimelinePayload = Record<string, unknown>;
+
+type TimerSlot = 'collect' | 'showcase' | 'vote' | 'break';
 
 export class RoundEngine {
   private state: RoundState;
@@ -50,21 +53,22 @@ export class RoundEngine {
       activePlayerId: config.activePlayerId,
       scenario: config.scenario,
       participants,
-      phase: 'PREPARE',
+      phase: 'SETUP',
       phaseStartedAt: createdAt,
       phaseEndsAt: null,
+      phaseVersion: 1,
       settings: config.settings,
       answers: [],
       votes: [],
       timeline: [],
-      timers: {},
+      timers: { version: 0 },
       summary: undefined,
       createdAt,
       updatedAt: createdAt,
       metadata: undefined
     };
 
-    this.appendTimeline('phase_changed', { from: null, to: 'PREPARE' });
+    this.appendTimeline('phase_changed', { from: null, to: 'SETUP', phaseVersion: this.state.phaseVersion });
   }
 
   getState(): RoundState {
@@ -72,19 +76,21 @@ export class RoundEngine {
   }
 
   startCollecting(durationSec?: number): RoundState {
-    this.ensurePhase('PREPARE');
+    this.ensurePhase('SETUP');
 
     const now = this.clock();
     const timestamp = now.toISOString();
     const collectDeadline = this.computeDeadlineFrom(now, durationSec ?? this.state.settings.durations.collectSec);
 
     this.transitionTo('COLLECTING', { expiresAt: collectDeadline }, timestamp);
+    const collectTimer = this.createTimerWindow(timestamp, collectDeadline);
     this.updateState(
       {
-        timers: this.mergeTimers({
-          collectEndsAt: collectDeadline,
-          showcaseEndsAt: null,
-          voteEndsAt: null
+        timers: this.mergeTimers(timestamp, {
+          collect: collectTimer,
+          showcase: null,
+          vote: null,
+          break: null
         })
       },
       timestamp
@@ -162,13 +168,14 @@ export class RoundEngine {
     );
 
     this.transitionTo('SHOWCASE', { expiresAt: showcaseDeadline }, timestamp);
+    const showcaseTimer = this.createTimerWindow(timestamp, showcaseDeadline);
     this.updateState(
       {
         answers,
-        timers: this.mergeTimers({
-          collectEndsAt: null,
-          showcaseEndsAt: showcaseDeadline,
-          voteEndsAt: null
+        timers: this.mergeTimers(timestamp, {
+          collect: null,
+          showcase: showcaseTimer,
+          vote: null
         })
       },
       timestamp
@@ -185,12 +192,13 @@ export class RoundEngine {
     const voteDeadline = this.computeDeadlineFrom(now, durationSec ?? this.state.settings.durations.voteSec);
 
     this.transitionTo('VOTING', { expiresAt: voteDeadline }, timestamp);
+    const voteTimer = this.createTimerWindow(timestamp, voteDeadline);
     this.updateState(
       {
-        timers: this.mergeTimers({
-          collectEndsAt: null,
-          showcaseEndsAt: null,
-          voteEndsAt: voteDeadline
+        timers: this.mergeTimers(timestamp, {
+          collect: null,
+          showcase: null,
+          vote: voteTimer
         })
       },
       timestamp
@@ -269,10 +277,10 @@ export class RoundEngine {
     this.transitionTo('SCORING', { reason: reason ?? null, expiresAt: null }, timestamp);
     this.updateState(
       {
-        timers: this.mergeTimers({
-          collectEndsAt: null,
-          showcaseEndsAt: null,
-          voteEndsAt: null
+        timers: this.mergeTimers(timestamp, {
+          collect: null,
+          showcase: null,
+          vote: null
         })
       },
       timestamp
@@ -345,11 +353,12 @@ export class RoundEngine {
     this.updateState(
       {
         summary,
-        timers: {
-          collectEndsAt: null,
-          showcaseEndsAt: null,
-          voteEndsAt: null
-        }
+        timers: this.mergeTimers(timestamp, {
+          collect: null,
+          showcase: null,
+          vote: null,
+          break: null
+        })
       },
       timestamp
     );
@@ -485,11 +494,13 @@ export class RoundEngine {
 
   private transitionTo(phase: RoundPhase, options: { actorId?: string; reason?: string | null; expiresAt?: string | null } = {}, timestamp = this.nowIso()): void {
     const previous = this.state.phase;
+    const phaseVersion = (this.state.phaseVersion ?? 0) + 1;
     this.updateState(
       {
         phase,
         phaseStartedAt: timestamp,
-        phaseEndsAt: options.expiresAt ?? null
+        phaseEndsAt: options.expiresAt ?? null,
+        phaseVersion
       },
       timestamp
     );
@@ -500,7 +511,8 @@ export class RoundEngine {
         from: previous,
         to: phase,
         reason: options.reason ?? null,
-        phaseEndsAt: options.expiresAt ?? null
+        phaseEndsAt: options.expiresAt ?? null,
+        phaseVersion
       },
       options.actorId,
       timestamp
@@ -532,14 +544,75 @@ export class RoundEngine {
     };
   }
 
-  private mergeTimers(next: Partial<RoundTimerSnapshot>): RoundTimerSnapshot {
-    return {
-      collectEndsAt:
-        next.collectEndsAt !== undefined ? next.collectEndsAt : this.state.timers.collectEndsAt ?? null,
-      showcaseEndsAt:
-        next.showcaseEndsAt !== undefined ? next.showcaseEndsAt : this.state.timers.showcaseEndsAt ?? null,
-      voteEndsAt: next.voteEndsAt !== undefined ? next.voteEndsAt : this.state.timers.voteEndsAt ?? null
+  private mergeTimers(referenceIso: string, updates: Partial<Record<TimerSlot, TimerWindow | null>>): RoundTimerSnapshot {
+    const current = this.state.timers ?? { version: 0 };
+    const result: RoundTimerSnapshot = {
+      version: current.version,
+      collect: current.collect ? { ...current.collect } : undefined,
+      showcase: current.showcase ? { ...current.showcase } : undefined,
+      vote: current.vote ? { ...current.vote } : undefined,
+      break: current.break ? { ...current.break } : undefined
     };
+
+    let changed = false;
+    const slots: TimerSlot[] = ['collect', 'showcase', 'vote', 'break'];
+
+    for (const slot of slots) {
+      if (!Object.prototype.hasOwnProperty.call(updates, slot)) {
+        continue;
+      }
+
+      const value = updates[slot as keyof typeof updates];
+      changed = true;
+
+      if (value === null) {
+        (result as Record<TimerSlot, TimerWindow | undefined>)[slot] = undefined;
+        continue;
+      }
+
+      if (value === undefined) {
+        continue;
+      }
+
+      (result as Record<TimerSlot, TimerWindow | undefined>)[slot] = this.normalizeTimerWindow(value, referenceIso);
+    }
+
+    if (!changed) {
+      return current;
+    }
+
+    result.version = current.version + 1;
+    return result;
+  }
+
+  private createTimerWindow(startedAt: string, endsAt: string | null): TimerWindow | null {
+    if (!endsAt) {
+      return null;
+    }
+    return this.normalizeTimerWindow({ startedAt, endsAt }, startedAt);
+  }
+
+  private normalizeTimerWindow(window: TimerWindow, referenceIso: string): TimerWindow {
+    const normalized: TimerWindow = {
+      startedAt: window.startedAt,
+      endsAt: window.endsAt
+    };
+
+    if (window.pausedAt !== undefined) {
+      normalized.pausedAt = window.pausedAt;
+    }
+
+    const referenceTime = new Date(referenceIso).getTime();
+    if (window.endsAt) {
+      const endTime = new Date(window.endsAt).getTime();
+      if (Number.isFinite(endTime)) {
+        normalized.remainingMs = Math.max(0, endTime - referenceTime);
+      }
+    } else if (window.remainingMs !== undefined) {
+      normalized.remainingMs = window.remainingMs;
+    }
+
+    return normalized;
   }
 
   private cloneBreakdown(data?: RoundVoteBreakdown): RoundVoteBreakdown {

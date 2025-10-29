@@ -1,6 +1,22 @@
 import type { GameState } from './game';
-import type { PlayerState, Room, RoomConfig, RoomPhase, RoomStatus, VirtueCategory, Vote } from './entities';
-import type { SubmitAnswerCommand, SubmitVoteCommand } from './round';
+import type {
+  PlayerState,
+  Room,
+  RoomConfig,
+  RoomPhase,
+  RoomStatus,
+  VirtueCategory,
+  Vote,
+  PlayerRole,
+  PlayerStatus
+} from './entities';
+import type {
+  SubmitAnswerCommand,
+  SubmitVoteCommand,
+  RoundPhase,
+  RoundState,
+  RoundAutomationSnapshot
+} from './round';
 
 export type RoomParticipantRole = 'PLAYER' | 'SPECTATOR';
 
@@ -14,11 +30,11 @@ export interface RoomListItem {
   maxPlayers?: number | null;
   minPlayers?: number | null;
   isPrivate: boolean;
-  hostId?: string | null;
-  hostDisplayName?: string | null;
-  readyCount?: number;
-  readyThreshold?: number;
-  isReadyToStart?: boolean;
+  hostId: string;
+  hostDisplayName: string;
+  readyCount: number;
+  readyThreshold: number;
+  isReadyToStart: boolean;
   updatedAt: string;
 }
 
@@ -27,12 +43,12 @@ export type RoomConfigPatch = Partial<RoomConfig> & {
   name?: string;
 };
 
-export interface CreateRoomRequest {
+export interface CreateRoomCommand {
   name: string;
   config?: RoomConfigPatch;
 }
 
-export interface JoinRoomRequest {
+export interface JoinRoomCommand {
   roomId?: string;
   code?: string;
   role?: RoomParticipantRole;
@@ -40,29 +56,53 @@ export interface JoinRoomRequest {
   displayName?: string;
 }
 
-export interface LeaveRoomRequest {
+export interface LeaveRoomCommand {
   roomId: string;
 }
 
-export interface ReadyToggleRequest {
+export interface DeleteRoomCommand {
+  roomId: string;
+}
+
+export interface ToggleReadyCommand {
   roomId: string;
   ready: boolean;
 }
 
-export interface StartRoomRequest {
+export interface StartRoomCommand {
   roomId: string;
 }
 
-export interface UpdateRoomConfigRequest {
+export interface UpdateRoomConfigCommand {
   roomId: string;
   patch: RoomConfigPatch;
 }
 
-export type SubmitAnswerRequest = SubmitAnswerCommand;
-
-export interface RollDiceRequest {
+export interface TransferHostCommand {
   roomId: string;
+  targetPlayerId: string;
 }
+
+export interface RetractAnswerCommand {
+  roomId: string;
+  roundId: string;
+  answerId: string;
+}
+
+export interface OverrideTimerCommand {
+  roomId: string;
+  roundId: string;
+  timer: RoundPhase;
+  extendMs?: number;
+  endNow?: boolean;
+}
+
+export interface AuthRefreshCommand {
+  token: string;
+  sessionId?: string;
+}
+
+export type SubmitAnswerRequest = SubmitAnswerCommand;
 
 export interface SubmitChoiceRequest {
   roomId: string;
@@ -71,9 +111,14 @@ export interface SubmitChoiceRequest {
 
 export type SubmitVoteRequest = SubmitVoteCommand;
 
+export interface GameSyncRequest {
+  roomId: string;
+}
+
 export interface SyncRequestPayload {
   roomId: string;
   lastEventId?: string;
+  sincePhaseVersion?: number;
 }
 
 export interface RoomTimelineEvent<TPayload = Record<string, unknown>> {
@@ -89,6 +134,7 @@ export type RoomTimelineEventType =
   | 'player_left'
   | 'phase_changed'
   | 'config_updated'
+  | 'room_deleted'
   | 'response_submitted'
   | 'vote_submitted'
   | 'score_applied'
@@ -98,15 +144,32 @@ export type RoomTimelineEventType =
   | 'room_paused'
   | 'room_resumed';
 
+export type RoomDeletionReason = 'host_deleted' | 'expired' | 'system';
+
+export interface RoomDeletedPayload {
+  roomId: string;
+  code: string;
+  name?: string | null;
+  reason: RoomDeletionReason;
+  deletedAt: string;
+  deletedBy?: string | null;
+}
+
+export type DeleteRoomResponse = RoomDeletedPayload;
+
 export interface RoomTimerInfo {
   startedAt: string;
   expiresAt: string;
+  pausedAt?: string | null;
+  remainingMs?: number;
 }
 
 export interface RoomTimerState {
   ready?: RoomTimerInfo;
-  turn?: RoomTimerInfo;
+  collect?: RoomTimerInfo;
+  showcase?: RoomTimerInfo;
   vote?: RoomTimerInfo;
+  break?: RoomTimerInfo;
 }
 
 export interface VoteTally {
@@ -146,6 +209,7 @@ export interface RoomStatePayload {
   timeline: RoomTimelineEvent[];
   voteTally?: VoteTally;
   lastEventId: string;
+  phaseVersion: number;
 }
 
 export interface RoomConfigChangedPayload {
@@ -158,11 +222,20 @@ export interface RoomPhaseChangedPayload {
   phase: RoomPhase;
   expiresAt?: string | null;
   timers?: RoomTimerState;
+  phaseVersion: number;
 }
 
 export interface RoomPlayerEventPayload {
   roomId: string;
   player: PlayerState;
+}
+
+export interface RoomPlayerStatusPayload {
+  roomId: string;
+  playerId: string;
+  status: PlayerStatus;
+  role: PlayerRole;
+  lastActiveAt?: string | null;
 }
 
 export interface TurnAssignedPayload {
@@ -185,12 +258,6 @@ export interface RoomVoteUpdatedPayload {
   tally: VoteTally;
 }
 
-export interface DiceRollResultPayload {
-  roomId: string;
-  value: number;
-  state: GameState;
-}
-
 export interface GameStatePayload {
   roomId: string;
   state: GameState;
@@ -211,20 +278,37 @@ export interface SocketErrorPayload {
   message: string;
   details?: Record<string, unknown>;
   retryAfterMs?: number;
+  retryable?: boolean;
 }
 
-export interface SocketAckSuccess<T = void> {
-  ok: true;
-  data: T;
-}
+export type SocketAck<T = void> = (response: { ok: true; data: T } | { ok: false; error: SocketErrorPayload }) => void;
 
-export interface SocketAckError {
-  ok: false;
-  error: SocketErrorPayload;
-}
-
-export type SocketAck<T = void> = (response: SocketAckSuccess<T> | SocketAckError) => void;
-
-export interface RoomListResponse {
+export interface RoomListPayload {
   rooms: RoomListItem[];
 }
+
+export interface RoomConfigSnapshot {
+  roomId: string;
+  config: RoomConfig;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export interface SyncBundlePayload {
+  room: RoomStatePayload;
+  round?: RoundState;
+  game?: GameStatePayload;
+  timeline?: RoomTimelineEvent[];
+  pendingTimers: RoomTimerInfo[];
+  automation?: RoundAutomationSnapshot[];
+}
+
+// Backward compatibility aliases (to be removed after migration)
+export type CreateRoomRequest = CreateRoomCommand;
+export type JoinRoomRequest = JoinRoomCommand;
+export type LeaveRoomRequest = LeaveRoomCommand;
+export type DeleteRoomRequest = DeleteRoomCommand;
+export type ReadyToggleRequest = ToggleReadyCommand;
+export type StartRoomRequest = StartRoomCommand;
+export type UpdateRoomConfigRequest = UpdateRoomConfigCommand;
+export type RoomListResponse = RoomListPayload;

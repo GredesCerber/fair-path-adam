@@ -49,15 +49,6 @@ export function hasGameSession(roomId: string): boolean {
   return sessions.has(roomId);
 }
 
-export function rollDiceForRoom(roomId: string, playerId: string): { value: number; state: GameState } {
-  const session = sessions.get(roomId);
-  if (!session) {
-    throw Object.assign(new Error('game_not_started'), { statusCode: 409, code: 'game_not_started' });
-  }
-
-  return session.engine.rollDice(playerId);
-}
-
 export function submitChoiceForRoom(roomId: string, playerId: string, choiceId: string): GameState {
   const session = sessions.get(roomId);
   if (!session) {
@@ -67,6 +58,10 @@ export function submitChoiceForRoom(roomId: string, playerId: string, choiceId: 
   session.engine.submitAnswer(playerId, choiceId);
   session.engine.evaluateVote();
   return session.engine.getState();
+}
+
+export function disposeGameSession(roomId: string): void {
+  sessions.delete(roomId);
 }
 
 type CardRecord = {

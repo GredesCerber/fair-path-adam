@@ -9,7 +9,6 @@ import type {
   Vote
 } from '@fairpath/shared';
 import { Board } from './board/Board';
-import { Dice } from './dice/Dice';
 import { TurnManager } from './turn/TurnManager';
 import { VoteManager } from './vote/VoteManager';
 import type { GameEnginePlugin, PluginHookContext } from './plugins/types';
@@ -19,13 +18,11 @@ export interface GameEngineConfig {
   players: PlayerState[];
   cards: Card[];
   plugins?: GameEnginePlugin[];
-  diceSides?: number;
 }
 
 export class GameEngine {
   private state: GameState;
   private board: Board;
-  private dice: Dice;
   private turnManager: TurnManager;
   private voteManager: VoteManager;
   private readonly plugins: GameEnginePlugin[];
@@ -54,7 +51,6 @@ export class GameEngine {
     }));
 
     this.board = new Board(tiles);
-    this.dice = new Dice(config.diceSides ?? 6);
     this.turnManager = new TurnManager(players.map((player) => player.id));
     this.voteManager = new VoteManager();
     this.plugins = config.plugins ?? [];
@@ -64,7 +60,6 @@ export class GameEngine {
       room: config.room,
       players,
       board: this.board.getState(),
-      dice: this.dice.getState(),
       lifecycle,
       turn: this.turnManager.getState(),
       votes: [],
@@ -93,28 +88,12 @@ export class GameEngine {
         this.state = plugin.onRegister(this.state);
       }
     }
+
+    this.beginScenarioForActivePlayer();
     return this.state;
   }
 
-  rollDice(playerId: string): { value: number; state: GameState } {
-    this.assertTurn(playerId);
-
-    const value = this.dice.roll();
-    const currentPlayer = this.findPlayer(playerId);
-    const updatedPlayer = this.board.movePlayer(currentPlayer, value);
-
-    this.applyUpdatedPlayer(updatedPlayer);
-    this.state = {
-      ...this.state,
-      dice: this.dice.getState()
-    };
-
-    this.applyMove(updatedPlayer, value);
-
-    return { value, state: this.state };
-  }
-
-  applyMove(player: PlayerState, roll: number): GameState {
+  applyMove(player: PlayerState, steps: number): GameState {
     const tile = this.board.getTileByIndex(player.position);
 
     const context = this.runContextHook('onMove', {
@@ -125,15 +104,16 @@ export class GameEngine {
 
     if (tile.type === 'EVENT') {
       const card = this.drawCard();
+      const baseState = context.state ?? this.state;
       this.state = {
-        ...this.state,
+        ...baseState,
         currentCard: card,
         lifecycle: {
           state: 'VOTING',
           updatedAt: new Date().toISOString(),
           metadata: {
             triggeredBy: player.id,
-            roll,
+            steps,
             tile: tile.id
           }
         }
@@ -207,6 +187,7 @@ export class GameEngine {
     };
 
     this.advanceTurn();
+    this.beginScenarioForActivePlayer();
 
     return { result: tally, state: this.state };
   }
@@ -229,7 +210,7 @@ export class GameEngine {
   }
 
   finish(): GameState {
-  this.runEndHook();
+    this.runEndHook();
 
     this.state = {
       ...this.state,
@@ -288,18 +269,24 @@ export class GameEngine {
     };
   }
 
+  private beginScenarioForActivePlayer(steps = 1): void {
+    const activePlayerId = this.turnManager.getCurrentPlayerId();
+    if (!activePlayerId) {
+      return;
+    }
+
+    const currentPlayer = this.findPlayer(activePlayerId);
+    const updatedPlayer = this.board.movePlayer(currentPlayer, steps);
+
+    this.applyUpdatedPlayer(updatedPlayer);
+    this.applyMove(updatedPlayer, steps);
+  }
+
   private ensureCurrentCard(): Card {
     if (!this.state.currentCard) {
       throw new Error('No active card to answer');
     }
     return this.state.currentCard;
-  }
-
-  private assertTurn(playerId: string): void {
-    const activePlayerId = this.turnManager.getCurrentPlayerId();
-    if (activePlayerId !== playerId) {
-      throw new Error('It is not the player turn');
-    }
   }
 
   private runContextHook(hook: 'onMove' | 'onAnswer' | 'onVote', context: PluginHookContext): PluginHookContext {

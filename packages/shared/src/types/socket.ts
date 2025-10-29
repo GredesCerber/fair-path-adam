@@ -1,4 +1,3 @@
-import type { GameState } from './game';
 import type {
   AdvanceRoundPhaseCommand,
   AnswerSubmittedPayload,
@@ -10,56 +9,73 @@ import type {
   VotesUpdatedPayload
 } from './round';
 import type {
-  CreateRoomRequest,
-  DiceRollResultPayload,
+  AuthRefreshCommand,
+  CreateRoomCommand,
+  DeleteRoomCommand,
   GameFinishedPayload,
   GameStatePayload,
-  JoinRoomRequest,
-  LeaveRoomRequest,
-  ReadyToggleRequest,
+  JoinRoomCommand,
+  LeaveRoomCommand,
+  ToggleReadyCommand,
+  RoomDeletedPayload,
   RoomConfigChangedPayload,
-  RoomListResponse,
+  RoomListPayload,
   RoomPhaseChangedPayload,
   RoomPlayerEventPayload,
+  RoomPlayerStatusPayload,
+  RoomTimelineEvent,
   RoomStatePayload,
   RoomVoteUpdatedPayload,
   RoundScoredPayload,
   SocketAck,
   SocketErrorPayload,
-  StartRoomRequest,
+  StartRoomCommand,
   SubmitAnswerRequest,
   SubmitChoiceRequest,
   SubmitVoteRequest,
+  SyncBundlePayload,
   SyncRequestPayload,
   TurnAssignedPayload,
-  UpdateRoomConfigRequest,
-  RollDiceRequest
+  UpdateRoomConfigCommand,
+  RoomConfigSnapshot,
+  TransferHostCommand,
+  RetractAnswerCommand,
+  OverrideTimerCommand,
+  GameSyncRequest
 } from './rooms';
 
 export interface ClientToServerEvents {
-  'room:create': (payload: CreateRoomRequest, ack?: SocketAck<RoomStatePayload>) => void;
-  'room:join': (payload: JoinRoomRequest, ack?: SocketAck<RoomStatePayload>) => void;
-  'room:leave': (payload: LeaveRoomRequest, ack?: SocketAck) => void;
-  'room:list': (payload: Record<string, never>, ack: SocketAck<RoomListResponse>) => void;
-  'room:ready': (payload: ReadyToggleRequest, ack?: SocketAck) => void;
-  'room:start': (payload: StartRoomRequest, ack?: SocketAck) => void;
-  'room:config:update': (payload: UpdateRoomConfigRequest, ack?: SocketAck<RoomConfigChangedPayload>) => void;
+  'room:create': (payload: CreateRoomCommand, ack?: SocketAck<RoomStatePayload>) => void;
+  'room:join': (payload: JoinRoomCommand, ack?: SocketAck<RoomStatePayload>) => void;
+  'room:leave': (payload: LeaveRoomCommand, ack?: SocketAck) => void;
+  'room:delete': (payload: DeleteRoomCommand, ack?: SocketAck<RoomDeletedPayload>) => void;
+  'room:list': (payload: Record<string, never>, ack: SocketAck<RoomListPayload>) => void;
+  'room:ready': (payload: ToggleReadyCommand, ack?: SocketAck) => void;
+  'room:start': (payload: StartRoomCommand, ack?: SocketAck<RoomStatePayload>) => void;
+  'room:config:update': (payload: UpdateRoomConfigCommand, ack?: SocketAck<RoomConfigChangedPayload>) => void;
+  'room:transfer-host': (payload: TransferHostCommand, ack?: SocketAck) => void;
   'answer:submit': (payload: SubmitAnswerRequest, ack?: SocketAck<AnswerSubmittedPayload>) => void;
+  'answer:retract': (payload: RetractAnswerCommand, ack?: SocketAck) => void;
   'vote:submit': (payload: SubmitVoteRequest, ack?: SocketAck<VotesUpdatedPayload>) => void;
   'round:phase:advance': (payload: AdvanceRoundPhaseCommand, ack?: SocketAck<RoundPhaseChangedEventPayload>) => void;
   'round:sync': (payload: RoundSyncRequest, ack?: SocketAck<RoundState>) => void;
-  'sync:request': (payload: SyncRequestPayload, ack?: SocketAck<RoomStatePayload>) => void;
-  'game:roll': (payload: RollDiceRequest, ack?: SocketAck<DiceRollResultPayload>) => void;
+  'round:timer:override': (payload: OverrideTimerCommand, ack?: SocketAck) => void;
+  'sync:request': (payload: SyncRequestPayload, ack?: SocketAck<SyncBundlePayload>) => void;
   'game:submit-choice': (payload: SubmitChoiceRequest, ack?: SocketAck<GameStatePayload>) => void;
-  'game:sync': (payload: RollDiceRequest, ack?: SocketAck<GameStatePayload>) => void;
+  'game:sync': (payload: GameSyncRequest, ack?: SocketAck<GameStatePayload>) => void;
+  'auth:refresh': (payload: AuthRefreshCommand, ack?: SocketAck) => void;
+  'heartbeat:ping': (payload: { lastEventId?: string }, ack?: SocketAck<{ now: string; latencyMs?: number }>) => void;
 }
 
 export interface ServerToClientEvents {
   'room:state': (payload: RoomStatePayload) => void;
   'room:phase-changed': (payload: RoomPhaseChangedPayload) => void;
   'room:config-changed': (payload: RoomConfigChangedPayload) => void;
+  'room:deleted': (payload: RoomDeletedPayload) => void;
   'room:player-joined': (payload: RoomPlayerEventPayload) => void;
   'room:player-left': (payload: RoomPlayerEventPayload) => void;
+  'room:player-status': (payload: RoomPlayerStatusPayload) => void;
+  'room:timeline': (payload: RoomTimelineEvent[]) => void;
   'turn:assigned': (payload: TurnAssignedPayload) => void;
   'vote:updated': (payload: RoomVoteUpdatedPayload) => void;
   'game:score-applied': (payload: RoundScoredPayload) => void;
@@ -70,8 +86,9 @@ export interface ServerToClientEvents {
   'round:results': (payload: RoundResultsPayload) => void;
   'round:next-host': (payload: RoundNextHostPayload) => void;
   'round:state': (payload: RoundState) => void;
+  'game:state': (payload: GameStatePayload) => void;
+  'system:notice': (payload: RoomConfigSnapshot) => void;
   error: (payload: SocketErrorPayload) => void;
-  'game:state': (payload: GameState) => void;
 }
 
 export interface InterServerEvents {

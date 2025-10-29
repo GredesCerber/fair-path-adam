@@ -9,9 +9,38 @@ describe('GameEngine', () => {
       name: 'Test Room',
       hostId: 'player-1',
       status: 'LOBBY',
+      phase: 'LOBBY',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      players: []
+      currentRound: 0,
+      roundLimit: 6,
+      currentPlayerId: 'player-1',
+      config: {
+        minPlayers: 2,
+        maxPlayers: 6,
+        roundLimit: 6,
+        collectTimerSec: 120,
+        showcaseTimerSec: 60,
+        voteTimerSec: 60,
+        readyTimerSec: 60,
+        gracePeriodSec: 0,
+        breakTimerSec: 0,
+        privacy: 'PUBLIC',
+        allowSpectators: false,
+        cardPackIds: [],
+        virtueWeights: { honesty: 1, fairness: 1, responsibility: 1 },
+        modifiers: [],
+        autoAdvance: true,
+        botEnabled: false,
+        turnTimerSec: 120
+      },
+      players: [],
+      spectators: [],
+      readyCount: 0,
+      readyThreshold: 0,
+      isPrivate: false,
+      allowSpectators: false,
+      autoAdvance: true
     };
 
     const players: PlayerState[] = [
@@ -23,7 +52,8 @@ describe('GameEngine', () => {
         honestyPoints: 0,
         reputationPoints: 0,
         status: 'ACTIVE',
-        isHost: true
+        isHost: true,
+        role: 'HOST'
       },
       {
         id: 'player-2',
@@ -33,7 +63,8 @@ describe('GameEngine', () => {
         honestyPoints: 0,
         reputationPoints: 0,
         status: 'ACTIVE',
-        isHost: false
+        isHost: false,
+        role: 'PLAYER'
       }
     ];
 
@@ -55,24 +86,37 @@ describe('GameEngine', () => {
       }
     ];
 
-    return new GameEngine({ room, players, cards });
+    const engineRoom = { ...room, players };
+
+    return new GameEngine({ room: engineRoom, players, cards });
   };
 
-  it('starts in lobby state and transitions to running', () => {
+  it('starts in lobby state and immediately presents a scenario', () => {
     const engine = createEngine();
     expect(engine.getState().lifecycle.state).toBe('LOBBY');
 
     engine.startGame();
-    expect(engine.getState().lifecycle.state).toBe('RUNNING');
+    const state = engine.getState();
+    expect(state.lifecycle.state).toBe('VOTING');
+    expect(state.currentCard).toBeDefined();
   });
 
-  it('advances turn after dice roll and move', () => {
+  it('advances to the next player after evaluating a turn', () => {
     const engine = createEngine();
     engine.startGame();
 
-    const currentPlayerId = engine.getState().turn.order[engine.getState().turn.index];
-    const rollResult = engine.rollDice(currentPlayerId);
+    const initialState = engine.getState();
+    const currentPlayerId = initialState.turn.order[initialState.turn.index];
+    const choiceId = initialState.currentCard?.choices[0]?.id;
 
-    expect(rollResult.value).toBeGreaterThanOrEqual(1);
+    expect(choiceId).toBeDefined();
+
+    engine.submitAnswer(currentPlayerId, choiceId!);
+    engine.evaluateVote();
+
+    const nextState = engine.getState();
+    expect(nextState.turn.order[nextState.turn.index]).not.toBe(currentPlayerId);
+    expect(nextState.lifecycle.state).toBe('VOTING');
+    expect(nextState.currentCard?.id).not.toBe(initialState.currentCard?.id);
   });
 });

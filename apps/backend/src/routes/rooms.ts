@@ -11,6 +11,7 @@ import {
   leaveRoom,
   listRooms,
   pauseRoom,
+  deleteRoom,
   resumeRoom,
   startRoom,
   syncRoomRoundPhase,
@@ -112,9 +113,21 @@ router.post('/:roomId/join', requireAuth, async (req, res, next) => {
 
 router.post('/:roomId/leave', requireAuth, async (req, res, next) => {
   try {
-    const room = await leaveRoom({ roomId: req.params.roomId, userId: req.user!.id });
-    res.status(200).json({ room });
+    const result = await leaveRoom({ roomId: req.params.roomId, userId: req.user!.id });
+    res.status(200).json({ room: result.room, deleted: result.deleted });
   } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/:roomId', requireAuth, async (req, res, next) => {
+  try {
+    const deleted = await deleteRoom({ roomId: req.params.roomId, userId: req.user!.id });
+    res.status(200).json({ deleted });
+  } catch (error: any) {
+    if (typeof error.statusCode === 'number') {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
     next(error);
   }
 });
@@ -221,7 +234,7 @@ router.post('/:roomId/round/answer', requireAuth, async (req, res, next) => {
 
     const player = await requireRoomPlayer(req.params.roomId, req.user!.id);
     const round = await ensureRoundSession(req.params.roomId);
-    const submission = submitRoundAnswer(req.params.roomId, {
+    const { submission, automation } = submitRoundAnswer(req.params.roomId, {
       roomId: req.params.roomId,
       roundId: round.roundId,
       playerId: player.id,
@@ -230,7 +243,7 @@ router.post('/:roomId/round/answer', requireAuth, async (req, res, next) => {
     });
 
     const updatedRound = getRoundSessionState(req.params.roomId) ?? round;
-    res.status(200).json({ submission, round: updatedRound });
+    res.status(200).json({ submission, automation, round: updatedRound });
   } catch (error: any) {
     if (typeof error.statusCode === 'number') {
       return res.status(error.statusCode).json({ error: error.message });
@@ -259,7 +272,7 @@ router.post('/:roomId/round/vote', requireAuth, async (req, res, next) => {
     const player = await requireRoomPlayer(req.params.roomId, req.user!.id);
     const round = getRoundSessionState(req.params.roomId) ?? (await ensureRoundSession(req.params.roomId));
 
-    const update = submitRoundVote(req.params.roomId, {
+    const { update, automation } = submitRoundVote(req.params.roomId, {
       roomId: req.params.roomId,
       roundId: round.roundId,
       playerId: player.id,
@@ -270,7 +283,7 @@ router.post('/:roomId/round/vote', requireAuth, async (req, res, next) => {
     });
 
     const updatedRound = getRoundSessionState(req.params.roomId) ?? round;
-    res.status(200).json({ update, round: updatedRound });
+    res.status(200).json({ update, automation, round: updatedRound });
   } catch (error: any) {
     if (typeof error.statusCode === 'number') {
       return res.status(error.statusCode).json({ error: error.message });
@@ -314,6 +327,7 @@ router.post('/:roomId/round/phase', requireAuth, async (req, res, next) => {
       phase: result.phase,
       votes: result.votes ?? null,
       results: result.results ?? null,
+      automation: result.automation,
       round: updatedRound,
       room: roomState
     });

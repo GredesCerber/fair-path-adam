@@ -16,6 +16,11 @@ export interface LobbyProps {
   botEnabled?: boolean;
   configUpdating?: boolean;
   readyThreshold?: number | null;
+  onDeleteRoom?: () => void;
+  deleteDisabled?: boolean;
+  deleting?: boolean;
+  onOpenSettings?: () => void;
+  settingsDisabled?: boolean;
 }
 
 export const Lobby = ({
@@ -30,7 +35,12 @@ export const Lobby = ({
   onToggleBot,
   botEnabled = false,
   configUpdating = false,
-  readyThreshold
+  readyThreshold,
+  onDeleteRoom,
+  deleteDisabled,
+  deleting,
+  onOpenSettings,
+  settingsDisabled
 }: LobbyProps) => {
   const { t } = useTranslation('common');
   const activePlayers = players.filter((player) => player.status !== 'LEFT');
@@ -40,7 +50,7 @@ export const Lobby = ({
   const needsMoreReady = readyThreshold != null && remainingToStart > 0;
   const readyLabel = self?.isReady ? t('rooms.actions.unready') : t('rooms.actions.ready');
   const showReadyButton = Boolean(self && onToggleReady);
-  const showHostControls = Boolean(hostActionsEnabled && (onStart || onToggleBot));
+  const showHostControls = Boolean(hostActionsEnabled && (onStart || onToggleBot || onDeleteRoom || onOpenSettings));
   const readinessLine = readyThreshold != null
     ? needsMoreReady
       ? t('lobby.readyNeedMore', { count: remainingToStart })
@@ -68,6 +78,16 @@ export const Lobby = ({
                 {readyLabel}
               </button>
             )}
+            {showHostControls && onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="rounded bg-slate-700 px-3 py-2 font-semibold text-slate-100 shadow hover:bg-slate-600 disabled:cursor-not-allowed disabled:opacity-60"
+                disabled={Boolean(settingsDisabled) || Boolean(deleting)}
+              >
+                {t('rooms.actions.settings')}
+              </button>
+            )}
             {showHostControls && onStart && (
               <button
                 type="button"
@@ -90,6 +110,16 @@ export const Lobby = ({
                   : botEnabled
                   ? t('rooms.actions.disableBot')
                   : t('rooms.actions.enableBot')}
+              </button>
+            )}
+            {showHostControls && onDeleteRoom && (
+              <button
+                type="button"
+                onClick={onDeleteRoom}
+                className="rounded bg-rose-600 px-3 py-2 font-semibold text-rose-50 shadow hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-60"
+                disabled={Boolean(deleteDisabled) || Boolean(deleting)}
+              >
+                {deleting ? t('rooms.actions.deleting') : t('rooms.actions.delete')}
               </button>
             )}
           </div>

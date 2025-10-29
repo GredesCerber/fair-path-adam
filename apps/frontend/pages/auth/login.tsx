@@ -1,6 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
+import { syncSocketAuthToken, syncSocketUserId } from '../../lib/socket';
 
 export default function Login() {
   const { t } = useTranslation('common');
@@ -22,8 +23,11 @@ export default function Login() {
       if (res.status === 200) {
         const data = await res.json();
         try {
-          if (typeof window !== 'undefined' && data?.accessToken) {
-            localStorage.setItem('accessToken', data.accessToken);
+          if (typeof window !== 'undefined') {
+            syncSocketAuthToken(data?.accessToken ?? null);
+            if (data?.user?.id) {
+              syncSocketUserId(data.user.id);
+            }
           }
         } catch {}
         // redirect to home

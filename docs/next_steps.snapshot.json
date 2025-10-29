@@ -1,136 +1,76 @@
 {
   "tasks": [
     {
-      "id": "launch.ootb",
-      "title": "Организовать запуск \"из коробки\" (npm install → pnpm install → pnpm run dev:all)",
-      "status": "DONE",
-      "owner": "DevOps"
+      "id": "ui.flow",
+      "title": "Спроектировать дружелюбный UI поток (Landing -> Lobby -> Room)",
+      "status": "IN-PROGRESS",
+      "owner": "GitHub Copilot"
     },
     {
-      "id": "backend.auth.register",
-      "title": "POST /api/auth/register (bcrypt)",
-      "status": "DONE",
-      "owner": "member-2"
-    },
-    {
-      "id": "backend.auth.login",
-      "title": "POST /api/auth/login (JWT)",
-      "status": "DONE",
-      "owner": "member-2"
-    },
-    {
-      "id": "backend.auth.refresh",
-      "title": "POST /api/auth/refresh",
-      "status": "DONE",
-      "owner": "member-2"
-    },
-    {
-      "id": "backend.roommanager",
-      "title": "RoomManager + Redis integration",
+      "id": "ui.lobby-refresh",
+      "title": "Обновить Lobby и RoomOverview под новый UX-каркас",
       "status": "TODO",
-      "owner": "member-3"
+      "owner": "GredesCerber"
     },
     {
-      "id": "qa.auth.rooms",
-      "title": "Investigate auth/register/login and room creation API failures",
+      "id": "ui.onboarding",
+      "title": "Подготовить onboarding-блок на главной странице",
+      "status": "TODO",
+      "owner": "GitHub Copilot"
+    },
+    {
+      "id": "concept.core",
+      "title": "Сформировать базовую концепцию игры",
+      "status": "TODO",
+      "owner": "Команда"
+    },
+    {
+      "id": "concept.audience",
+      "title": "Определить целевую аудиторию и сценарии использования",
+      "status": "TODO",
+      "owner": "Команда"
+    },
+    {
+      "id": "mvp.scope",
+      "title": "Решить технический периметр MVP",
+      "status": "TODO",
+      "owner": "GitHub Copilot"
+    },
+    {
+      "id": "tech.socket",
+      "title": "Стабилизировать Socket клиент",
+      "status": "TODO",
+      "owner": "GredesCerber"
+    },
+    {
+      "id": "tech.roomService",
+      "title": "Упростить roomService и добавить тесты",
+      "status": "TODO",
+      "owner": "GitHub Copilot"
+    },
+    {
+      "id": "tech.gameEngineTests",
+      "title": "Привести tests в packages/game-engine в рабочее состояние",
+      "status": "TODO",
+      "owner": "GitHub Copilot"
+    },
+    {
+      "id": "docs.cleanup",
+      "title": "Чистка структуры docs/",
       "status": "DONE",
       "owner": "GitHub Copilot"
     },
     {
-      "id": "frontend.lobby",
-      "title": "Frontend: Lobby page + Room list + start flow",
-      "status": "TODO",
-      "owner": "GredesCerber"
-    },
-    {
-      "id": "frontend.landing_auth_profile",
-      "title": "Frontend: Landing/Auth/Profile pages with auth integration",
+      "id": "docs.uiGuide",
+      "title": "Описать UI-гайд",
       "status": "IN-PROGRESS",
-      "owner": "GredesCerber"
-    },
-    {
-      "id": "rooms.architecture",
-      "title": "Комнаты: архитектура и бизнес-правила (жизненный цикл, события)",
-      "status": "IN-PROGRESS",
-      "owner": "GredesCerber"
-    },
-    {
-      "id": "rooms.api",
-      "title": "Комнаты: Backend REST + Socket API",
-      "status": "IN-PROGRESS",
-      "owner": "GredesCerber"
-    },
-    {
-      "id": "rooms.state",
-      "title": "Комнаты: realtime state/Redis manager",
-      "status": "TODO",
-      "owner": "member-3"
-    },
-    {
-      "id": "rooms.frontend",
-      "title": "Комнаты: frontend flow lobby→game→results",
-      "status": "TODO",
-      "owner": "GredesCerber"
-    },
-    {
-      "id": "rooms.qa",
-      "title": "Комнаты: QA и документация сценариев",
-      "status": "TODO",
-      "owner": "team"
-    },
-    {
-      "id": "profile.model",
-      "title": "Profile: design user model (nickname, avatar, stats)",
-      "status": "IN-PROGRESS",
-      "owner": "member-4"
-    },
-    {
-      "id": "profile.stats",
-      "title": "Profile: implement value scores and stats tracking",
-      "status": "IN-PROGRESS",
-      "owner": "team"
-    },
-    {
-      "id": "gameengine.create",
-      "title": "GameEngine: createSession & phases для \"Путь Адал Азамата\"",
-      "status": "TODO",
-      "owner": "member-4"
-    },
-    {
-      "id": "prisma.expand",
-      "title": "Prisma schema expansion (Game/Choice/Answer/Message/Achievement/Plugin/AuditLog)",
-      "status": "DONE",
-      "owner": "GredesCerber"
-    },
-    {
-      "id": "seeds.expand",
-      "title": "Seeds: карточки-ситуации, demo users/rooms",
-      "status": "TODO",
-      "owner": "member-2"
-    },
-    {
-      "id": "docs.api_overview",
-      "title": "Создать docs/api_overview.md",
-      "status": "DONE",
       "owner": "GitHub Copilot"
     },
     {
-      "id": "docs.socket_contract",
-      "title": "Черновик Socket.IO API контракта",
-      "status": "DONE",
-      "owner": "member-2"
-    },
-    {
-      "id": "repo.audit.initial",
-      "title": "Repo audit & improvement proposals",
-      "status": "DONE",
-      "owner": "GitHub Copilot"
-    },
-    {
-      "id": "design.logo.svg",
-      "title": "Создать базовый логотип (SVG)",
-      "status": "DONE",
-      "owner": "GitHub Copilot"
+      "id": "docs.onboarding",
+      "title": "Обновить README и онбординг",
+      "status": "TODO",
+      "owner": "GredesCerber"
     }
   ]
 }

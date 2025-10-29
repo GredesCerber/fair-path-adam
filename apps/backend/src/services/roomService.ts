@@ -12,6 +12,8 @@ import type {
   RoomStatePayload,
   RoomTimelineEvent,
   RoomTimelineEventType,
+  RoomDeletedPayload,
+  RoomDeletionReason,
   RoundResultsPayload,
   RoundState,
   RoundSummary,
@@ -35,16 +37,20 @@ const DEFAULT_CONFIG: RoomConfig = {
   minPlayers: 1,
   maxPlayers: 6,
   roundLimit: 6,
-  turnTimerSec: 120,
+  collectTimerSec: 120,
+  showcaseTimerSec: 30,
   voteTimerSec: 60,
   readyTimerSec: 60,
+  gracePeriodSec: 30,
+  breakTimerSec: 60,
   privacy: 'PUBLIC',
   allowSpectators: false,
   cardPackIds: [],
   virtueWeights: DEFAULT_VIRTUE_WEIGHTS,
   modifiers: [],
   autoAdvance: true,
-  botEnabled: false
+  botEnabled: false,
+  turnTimerSec: 120
 };
 
 export type CreateRoomInput = {
@@ -63,6 +69,16 @@ export type JoinRoomInput = {
 };
 
 export type LeaveRoomInput = {
+  roomId: string;
+  userId: string;
+};
+
+export type LeaveRoomResult = {
+  room: SharedRoom | null;
+  deleted: RoomDeletedPayload | null;
+};
+
+export type DeleteRoomInput = {
   roomId: string;
   userId: string;
 };
@@ -350,12 +366,13 @@ export async function joinRoom(input: JoinRoomInput): Promise<SharedRoom> {
   return serializeRoom(typed);
 }
 
-export async function leaveRoom(input: LeaveRoomInput): Promise<SharedRoom | null> {
+export async function leaveRoom(input: LeaveRoomInput): Promise<LeaveRoomResult> {
   const { roomId, userId } = input;
 
   const player = await prisma.player.findFirst({ where: { roomId, userId } });
   if (!player) {
-    return getRoomById(roomId);
+    const room = await getRoomById(roomId);
+    return { room, deleted: null };
   }
 
   await prisma.player.delete({ where: { id: player.id } });
@@ -374,7 +391,7 @@ export async function leaveRoom(input: LeaveRoomInput): Promise<SharedRoom | nul
   const refreshed = await fetchRoomWithRelations(roomId);
   if (!refreshed) {
     await roomManager.deleteSnapshot(roomId);
-    return null;
+    return { room: null, deleted: null };
   }
 
   await persistRoomSnapshot(refreshed);
@@ -384,7 +401,110 @@ export async function leaveRoom(input: LeaveRoomInput): Promise<SharedRoom | nul
     displayName: player.displayName
   });
 
-  return serializeRoom(refreshed);
+  const activePlayers = refreshed.players.filter((entry) => entry.status !== 'LEFT');
+  const hasHumanPlayers = activePlayers.some((entry) => entry.userId !== BOT_USER_ID);
+
+  if (!hasHumanPlayers) {
+    const deleted = await performRoomDeletion(roomId, 'system', userId);
+    return { room: null, deleted };
+  }
+
+  return { room: serializeRoom(refreshed), deleted: null };
+}
+
+export async function deleteRoom(input: DeleteRoomInput): Promise<RoomDeletedPayload> {
+  const { roomId, userId } = input;
+
+  const room = await prisma.room.findUnique({
+    where: { id: roomId },
+    select: { id: true, hostId: true }
+  });
+
+  if (!room) {
+    throw withStatus(new Error('room_not_found'), 404);
+  }
+
+  if (room.hostId !== userId) {
+    throw withStatus(new Error('forbidden'), 403);
+  }
+
+  return performRoomDeletion(roomId, 'host_deleted', userId);
+}
+
+async function performRoomDeletion(
+  roomId: string,
+  reason: RoomDeletionReason,
+  deletedBy: string | null
+): Promise<RoomDeletedPayload> {
+  const room = await prisma.room.findUnique({
+    where: { id: roomId },
+    select: { id: true, code: true, name: true }
+  });
+
+  if (!room) {
+    throw withStatus(new Error('room_not_found'), 404);
+  }
+
+  const deletedAt = new Date().toISOString();
+
+  await prisma.$transaction(async (tx) => {
+    const games = await tx.game.findMany({ where: { roomId }, select: { id: true } });
+    const gameIds = games.map((game) => game.id);
+
+    if (gameIds.length > 0) {
+      await tx.answer.deleteMany({ where: { gameId: { in: gameIds } } });
+      await tx.choice.deleteMany({ where: { gameId: { in: gameIds } } });
+      await tx.game.deleteMany({ where: { id: { in: gameIds } } });
+    }
+
+    await tx.vote.deleteMany({ where: { roomId } });
+    await tx.message.deleteMany({ where: { roomId } });
+    await tx.gameSnapshot.deleteMany({ where: { roomId } });
+    await tx.player.deleteMany({ where: { roomId } });
+    await tx.room.delete({ where: { id: roomId } });
+  });
+
+  await recordRoomTimelineEvent(roomId, 'room_deleted', {
+    reason,
+    deletedBy: deletedBy ?? null,
+    deletedAt
+  });
+
+  await disposeRoomSessions(roomId);
+  await roomManager.deleteSnapshot(roomId);
+
+  return {
+    roomId,
+    code: room.code,
+    name: room.name,
+    reason,
+    deletedAt,
+    deletedBy
+  };
+}
+
+async function disposeRoomSessions(roomId: string): Promise<void> {
+  try {
+    const { disposeRoundSession } = await import('./roundSessionService');
+    if (typeof disposeRoundSession === 'function') {
+      disposeRoundSession(roomId);
+    }
+  } catch (error) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.error(`[roomService] failed to dispose round session for room ${roomId}`, error);
+    }
+  }
+
+  try {
+    const { disposeGameSession } = await import('./gameSessionService');
+    if (typeof disposeGameSession === 'function') {
+      disposeGameSession(roomId);
+    }
+  } catch (error) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.error(`[roomService] failed to dispose game session for room ${roomId}`, error);
+    }
+  }
 }
 
 export async function toggleReady(input: ToggleReadyInput): Promise<SharedRoom> {
@@ -744,6 +864,10 @@ export async function updateRoomConfig(input: UpdateRoomConfigInput): Promise<Sh
   refreshed = await syncBotParticipant(refreshed, merged);
 
   await persistRoomSnapshot(refreshed);
+  await recordRoomTimelineEvent(roomId, 'config_updated', {
+    updatedBy: userId,
+    patch: sanitizeConfigPatchForTimeline(patch)
+  });
   return serializeRoom(refreshed);
 }
 
@@ -1061,6 +1185,7 @@ function buildRoomState(room: RoomWithRelations): RoomStatePayload {
 }
 
 function serializePlayer(player: PlayerSnapshot, hostId?: string | null): PlayerState {
+  const isHost = Boolean(hostId && player.userId === hostId);
   return {
     id: player.id,
     userId: player.userId,
@@ -1071,7 +1196,8 @@ function serializePlayer(player: PlayerSnapshot, hostId?: string | null): Player
     responsibilityPoints: player.responsibility ?? 0,
     reputationPoints: player.reputation ?? 0,
     status: mapPlayerStatus(player.status),
-    isHost: Boolean(hostId && player.userId === hostId),
+    role: isHost ? 'HOST' : 'PLAYER',
+    isHost,
     isReady: player.isReady,
     joinedAt: player.joinedAt.toISOString(),
     lastActiveAt: player.lastActiveAt?.toISOString() ?? null,
@@ -1083,20 +1209,28 @@ function buildRoomConfig(room: PrismaRoomRecord): RoomConfig {
   const parsedVirtueWeights = safeParseJSON<VirtueWeights>(room.virtueWeights, DEFAULT_VIRTUE_WEIGHTS);
   const cardPackIds = safeParseJSON<string[]>(room.cardPackIds, []);
   const modifiers = safeParseJSON<string[]>(room.modifiers, []);
+  const collectTimerSec = room.turnTimerSec ?? DEFAULT_CONFIG.collectTimerSec;
+  const voteTimerSec = room.voteTimerSec ?? DEFAULT_CONFIG.voteTimerSec;
+  const readyTimerSec = room.readyTimerSec ?? DEFAULT_CONFIG.readyTimerSec;
+  const breakTimerSec = DEFAULT_CONFIG.breakTimerSec;
   const base: RoomConfig = {
     minPlayers: room.minPlayers ?? DEFAULT_CONFIG.minPlayers,
     maxPlayers: room.maxPlayers ?? DEFAULT_CONFIG.maxPlayers,
     roundLimit: room.roundLimit ?? DEFAULT_CONFIG.roundLimit,
-    turnTimerSec: room.turnTimerSec ?? DEFAULT_CONFIG.turnTimerSec,
-    voteTimerSec: room.voteTimerSec ?? DEFAULT_CONFIG.voteTimerSec,
-    readyTimerSec: room.readyTimerSec ?? DEFAULT_CONFIG.readyTimerSec,
+    collectTimerSec,
+    showcaseTimerSec: DEFAULT_CONFIG.showcaseTimerSec,
+    voteTimerSec,
+    readyTimerSec,
+    gracePeriodSec: DEFAULT_CONFIG.gracePeriodSec,
+    breakTimerSec,
     privacy: room.isPrivate ? 'PRIVATE' : 'PUBLIC',
     allowSpectators: room.allowSpectators,
     cardPackIds,
     virtueWeights: parsedVirtueWeights,
     modifiers,
     autoAdvance: room.autoAdvance ?? DEFAULT_CONFIG.autoAdvance,
-    botEnabled: DEFAULT_CONFIG.botEnabled
+    botEnabled: DEFAULT_CONFIG.botEnabled,
+    turnTimerSec: collectTimerSec
   };
 
   const configOverrides = safeParseJSON<Partial<RoomConfig>>(room.config, {});
@@ -1136,6 +1270,10 @@ function mergeConfig(base: RoomConfig, patch: Partial<RoomConfigPatch | RoomConf
 
   if (Object.prototype.hasOwnProperty.call(rest, 'botEnabled') && typeof (rest as Partial<RoomConfig>).botEnabled === 'boolean') {
     next.botEnabled = Boolean((rest as Partial<RoomConfig>).botEnabled);
+  }
+
+  if (typeof next.collectTimerSec === 'number') {
+    next.turnTimerSec = next.collectTimerSec;
   }
 
   return next;

@@ -5,10 +5,6 @@ export interface Lifecycle {
     updatedAt: string;
     metadata?: Record<string, unknown>;
 }
-export interface DiceState {
-    lastRoll: number | null;
-    sides: number;
-}
 export interface BoardTile {
     id: string;
     index: number;
@@ -32,7 +28,6 @@ export interface GameState {
     room: Room;
     players: PlayerState[];
     board: BoardState;
-    dice: DiceState;
     lifecycle: Lifecycle;
     turn: TurnState;
     currentCard?: Card;
@@ -42,9 +37,6 @@ export interface GameState {
 export interface SubmitAnswerPayload {
     roomId: string;
     choiceId: string;
-}
-export interface RollDicePayload {
-    roomId: string;
 }
 export interface VotePayload {
     roomId: string;

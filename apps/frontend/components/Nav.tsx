@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useTranslation } from 'next-i18next';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
+import { syncSocketAuthToken, syncSocketUserId } from '../lib/socket';
 
 export const Nav = () => {
   const { t } = useTranslation('common');
@@ -49,7 +50,8 @@ export const Nav = () => {
 
   const handleLogout = () => {
     try {
-      localStorage.removeItem('accessToken');
+      syncSocketAuthToken(null);
+      syncSocketUserId(null);
     } catch {}
     setLoggedIn(false);
     // reload to reflect auth state
@@ -63,7 +65,7 @@ export const Nav = () => {
       if (typeof window !== 'undefined') {
         localStorage.setItem('preferredLocale', nextLocale);
       }
-  await router.replace({ pathname, query }, asPath, { locale: nextLocale, scroll: false });
+      await router.replace({ pathname, query }, asPath, { locale: nextLocale, scroll: false });
     } finally {
       setIsSwitchingLocale(false);
       setStoredLocaleApplied(true);

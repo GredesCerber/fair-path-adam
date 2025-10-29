@@ -4,16 +4,17 @@ import type {
   RoundPhaseChangedPayload,
   RoundResultsPayload,
   RoundState,
+  SyncBundlePayload,
   VotesUpdatedPayload
 } from '@fairpath/shared';
 import socketClient from './socket';
 
 type SocketAckSuccess<T> = { ok: true; data: T };
 type SocketAckError = { ok: false; error: { code: string; message?: string } };
-type SocketAck<T> = SocketAckSuccess<T> | SocketAckError;
+type SocketAck<T> = SocketAckSuccess<T> | SocketAckError | undefined;
 
 function isRoundStateAck(ack: SocketAck<unknown>): ack is SocketAckSuccess<RoundState> {
-  return ack.ok === true;
+  return Boolean(ack && ack.ok === true);
 }
 
 export function useRoundState(roomId?: string | null) {
@@ -135,17 +136,29 @@ export function useRoundState(roomId?: string | null) {
     const roundId = latestRoundId.current;
     if (roundId) {
       socketClient.emit('round:sync', { roomId, roundId }, (ack: SocketAck<RoundState>) => {
-        if (isRoundStateAck(ack)) {
+        if (ack && isRoundStateAck(ack)) {
           handleRoundState(ack.data);
           return;
         }
-        if (ack.error) {
+        if (ack?.error) {
           setError(ack.error.message ?? ack.error.code);
-          setLoading(false);
         }
+        setLoading(false);
       });
     } else {
-      socketClient.emit('sync:request', { roomId });
+      socketClient.emit('sync:request', { roomId }, (ack: SocketAck<SyncBundlePayload>) => {
+        if (ack && ack.ok) {
+          if (ack.data.round) {
+            handleRoundState(ack.data.round);
+          }
+          setLoading(false);
+          return;
+        }
+        if (ack?.error) {
+          setError(ack.error.message ?? ack.error.code);
+        }
+        setLoading(false);
+      });
     }
 
     return () => {

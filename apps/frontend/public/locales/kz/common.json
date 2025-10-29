@@ -27,11 +27,7 @@
       "link": "Кіру",
       "loading": "Кіруде..."
     },
-    "register": {
-      "title": "Тіркелу",
-      "submit": "Тіркелу",
-      "loading": "Тіркелу..."
-    },
+    // Removed dice localization strings
     "name": "Аты",
     "email": "Электрондық пошта",
     "password": "Құпия сөз",
@@ -62,6 +58,29 @@
       "botEnabled": "FairBot қосу",
       "botEnabledHint": "Бот жетіспейтін ойыншының орнын толтырып, раундтарда автоматты жауап береді"
     },
+    "settingsForm": {
+      "title": "Бөлме параметрлері",
+      "titleHint": "Параметрлерді басқару",
+      "name": "Бөлме атауы",
+      "minPlayers": "Мин. ойыншылар",
+      "maxPlayers": "Макс. ойыншылар",
+      "roundLimit": "Раундтар лимиті",
+      "turnTimerSec": "Ход таймері (сек)",
+      "voteTimerSec": "Дауыс беру таймері (сек)",
+      "readyTimerSec": "Дайындық таймері (сек)",
+      "allowSpectators": "Көрермендерге рұқсат",
+      "autoAdvance": "Раундқа автоматты өту",
+      "botEnabled": "FairBot қосулы",
+      "privacy": {
+        "label": "Құпиялық",
+        "public": "Ашық",
+        "private": "Жеке"
+      },
+      "validation": {
+        "requiredFields": "Сандар нөлден үлкен болуы қажет.",
+        "invalidLimits": "Мин. ойыншылар саны макс. мәннен аспауы тиіс."
+      }
+    },
     "actions": {
       "create": "Бөлме құру",
       "creating": "Құрылуда...",
@@ -75,7 +94,15 @@
       "refresh": "Күйді жаңарту",
       "enableBot": "FairBot қосу",
       "disableBot": "FairBot өшіру",
-      "updatingBot": "Бот жаңартылуда..."
+      "updatingBot": "Бот жаңартылуда...",
+      "settings": "Параметрлер",
+  "manageInLobby": "Басқару лоббиде қолжетімді",
+      "save": "Сақтау",
+      "saving": "Сақталуда...",
+      "close": "Жабу",
+      "delete": "Бөлмені жою",
+      "deleting": "Жойылуда...",
+      "backToRooms": "Бөлмелер тізіміне оралу"
     },
     "labels": {
       "status": {
@@ -94,7 +121,13 @@
       "updatedAt": "Жаңартылған"
     },
     "alerts": {
-      "adminSettingsPlaceholder": "Әкімші параметрлері (плейсхолдер)"
+      "adminSettingsPlaceholder": "Әкімші параметрлері (плейсхолдер)",
+      "deleted": "Бөлмені хост жойды.",
+      "deletedTitle": "Бөлме жойылды",
+      "deletedDescription": "{{name}} бөлмесіне енді қолжеткізу жоқ. Бөлмелер тізіміне оралып, жаңасын құрыңыз."
+    },
+    "confirmations": {
+      "delete": "Бөлмені толықтай жоюға келісесіз бе?"
     },
     "loading": {
       "connecting": "Бөлмеге қосылуда..."
@@ -106,13 +139,17 @@
       "authRequiredCreate": "Бөлме құру үшін авторизация қажет",
       "notEnoughReadyPlayers": "Бастау үшін дайын ойыншылар жеткіліксіз",
       "hostOnlyStart": "Тек хост ойынды бастай алады",
+    "hostOnlyDelete": "Бөлмені тек хост жоя алады",
+    "hostOnlyConfig": "Параметрлерді тек хост өзгерте алады",
       "startFailed": "Ойынды бастау мүмкін болмады",
       "updateReadyFailed": "Дайындықты жаңарту мүмкін болмады",
       "createFailed": "Бөлме құру мүмкін болмады",
       "updateConfigFailed": "Бөлме параметрлерін жаңарту мүмкін болмады",
+    "invalidPlayerLimits": "Мин. ойыншылар саны макс. мәннен аспауы тиіс",
       "authUnavailable": "Бұл ортада авторизация қолжетімсіз",
       "notFound": "Бөлме табылмады",
       "joinFailed": "Бөлмеге қосылу мүмкін болмады",
+      "deleteFailed": "Бөлмені жою мүмкін болмады",
       "generic": "Қате: {{message}}"
     }
   },
@@ -211,11 +248,6 @@
         "PAUSED": "Үзіліс",
         "FINISHED": "Аяқталды"
       }
-    },
-    "dice": {
-      "label": "Кубикті лақтыру",
-      "lastRoll": "Соңғы лақтыру: {{value}}",
-      "error": "Кубикті лақтыру мүмкін болмады: {{message}}"
     },
     "event": {
       "title": "Белсенді карточка",

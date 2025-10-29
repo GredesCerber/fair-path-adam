@@ -3,6 +3,8 @@ import { RoundEngine } from '@fairpath/game-engine';
 import type {
   AdvanceRoundPhaseCommand,
   AnswerSubmittedPayload,
+  RoundAutomationEvent,
+  RoundAutomationSnapshot,
   Room as SharedRoom,
   RoundNextHostPayload,
   RoundPhaseChangedPayload,
@@ -22,6 +24,7 @@ import { BOT_USER_ID, generateBotAnswer, generateBotVoteComment, pickBotVoteValu
 
 type RoundSession = {
   engine: RoundEngine;
+  automationQueue: RoundAutomationSnapshot[];
   bot?: {
     enabled: boolean;
     playerId: string | null;
@@ -44,12 +47,23 @@ type GetRoomByIdFn = (roomId: string) => Promise<SharedRoom | null>;
 
 let loadRoomById: GetRoomByIdFn | null = null;
 
+export type AnswerSubmissionResult = {
+  submission: AnswerSubmittedPayload;
+  automation: RoundAutomationSnapshot[];
+};
+
+export type VoteSubmissionResult = {
+  update: VotesUpdatedPayload;
+  automation: RoundAutomationSnapshot[];
+};
+
 export type AdvanceRoundPhaseResult = {
   phase: RoundPhaseChangedPayload;
   state: RoundState;
   votes?: VotesUpdatedPayload | null;
   summary?: RoundSummary | null;
   results?: RoundResultsPayload | null;
+  automation: RoundAutomationSnapshot[];
 };
 
 async function resolveRoom(roomId: string): Promise<SharedRoom> {
@@ -70,6 +84,7 @@ export async function ensureRoundSession(roomId: string): Promise<RoundState> {
   const existing = sessions.get(roomId);
   if (existing) {
     triggerBotAutomation(roomId);
+    drainAutomationQueue(roomId);
     return existing.engine.getState();
   }
 
@@ -81,7 +96,7 @@ export async function ensureRoundSession(roomId: string): Promise<RoundState> {
       playerId: player.id,
       displayName: player.displayName,
       avatarUrl: undefined,
-      isHost: Boolean(player.isHost),
+      isHost: player.role === 'HOST',
       order: player.position ?? index
     }))
     .sort((a, b) => a.order - b.order);
@@ -111,6 +126,7 @@ export async function ensureRoundSession(roomId: string): Promise<RoundState> {
   const botPlayer = room.players.find((player) => player.userId === BOT_USER_ID && player.status === 'ACTIVE');
   const session: RoundSession = {
     engine,
+    automationQueue: [],
     bot: {
       enabled: Boolean(room.config?.botEnabled),
       playerId: botPlayer?.id ?? null
@@ -118,6 +134,7 @@ export async function ensureRoundSession(roomId: string): Promise<RoundState> {
   };
   sessions.set(roomId, session);
   triggerBotAutomation(roomId);
+  drainAutomationQueue(roomId);
   return session.engine.getState();
 }
 
@@ -126,21 +143,23 @@ export function getRoundState(roomId: string): RoundState | null {
   return session ? session.engine.getState() : null;
 }
 
-export function submitAnswer(roomId: string, command: SubmitAnswerCommand): AnswerSubmittedPayload {
+export function submitAnswer(roomId: string, command: SubmitAnswerCommand): AnswerSubmissionResult {
   const engine = getEngineOrThrow(roomId);
   ensureRound(command.roundId, engine.getState());
-  const payload = engine.submitAnswer(command);
+  const submission = engine.submitAnswer(command);
   triggerBotAutomation(roomId);
-  return payload;
+  const automation = drainAutomationQueue(roomId);
+  return { submission, automation };
 }
 
-export function submitVote(roomId: string, command: SubmitVoteCommand): VotesUpdatedPayload {
+export function submitVote(roomId: string, command: SubmitVoteCommand): VoteSubmissionResult {
   const engine = getEngineOrThrow(roomId);
   ensureRound(command.roundId, engine.getState());
   validateVoteValue(command.value);
-  const payload = engine.submitVote({ ...command, weight: command.weight ?? 1 });
+  const update = engine.submitVote({ ...command, weight: command.weight ?? 1 });
   triggerBotAutomation(roomId);
-  return payload;
+  const automation = drainAutomationQueue(roomId);
+  return { update, automation };
 }
 
 export function advanceRoundPhase(roomId: string, command: AdvanceRoundPhaseCommand): AdvanceRoundPhaseResult {
@@ -166,13 +185,15 @@ export function advanceRoundPhase(roomId: string, command: AdvanceRoundPhaseComm
 
   triggerBotAutomation(roomId);
   const updatedState = sessions.get(roomId)?.engine.getState() ?? state;
+  const automation = drainAutomationQueue(roomId);
 
   return {
     phase,
     state: updatedState,
     votes,
     summary,
-    results
+    results,
+    automation
   };
 }
 
@@ -192,81 +213,144 @@ export function getRoundResults(roomId: string): RoundResultsPayload | null {
   return engine.getResultsSnapshot();
 }
 
-function triggerBotAutomation(roomId: string): void {
+export function getPendingAutomation(roomId: string): RoundAutomationSnapshot[] {
+  const session = sessions.get(roomId);
+  if (!session || session.automationQueue.length === 0) {
+    return [];
+  }
+  return [...session.automationQueue];
+}
+
+function drainAutomationQueue(roomId: string): RoundAutomationSnapshot[] {
+  const session = sessions.get(roomId);
+  if (!session || session.automationQueue.length === 0) {
+    return [];
+  }
+  const snapshots = [...session.automationQueue];
+  session.automationQueue.length = 0;
+  return snapshots;
+}
+
+function triggerBotAutomation(roomId: string): RoundAutomationSnapshot | null {
   const session = sessions.get(roomId);
   if (!session || !session.bot?.enabled || !session.bot.playerId) {
-    return;
+    return null;
   }
 
+  const partial: RoundAutomationSnapshot = {};
+
   try {
-    autoSubmitBotAnswer(session);
-    autoSubmitBotVote(session);
+    const botAnswer = autoSubmitBotAnswer(session);
+    if (botAnswer) {
+      partial.botAnswer = botAnswer;
+    }
+
+    const botVote = autoSubmitBotVote(session);
+    if (botVote) {
+      partial.botVote = botVote;
+    }
   } catch (error) {
     if (process.env.NODE_ENV !== 'production') {
       console.error(`[roundSessionService] bot automation failed for room ${roomId}`, error);
     }
   }
+
+  if (partial.botAnswer || partial.botVote) {
+    const snapshot = enrichAutomationSnapshot(partial);
+    session.automationQueue.push(snapshot);
+    return snapshot;
+  }
+
+  return null;
 }
 
-function autoSubmitBotAnswer(session: RoundSession): void {
+function enrichAutomationSnapshot(snapshot: RoundAutomationSnapshot): RoundAutomationSnapshot {
+  const events = buildAutomationEvents(snapshot);
+  if (events.length === 0) {
+    return { ...snapshot };
+  }
+  return { ...snapshot, events };
+}
+
+function buildAutomationEvents(snapshot: RoundAutomationSnapshot): RoundAutomationEvent[] {
+  const events: RoundAutomationEvent[] = [];
+  if (snapshot.botAnswer) {
+    events.push({ type: 'round:answer-submitted', payload: snapshot.botAnswer });
+  }
+  if (snapshot.botVote) {
+    events.push({ type: 'round:votes-updated', payload: snapshot.botVote });
+  }
+  return events;
+}
+
+function autoSubmitBotAnswer(session: RoundSession): AnswerSubmittedPayload | null {
   const bot = session.bot;
   if (!bot?.enabled || !bot.playerId) {
-    return;
+    return null;
   }
 
   const state = session.engine.getState();
   if (state.phase !== 'COLLECTING') {
-    return;
+    return null;
   }
 
   const alreadyAnswered = state.answers.some((answer) => answer.authorId === bot.playerId);
   if (alreadyAnswered) {
-    return;
+    return null;
   }
 
   const text = generateBotAnswer(state);
 
   try {
-    session.engine.submitAnswer({
+    const result = session.engine.submitAnswer({
       roomId: state.roomId,
       roundId: state.roundId,
       playerId: bot.playerId,
       text,
       attachments: []
     });
+    return {
+      ...result,
+      answer: {
+        ...result.answer,
+        autoGenerated: true
+      }
+    };
   } catch (error) {
     if (process.env.NODE_ENV !== 'production') {
       console.error('[roundSessionService] bot failed to submit answer', error);
     }
   }
+
+  return null;
 }
 
-function autoSubmitBotVote(session: RoundSession): void {
+function autoSubmitBotVote(session: RoundSession): VotesUpdatedPayload | null {
   const bot = session.bot;
   if (!bot?.enabled || !bot.playerId) {
-    return;
+    return null;
   }
 
   const state = session.engine.getState();
   if (state.phase !== 'VOTING') {
-    return;
+    return null;
   }
 
   const hasVote = state.votes.some((vote) => vote.voterId === bot.playerId);
   if (hasVote) {
-    return;
+    return null;
   }
 
   const candidate = state.answers.find((answer) => answer.authorId !== bot.playerId);
   if (!candidate) {
-    return;
+    return null;
   }
 
   const value = pickBotVoteValue(candidate.authorId, bot.playerId);
   const comment = generateBotVoteComment(value, state.scenario);
 
   try {
-    session.engine.submitVote({
+    const result = session.engine.submitVote({
       roomId: state.roomId,
       roundId: state.roundId,
       playerId: bot.playerId,
@@ -275,11 +359,17 @@ function autoSubmitBotVote(session: RoundSession): void {
       comment: comment ?? undefined,
       weight: 1
     });
+    const votes = result.votes.map((vote) =>
+      vote.voterId === bot.playerId ? { ...vote, autoGenerated: true } : vote
+    );
+    return { ...result, votes };
   } catch (error) {
     if (process.env.NODE_ENV !== 'production') {
       console.error('[roundSessionService] bot failed to submit vote', error);
     }
   }
+
+  return null;
 }
 
 export function disposeRoundSession(roomId: string): void {
@@ -343,22 +433,12 @@ async function resolveScenario(participants: number): Promise<RoundScenario> {
   };
 }
 
-function resolveRoundSettings(room: SharedRoom, participants: number): {
-  durations: { collectSec: number; showcaseSec: number; voteSec: number };
-  allowSelfVote: boolean;
-  allowComments: boolean;
-  revealAuthorsOnShowcase: boolean;
-  scoring: {
-    minimumVotesToScore: number;
-    allowNegativeScores: boolean;
-    voteWeights: { approve: number; neutral: number; reject: number };
-    virtueWeights: VirtueWeights;
-  };
-} {
-  const config = room.config ?? {};
-  const collectSec = config.turnTimerSec ?? 120;
+function resolveRoundSettings(room: SharedRoom, participants: number): RoundState['settings'] {
+  const config = room.config ?? ({} as Partial<SharedRoom['config']>);
+  const collectSec = config.collectTimerSec ?? (config as Partial<{ turnTimerSec: number }>).turnTimerSec ?? 120;
   const voteSec = config.voteTimerSec ?? 60;
-  const showcaseSec = Math.max(15, Math.round(voteSec / 2));
+  const showcaseSec = config.showcaseTimerSec ?? Math.max(15, Math.round(voteSec / 2));
+  const breakSec = config.breakTimerSec ?? Math.max(30, Math.round(collectSec / 2));
   const minVotes = Math.max(1, Math.min(participants - 1, Math.ceil(participants / 2)));
   const virtueWeights: VirtueWeights = {
     honesty: config.virtueWeights?.honesty ?? 1,
@@ -370,7 +450,8 @@ function resolveRoundSettings(room: SharedRoom, participants: number): {
     durations: {
       collectSec,
       showcaseSec,
-      voteSec
+      voteSec,
+      breakSec
     },
     allowSelfVote: !(config.modifiers ?? []).includes('no_self_vote'),
     allowComments: true,
@@ -395,6 +476,7 @@ function toPhasePayload(state: RoundState, reason: string | null): RoundPhaseCha
     phase: state.phase,
     phaseStartedAt: state.phaseStartedAt,
     phaseEndsAt: state.phaseEndsAt ?? null,
+    phaseVersion: state.phaseVersion,
     reason
   };
 }

@@ -37,8 +37,8 @@ const DEFAULT_CONFIG: RoomConfig = {
   minPlayers: 1,
   maxPlayers: 6,
   roundLimit: 6,
-  collectTimerSec: 120,
-  showcaseTimerSec: 30,
+  collectTimerSec: 60,
+  showcaseTimerSec: 60,
   voteTimerSec: 60,
   readyTimerSec: 60,
   gracePeriodSec: 30,
@@ -50,7 +50,7 @@ const DEFAULT_CONFIG: RoomConfig = {
   modifiers: [],
   autoAdvance: true,
   botEnabled: false,
-  turnTimerSec: 120
+  turnTimerSec: 60
 };
 
 export type CreateRoomInput = {
@@ -285,7 +285,7 @@ export async function createRoom(input: CreateRoomInput): Promise<SharedRoom> {
 }
 
 export async function joinRoom(input: JoinRoomInput): Promise<SharedRoom> {
-  const { roomId, code, userId, displayName, password, role = 'PLAYER' } = input;
+  const { roomId, code, userId, displayName, password, role: requestedRole = 'PLAYER' } = input;
 
   const room = await lookupRoom({ roomId, code });
   if (!room) {
@@ -304,39 +304,67 @@ export async function joinRoom(input: JoinRoomInput): Promise<SharedRoom> {
     }
   }
 
-  if (role === 'SPECTATOR') {
+  const existingPlayer = room.players.find((player: PlayerSnapshot) => player.userId === userId);
+  const existingPlayerStatus = existingPlayer ? mapPlayerStatus(existingPlayer.status) : null;
+  const hasPlayerRecord = Boolean(existingPlayer);
+  const isExistingActivePlayer = existingPlayerStatus !== null && existingPlayerStatus !== 'LEFT';
+
+  const roomStatus = mapRoomStatus(room.status);
+  const roomPhase = mapRoomPhase(room.currentPhase);
+  const gameOngoing = roomStatus === 'IN_PROGRESS' || roomStatus === 'PAUSED';
+  const roundLive = roomPhase === 'ROUND_SETUP' || roomPhase === 'ROUND_ACTIVE' || roomPhase === 'BREAK';
+
+  let effectiveRole: RoomParticipantRole = requestedRole;
+
+  if (isExistingActivePlayer && requestedRole === 'SPECTATOR') {
+    effectiveRole = 'PLAYER';
+  }
+
+  if (!hasPlayerRecord && effectiveRole !== 'SPECTATOR' && (gameOngoing || roundLive)) {
+    if (!config.allowSpectators) {
+      throw withStatus(new Error('room_in_progress'), 409);
+    }
+    effectiveRole = 'SPECTATOR';
+  }
+
+  if (effectiveRole === 'SPECTATOR') {
     if (!config.allowSpectators) {
       throw withStatus(new Error('spectators_not_allowed'), 403);
     }
 
-    const refreshedSpectator = await prisma.room.findUnique({ where: { id: room.id }, include: roomInclude });
-    return serializeRoom(refreshedSpectator as unknown as RoomWithRelations);
+    await ensureSpectatorEntry(room, userId, displayName);
+    await persistRoomSnapshot(room);
+    return serializeRoom(room);
+  }
+
+  const activePlayers = room.players.filter((player: PlayerSnapshot) => player.status !== 'LEFT');
+  if (config.maxPlayers && activePlayers.length >= config.maxPlayers) {
+    throw withStatus(new Error('room_full'), 409);
   }
 
   let playerJustCreated = false;
 
-  if (role === 'PLAYER') {
-    const activePlayers = room.players.filter((player: PlayerSnapshot) => player.status !== 'LEFT');
-    if (config.maxPlayers && activePlayers.length >= config.maxPlayers) {
-      throw withStatus(new Error('room_full'), 409);
-    }
+  if (!existingPlayer) {
+    const resolvedDisplayName = await resolveParticipantDisplayName(userId, displayName);
 
-    const existingPlayer = room.players.find((player: PlayerSnapshot) => player.userId === userId);
-    if (!existingPlayer) {
-      const user = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
-      const resolvedDisplayName = displayName ?? user?.displayName ?? `Player-${userId.slice(0, 6)}`;
-
-      await prisma.player.create({
-        data: {
-          room: { connect: { id: room.id } },
-          user: { connect: { id: userId } },
-          displayName: resolvedDisplayName,
-          status: 'ACTIVE',
-          isReady: false
-        }
-      });
-      playerJustCreated = true;
-    }
+    await prisma.player.create({
+      data: {
+        room: { connect: { id: room.id } },
+        user: { connect: { id: userId } },
+        displayName: resolvedDisplayName,
+        status: 'ACTIVE',
+        isReady: false
+      }
+    });
+    playerJustCreated = true;
+  } else if (existingPlayerStatus === 'LEFT') {
+    await prisma.player.update({
+      where: { id: existingPlayer.id },
+      data: {
+        status: 'ACTIVE',
+        isReady: false
+      }
+    });
   }
 
   const refreshed = await prisma.room.findUnique({
@@ -348,6 +376,8 @@ export async function joinRoom(input: JoinRoomInput): Promise<SharedRoom> {
     await roomManager.deleteSnapshot(room.id);
     throw withStatus(new Error('room_not_found'), 404);
   }
+
+  roomManager.removeSpectator(room.id, userId);
 
   const typed = refreshed as unknown as RoomWithRelations;
   await persistRoomSnapshot(typed);
@@ -369,17 +399,41 @@ export async function joinRoom(input: JoinRoomInput): Promise<SharedRoom> {
 export async function leaveRoom(input: LeaveRoomInput): Promise<LeaveRoomResult> {
   const { roomId, userId } = input;
 
+  const spectatorRemoved = roomManager.removeSpectator(roomId, userId);
+
   const player = await prisma.player.findFirst({ where: { roomId, userId } });
   if (!player) {
-    const room = await getRoomById(roomId);
-    return { room, deleted: null };
+    const roomRecord = await fetchRoomWithRelations(roomId);
+    if (!roomRecord) {
+      await roomManager.deleteSnapshot(roomId);
+      return { room: null, deleted: null };
+    }
+
+    if (spectatorRemoved) {
+      await persistRoomSnapshot(roomRecord);
+    }
+
+    return { room: serializeRoom(roomRecord), deleted: null };
   }
 
-  await prisma.player.delete({ where: { id: player.id } });
+  await prisma.player.update({
+    where: { id: player.id },
+    data: {
+      status: 'LEFT',
+      isReady: false,
+      lastActiveAt: new Date()
+    }
+  });
 
   const room = await prisma.room.findUnique({ where: { id: roomId } });
   if (room && room.hostId === userId) {
-    const nextHost = await prisma.player.findFirst({ where: { roomId }, orderBy: { joinedAt: 'asc' } });
+    const nextHost = await prisma.player.findFirst({
+      where: {
+        roomId,
+        status: { not: 'LEFT' }
+      },
+      orderBy: { joinedAt: 'asc' }
+    });
     await prisma.room.update({
       where: { id: roomId },
       data: {
@@ -737,7 +791,7 @@ export async function pauseRoom(input: PauseRoomInput): Promise<SharedRoom> {
     return serializeRoom(typed);
   }
 
-  if (status !== 'IN_GAME') {
+  if (status !== 'IN_PROGRESS') {
     throw withStatus(new Error('room_not_active'), 409);
   }
 
@@ -833,9 +887,9 @@ export async function updateRoomConfig(input: UpdateRoomConfigInput): Promise<Sh
     minPlayers: merged.minPlayers,
     maxPlayers: merged.maxPlayers,
     roundLimit: merged.roundLimit,
-    turnTimerSec: merged.turnTimerSec,
-    voteTimerSec: merged.voteTimerSec,
-    readyTimerSec: merged.readyTimerSec,
+  turnTimerSec: merged.turnTimerSec ?? DEFAULT_CONFIG.turnTimerSec ?? DEFAULT_CONFIG.collectTimerSec ?? 120,
+  voteTimerSec: merged.voteTimerSec ?? DEFAULT_CONFIG.voteTimerSec ?? 60,
+  readyTimerSec: merged.readyTimerSec ?? DEFAULT_CONFIG.readyTimerSec ?? 60,
     allowSpectators: merged.allowSpectators,
     autoAdvance: merged.autoAdvance,
     cardPackIds: JSON.stringify(merged.cardPackIds),
@@ -862,6 +916,15 @@ export async function updateRoomConfig(input: UpdateRoomConfigInput): Promise<Sh
   }
 
   refreshed = await syncBotParticipant(refreshed, merged);
+
+  try {
+    const { updateRoundSessionAutoAdvance } = await import('./roundSessionService');
+    updateRoundSessionAutoAdvance(roomId, merged.autoAdvance ?? DEFAULT_CONFIG.autoAdvance);
+  } catch (sessionError) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.warn('[roomService] failed to update round session auto-advance settings', sessionError);
+    }
+  }
 
   await persistRoomSnapshot(refreshed);
   await recordRoomTimelineEvent(roomId, 'config_updated', {
@@ -1072,6 +1135,66 @@ function computeNextPosition(players: PlayerSnapshot[]): number {
   return highest + 1;
 }
 
+async function resolveParticipantDisplayName(userId: string, preferred?: string | null): Promise<string> {
+  const trimmedPreferred = preferred?.trim();
+  if (trimmedPreferred) {
+    return trimmedPreferred;
+  }
+
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
+  if (user?.displayName) {
+    return user.displayName;
+  }
+
+  return `Player-${userId.slice(0, 6)}`;
+}
+
+function computeSpectatorPosition(room: RoomWithRelations, currentSpectators: PlayerState[]): number {
+  const base = room.players.length + 1;
+  return base + currentSpectators.length;
+}
+
+async function ensureSpectatorEntry(
+  room: RoomWithRelations,
+  userId: string,
+  displayName?: string | null
+): Promise<PlayerState> {
+  const nowIso = new Date().toISOString();
+  const existingSpectators = roomManager.getSpectators(room.id);
+  const existing = existingSpectators.find((spectator) => spectator.userId === userId);
+
+  if (existing) {
+    const updated: PlayerState = {
+      ...existing,
+      displayName: displayName?.trim() ? displayName.trim() : existing.displayName,
+      lastActiveAt: nowIso
+    };
+    roomManager.upsertSpectator(room.id, updated);
+    return updated;
+  }
+
+  const resolvedDisplayName = await resolveParticipantDisplayName(userId, displayName);
+  const spectatorState: PlayerState = {
+    id: `spectator:${room.id}:${userId}`,
+    userId,
+    displayName: resolvedDisplayName,
+    position: computeSpectatorPosition(room, existingSpectators),
+    honestyPoints: 0,
+    fairnessPoints: 0,
+    responsibilityPoints: 0,
+    reputationPoints: 0,
+    status: 'ACTIVE',
+    role: 'SPECTATOR',
+    isReady: false,
+    isHost: false,
+    joinedAt: nowIso,
+    lastActiveAt: nowIso
+  };
+
+  roomManager.upsertSpectator(room.id, spectatorState);
+  return spectatorState;
+}
+
 function buildConfigOverrides(config: RoomConfig): Record<string, unknown> {
   return {
     botEnabled: Boolean(config.botEnabled)
@@ -1096,8 +1219,8 @@ function serializeRoomListItem(room: RoomWithRelations): RoomListItem {
     maxPlayers: room.maxPlayers,
     minPlayers: config.minPlayers,
     isPrivate: config.privacy === 'PRIVATE',
-    hostId: room.hostId,
-    hostDisplayName: room.host?.displayName ?? null,
+    hostId: room.hostId ?? '',
+    hostDisplayName: room.host?.displayName ?? '',
     readyCount: readyPlayers.length,
     readyThreshold,
     isReadyToStart: status === 'LOBBY' && readyPlayers.length >= readyThreshold && activePlayers.length >= readyThreshold,
@@ -1107,12 +1230,13 @@ function serializeRoomListItem(room: RoomWithRelations): RoomListItem {
 
 function serializeRoom(room: RoomWithRelations): SharedRoom {
   const config = buildRoomConfig(room);
+  const spectators = roomManager.getSpectators(room.id);
 
-  return {
+  const serialized = {
     id: room.id,
     code: room.code,
     name: room.name,
-    hostId: room.hostId,
+    hostId: room.hostId ?? '',
     host: room.host ? { id: room.host.id, displayName: room.host.displayName } : null,
     status: mapRoomStatus(room.status),
     phase: mapRoomPhase(room.currentPhase),
@@ -1127,22 +1251,25 @@ function serializeRoom(room: RoomWithRelations): SharedRoom {
     allowSpectators: config.allowSpectators,
     autoAdvance: config.autoAdvance,
     config,
-  players: room.players.map((player: PlayerSnapshot) => serializePlayer(player, room.hostId))
-  };
+    players: room.players.map((player: PlayerSnapshot) => serializePlayer(player, room.hostId)),
+    spectators
+  } as unknown as SharedRoom;
+
+  return serialized;
 }
 
 function mapRoundPhaseToRoomPhase(phase: RoundState['phase']): RoomPhase {
   switch (phase) {
-    case 'PREPARE':
+    case 'SETUP':
+    case 'PROMPT':
+      return 'ROUND_SETUP';
     case 'COLLECTING':
-      return 'PROMPT';
     case 'SHOWCASE':
     case 'VOTING':
-      return 'RESPONSE_REVIEW';
     case 'SCORING':
-      return 'SCORING';
+      return 'ROUND_ACTIVE';
     case 'COMPLETE':
-      return 'ADVANCE';
+      return 'BREAK';
     default:
       return 'LOBBY';
   }
@@ -1180,7 +1307,8 @@ function buildRoomState(room: RoomWithRelations): RoomStatePayload {
     room: serializeRoom(room),
     timers: roomManager.getTimerState(room.id),
     timeline,
-    lastEventId
+    lastEventId,
+    phaseVersion: room.updatedAt.getTime()
   };
 }
 
@@ -1242,7 +1370,9 @@ function mergeConfig(base: RoomConfig, patch: Partial<RoomConfigPatch | RoomConf
     return { ...base };
   }
 
-  const { password: _password, name: _name, ...rest } = patch as Partial<RoomConfigPatch> & Partial<RoomConfig>;
+  const { password: _password, name: _name, collectTimerSec: collectOverride, turnTimerSec: turnOverride, ...rest } =
+    patch as Partial<RoomConfigPatch> & Partial<RoomConfig>;
+
   const next: RoomConfig = {
     ...base,
     ...(rest as Partial<RoomConfig>)
@@ -1268,13 +1398,34 @@ function mergeConfig(base: RoomConfig, patch: Partial<RoomConfigPatch | RoomConf
     next.privacy = rest.privacy;
   }
 
-  if (Object.prototype.hasOwnProperty.call(rest, 'botEnabled') && typeof (rest as Partial<RoomConfig>).botEnabled === 'boolean') {
+  if (
+    Object.prototype.hasOwnProperty.call(rest, 'botEnabled') &&
+    typeof (rest as Partial<RoomConfig>).botEnabled === 'boolean'
+  ) {
     next.botEnabled = Boolean((rest as Partial<RoomConfig>).botEnabled);
   }
 
-  if (typeof next.collectTimerSec === 'number') {
-    next.turnTimerSec = next.collectTimerSec;
-  }
+  const resolvedCollect = (() => {
+    if (typeof collectOverride === 'number' && !Number.isNaN(collectOverride) && collectOverride > 0) {
+      return collectOverride;
+    }
+    if (typeof turnOverride === 'number' && !Number.isNaN(turnOverride) && turnOverride > 0) {
+      return turnOverride;
+    }
+    if (typeof next.collectTimerSec === 'number' && !Number.isNaN(next.collectTimerSec) && next.collectTimerSec > 0) {
+      return next.collectTimerSec;
+    }
+    if (typeof base.collectTimerSec === 'number' && !Number.isNaN(base.collectTimerSec) && base.collectTimerSec > 0) {
+      return base.collectTimerSec;
+    }
+    if (typeof base.turnTimerSec === 'number' && !Number.isNaN(base.turnTimerSec) && base.turnTimerSec > 0) {
+      return base.turnTimerSec;
+    }
+    return 120;
+  })();
+
+  next.collectTimerSec = resolvedCollect;
+  next.turnTimerSec = resolvedCollect;
 
   return next;
 }
@@ -1283,7 +1434,7 @@ function mapRoomStatus(status: string): RoomStatus {
   switch (status) {
     case 'IN_GAME':
     case 'IN_PROGRESS':
-      return 'IN_GAME';
+      return 'IN_PROGRESS';
     case 'PAUSED':
       return 'PAUSED';
     case 'FINISHED':
@@ -1297,12 +1448,20 @@ function mapRoomStatus(status: string): RoomStatus {
 function mapRoomPhase(phase: string | null | undefined): RoomPhase {
   switch (phase) {
     case 'MATCHMAKING':
+    case 'SETUP':
     case 'PROMPT':
-    case 'RESPONSE_REVIEW':
+      return 'ROUND_SETUP';
+    case 'COLLECTING':
+    case 'SHOWCASE':
+    case 'VOTING':
     case 'SCORING':
+    case 'RESPONSE_REVIEW':
+      return 'ROUND_ACTIVE';
+    case 'BREAK':
     case 'ADVANCE':
+      return 'BREAK';
     case 'FINISHED':
-      return phase;
+      return 'FINISHED';
     default:
       return 'LOBBY';
   }

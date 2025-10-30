@@ -9,6 +9,7 @@ export type RoomSettingsValues = {
   minPlayers: number;
   maxPlayers: number;
   roundLimit: number;
+  collectTimerSec: number;
   turnTimerSec: number;
   voteTimerSec: number;
   readyTimerSec: number;
@@ -32,6 +33,7 @@ type FormState = {
   minPlayers: string;
   maxPlayers: string;
   roundLimit: string;
+  collectTimerSec: string;
   turnTimerSec: string;
   voteTimerSec: string;
   readyTimerSec: string;
@@ -56,7 +58,19 @@ export const RoomSettingsModal = ({ open, initialValues, saving = false, error, 
   const disableInputs = saving;
 
   const handleNumberChange = (field: keyof FormState) => (event: ChangeEvent<HTMLInputElement>) => {
-    setForm((prev) => ({ ...prev, [field]: event.target.value }));
+    const value = event.target.value;
+
+    setForm((prev) => {
+      const next = { ...prev, [field]: value } as FormState;
+
+      if (field === 'turnTimerSec') {
+        next.collectTimerSec = value;
+      } else if (field === 'collectTimerSec') {
+        next.turnTimerSec = value;
+      }
+
+      return next;
+    });
   };
 
   const handleTextChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -174,6 +188,15 @@ export const RoomSettingsModal = ({ open, initialValues, saving = false, error, 
               value={form.roundLimit}
               onChange={handleNumberChange('roundLimit')}
               min={1}
+              disabled={disableInputs}
+            />
+
+            <NumberField
+              label={t('rooms.settingsForm.collectTimerSec')}
+              value={form.collectTimerSec}
+              onChange={handleNumberChange('collectTimerSec')}
+              min={15}
+              step={15}
               disabled={disableInputs}
             />
 
@@ -311,6 +334,7 @@ function mapInitialToForm(values: RoomSettingsValues): FormState {
     minPlayers: values.minPlayers.toString(),
     maxPlayers: values.maxPlayers.toString(),
     roundLimit: values.roundLimit.toString(),
+    collectTimerSec: values.collectTimerSec.toString(),
     turnTimerSec: values.turnTimerSec.toString(),
     voteTimerSec: values.voteTimerSec.toString(),
     readyTimerSec: values.readyTimerSec.toString(),
@@ -327,6 +351,7 @@ function parseForm(form: FormState): RoomSettingsValues | null {
     minPlayers: Number(form.minPlayers),
     maxPlayers: Number(form.maxPlayers),
     roundLimit: Number(form.roundLimit),
+  collectTimerSec: Number(form.collectTimerSec),
     turnTimerSec: Number(form.turnTimerSec),
     voteTimerSec: Number(form.voteTimerSec),
     readyTimerSec: Number(form.readyTimerSec),
@@ -340,6 +365,7 @@ function parseForm(form: FormState): RoomSettingsValues | null {
     parsed.minPlayers,
     parsed.maxPlayers,
     parsed.roundLimit,
+    parsed.collectTimerSec,
     parsed.turnTimerSec,
     parsed.voteTimerSec,
     parsed.readyTimerSec

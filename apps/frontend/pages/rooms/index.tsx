@@ -1,17 +1,24 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import clsx from 'clsx';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import { useTranslation } from 'next-i18next';
-import type { RoomListItem } from '@fairpath/shared';
+import type { RoomListItem, RoomStatePayload, PlayerState, PlayerStatus } from '@fairpath/shared';
+import RoomCreateForm from '../../components/RoomCreateForm';
 
 const BACKEND_BASE = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
 
 type Room = RoomListItem;
 
+type JoinButtonTone = 'secondary' | 'emerald' | 'indigo' | 'slate';
+
 interface ViewerState {
   isHost: boolean;
   isParticipant: boolean;
+  isSpectator: boolean;
   isReady: boolean;
+  status?: PlayerStatus;
+  canRejoin: boolean;
 }
 
 export default function Rooms() {
@@ -19,12 +26,6 @@ export default function Rooms() {
   const defaultRoomName = useMemo(() => t('rooms.defaults.newRoomName'), [t]);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [showCreate, setShowCreate] = useState(false);
-  const [name, setName] = useState('');
-  const [password, setPassword] = useState('');
-  const [maxPlayers, setMaxPlayers] = useState<number | ''>('');
-  const [botEnabled, setBotEnabled] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [viewerStates, setViewerStates] = useState<Record<string, ViewerState>>({});
@@ -117,18 +118,29 @@ export default function Rooms() {
               return;
             }
             const json = await res.json();
-            const detail = json.room;
+            const detail = json.room as RoomStatePayload['room'] | undefined;
             if (!detail) {
               return;
             }
 
-            const players = Array.isArray(detail.players) ? detail.players : [];
-            const viewer = players.find((player: { userId?: string }) => player.userId === currentUserId);
+            const players = Array.isArray(detail.players) ? (detail.players as PlayerState[]) : [];
+            const spectators = Array.isArray(detail.spectators) ? (detail.spectators as PlayerState[]) : [];
+            const viewerPlayer = players.find((player) => player.userId === currentUserId);
+            const viewerSpectator = viewerPlayer ? null : spectators.find((spectator) => spectator.userId === currentUserId);
+
+            const isHost = detail.hostId === currentUserId;
+            const isParticipant = Boolean(viewerPlayer);
+            const isSpectator = Boolean(viewerSpectator);
+            const status: PlayerStatus | undefined = viewerPlayer?.status ?? viewerSpectator?.status ?? undefined;
+            const canRejoin = Boolean(viewerPlayer && viewerPlayer.status !== 'ACTIVE');
 
             nextStates[room.id] = {
-              isHost: detail.hostId === currentUserId,
-              isParticipant: Boolean(viewer),
-              isReady: Boolean(viewer?.isReady)
+              isHost,
+              isParticipant,
+              isSpectator,
+              isReady: Boolean(viewerPlayer?.isReady),
+              status,
+              canRejoin
             };
           } catch {
             // ignore individual room errors
@@ -179,9 +191,19 @@ export default function Rooms() {
       setViewerStates((prev) => ({
         ...prev,
         [roomId]: {
-          ...(prev[roomId] ?? { isHost: false, isParticipant: true, isReady: !currentReady }),
+          ...(prev[roomId] ?? {
+            isHost: false,
+            isParticipant: true,
+            isSpectator: false,
+            isReady: !currentReady,
+            status: 'ACTIVE' as PlayerStatus,
+            canRejoin: false
+          }),
           isReady: !currentReady,
-          isParticipant: true
+          isParticipant: true,
+          isSpectator: false,
+          status: 'ACTIVE',
+          canRejoin: false
         }
       }));
 
@@ -193,69 +215,13 @@ export default function Rooms() {
     }
   };
 
-  const createRoom = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    setCreateError(null);
-    setBanner(null);
-    setLoading(true);
-    try {
-      if (typeof window === 'undefined') {
-        throw new Error(t('rooms.errors.authUnavailable'));
-      }
+  const handleRoomCreated = (roomId: string) => {
+    if (!roomId) {
+      return;
+    }
 
-      const accessToken = localStorage.getItem('accessToken');
-      if (!accessToken) {
-        setCreateError(t('rooms.errors.authRequiredCreate'));
-        setLoading(false);
-        return;
-      }
-
-      const url = `${BACKEND_BASE}/api/rooms`;
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${accessToken}`
-      };
-
-      const configPatch: Record<string, unknown> = {};
-      if (maxPlayers !== '' && typeof maxPlayers === 'number') {
-        configPatch.maxPlayers = maxPlayers;
-      }
-      if (password) {
-        configPatch.password = password;
-        configPatch.privacy = 'PRIVATE';
-      }
-      configPatch.botEnabled = botEnabled;
-
-      const payload: Record<string, unknown> = {
-        name: name || defaultRoomName
-      };
-      if (Object.keys(configPatch).length > 0) {
-        payload.config = configPatch;
-      }
-
-      const res = await fetch(url, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(payload)
-      });
-
-      if (res.status === 201) {
-        const { room } = await res.json();
-        // navigate to room page
-        window.location.href = `/game/${room.id}`;
-        return;
-      }
-
-      const json = await res.json().catch(() => ({}));
-      if (res.status === 401) {
-        setCreateError(t('rooms.errors.unauthorized'));
-      } else {
-        setCreateError(json.error || t('rooms.errors.createFailed'));
-      }
-    } catch (err) {
-      setCreateError(t('rooms.errors.generic', { message: String(err) }));
-    } finally {
-      setLoading(false);
+    if (typeof window !== 'undefined') {
+      window.location.href = `/game/${roomId}`;
     }
   };
 
@@ -280,60 +246,11 @@ export default function Rooms() {
       ) : null}
 
       {showCreate ? (
-        <form onSubmit={createRoom} className="rounded-lg border border-white/10 bg-slate-900 p-4">
-          <h3 className="text-lg font-semibold mb-2">{t('rooms.createRoom')}</h3>
-          <label className="flex flex-col gap-2 mb-2">
-            <span>{t('rooms.name')}</span>
-            <input value={name} onChange={(e) => setName(e.target.value)} className="rounded-md border bg-slate-800 p-2" />
-          </label>
-          <label className="flex flex-col gap-2 mb-2">
-            <span>{t('rooms.form.passwordOptional')}</span>
-            <input value={password} onChange={(e) => setPassword(e.target.value)} className="rounded-md border bg-slate-800 p-2" />
-          </label>
-          <label className="flex flex-col gap-2 mb-2">
-            <span>{t('rooms.form.maxPlayersOptional')}</span>
-            <input
-              value={maxPlayers}
-              onChange={(e) => setMaxPlayers(e.target.value === '' ? '' : Number(e.target.value))}
-              type="number"
-              min={2}
-              max={20}
-              className="rounded-md border bg-slate-800 p-2"
-            />
-          </label>
-          <label className="mb-4 flex items-start gap-3">
-            <input
-              type="checkbox"
-              className="mt-1 h-4 w-4 rounded border-slate-600 bg-slate-800"
-              checked={botEnabled}
-              onChange={(e) => setBotEnabled(e.target.checked)}
-            />
-            <span className="text-sm text-slate-200">
-              <span className="block font-medium">{t('rooms.form.botEnabled')}</span>
-              <span className="block text-xs text-slate-400">{t('rooms.form.botEnabledHint')}</span>
-            </span>
-          </label>
-          <div className="flex gap-2">
-            <button className="rounded-md bg-primary px-3 py-1 font-semibold" type="submit" disabled={loading}>
-              {loading ? t('rooms.actions.creating') : t('rooms.actions.create')}
-            </button>
-            <button
-              type="button"
-              className="rounded-md bg-gray-700 px-3 py-1"
-              onClick={() => {
-                setShowCreate(false);
-                setBotEnabled(false);
-                setName('');
-                setPassword('');
-                setMaxPlayers('');
-                setCreateError(null);
-              }}
-            >
-              {t('rooms.actions.cancel')}
-            </button>
-          </div>
-          {createError ? <p className="mt-2 text-sm text-red-400">{createError}</p> : null}
-        </form>
+        <RoomCreateForm
+          defaultRoomName={defaultRoomName}
+          onCreated={handleRoomCreated}
+          onCancel={() => setShowCreate(false)}
+        />
       ) : null}
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -344,6 +261,16 @@ export default function Rooms() {
           const readyLoading = readyRoomId === room.id;
           const readyButtonLabel = viewer?.isReady ? t('rooms.actions.unready') : t('rooms.actions.ready');
           const statusLabel = t(`rooms.labels.status.${room.status}`, { defaultValue: room.status });
+          const joinAction = resolveJoinIntent(room, viewer, t);
+          const joinButtonClass = clsx(
+            'inline-flex rounded px-3 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-offset-2',
+            {
+              'bg-indigo-600 text-indigo-50 hover:bg-indigo-500 focus:ring-indigo-500': joinAction.tone === 'indigo',
+              'bg-emerald-600 text-emerald-50 hover:bg-emerald-500 focus:ring-emerald-500': joinAction.tone === 'emerald',
+              'bg-slate-700 text-slate-100 hover:bg-slate-600 focus:ring-slate-500': joinAction.tone === 'slate',
+              'bg-secondary text-white hover:bg-secondary/80 focus:ring-secondary': joinAction.tone === 'secondary'
+            }
+          );
 
           return (
             <article className="rounded-lg border border-white/10 bg-slate-900 p-4" key={room.id}>
@@ -366,8 +293,8 @@ export default function Rooms() {
               </p>
               <p className="text-xs text-slate-500">{t('rooms.labels.readyCount', { ready: readyCount, total: readyThreshold })}</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Link className="inline-flex rounded bg-secondary px-3 py-2 text-sm font-semibold" href={`/game/${room.id}`}>
-                  {t('rooms.join')}
+                <Link className={joinButtonClass} href={`/game/${room.id}`}>
+                  {joinAction.label}
                 </Link>
                 {viewer?.isParticipant && !viewer.isHost ? (
                   <button
@@ -390,6 +317,48 @@ export default function Rooms() {
       </section>
     </main>
   );
+}
+
+type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
+
+function resolveJoinIntent(room: Room, viewer: ViewerState | undefined, t: TranslateFn) {
+  const { status } = room;
+
+  if (viewer?.isHost) {
+    return {
+      label: viewer.canRejoin ? viewerLabel('rooms.joinActions.rejoin', t) : viewerLabel('rooms.joinActions.host', t),
+      tone: 'indigo' as JoinButtonTone
+    };
+  }
+
+  if (viewer?.isParticipant) {
+    if (viewer.status === 'LEFT') {
+      return { label: viewerLabel('rooms.joinActions.rejoin', t), tone: 'emerald' as JoinButtonTone };
+    }
+    if (viewer.status === 'DISCONNECTED') {
+      return { label: viewerLabel('rooms.joinActions.resume', t), tone: 'emerald' as JoinButtonTone };
+    }
+    return { label: viewerLabel('rooms.joinActions.continue', t), tone: 'secondary' as JoinButtonTone };
+  }
+
+  if (viewer?.isSpectator) {
+    return { label: viewerLabel('rooms.joinActions.spectate', t), tone: 'slate' as JoinButtonTone };
+  }
+
+  if (status === 'FINISHED') {
+    return { label: viewerLabel('rooms.joinActions.viewResults', t), tone: 'slate' as JoinButtonTone };
+  }
+
+  if (status === 'IN_PROGRESS' || status === 'PAUSED') {
+    return { label: viewerLabel('rooms.joinActions.joinMidgame', t), tone: 'secondary' as JoinButtonTone };
+  }
+
+  return { label: viewerLabel('rooms.joinActions.default', t), tone: 'secondary' as JoinButtonTone };
+}
+
+function viewerLabel(key: string, t: TranslateFn) {
+  const translated = t(key);
+  return translated === key ? t('rooms.join') : translated;
 }
 
 export async function getServerSideProps({ locale = 'ru' }) {

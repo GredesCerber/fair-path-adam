@@ -20,11 +20,21 @@ import type {
   VotesUpdatedPayload
 } from '@fairpath/shared';
 import { listCards } from './cardService';
-import { BOT_USER_ID, generateBotAnswer, generateBotVoteComment, pickBotVoteValue } from './botService';
+import {
+  BOT_USER_ID,
+  generateBotAnswer,
+  generateBotVoteComment,
+  generateBotVoteWeight,
+  pickBotVoteValue
+} from './botService';
+import { roomManager } from './roomManager';
+
+type RoundTimerKey = 'collect' | 'showcase' | 'vote' | 'break';
 
 type RoundSession = {
   engine: RoundEngine;
   automationQueue: RoundAutomationSnapshot[];
+  autoAdvance: boolean;
   bot?: {
     enabled: boolean;
     playerId: string | null;
@@ -42,6 +52,33 @@ type RoundCard = {
 };
 
 const sessions = new Map<string, RoundSession>();
+
+type AutoTransitionPlan = {
+  timerId: RoundTimerKey;
+  targetPhase: RoundState['phase'];
+  reason: string;
+};
+
+const AUTO_TRANSITIONS: Partial<Record<RoundState['phase'], AutoTransitionPlan>> = {
+  COLLECTING: { timerId: 'collect', targetPhase: 'SHOWCASE', reason: 'auto_collect_timeout' },
+  SHOWCASE: { timerId: 'showcase', targetPhase: 'VOTING', reason: 'auto_showcase_timeout' },
+  VOTING: { timerId: 'vote', targetPhase: 'SCORING', reason: 'auto_vote_timeout' }
+};
+
+const ROUND_TIMER_KEYS: RoundTimerKey[] = ['collect', 'showcase', 'vote', 'break'];
+const STALE_PHASE_GRACE_MS = 1000;
+
+type RoundPhaseAdvanceListener = (
+  roomId: string,
+  result: AdvanceRoundPhaseResult,
+  reason: string | null
+) => Promise<void> | void;
+
+let phaseAdvanceListener: RoundPhaseAdvanceListener | null = null;
+
+export function registerRoundPhaseAdvanceListener(listener: RoundPhaseAdvanceListener | null) {
+  phaseAdvanceListener = listener;
+}
 
 type GetRoomByIdFn = (roomId: string) => Promise<SharedRoom | null>;
 
@@ -66,6 +103,110 @@ export type AdvanceRoundPhaseResult = {
   automation: RoundAutomationSnapshot[];
 };
 
+export function updateRoundSessionAutoAdvance(roomId: string, autoAdvance: boolean): void {
+  const session = sessions.get(roomId);
+  if (!session) {
+    return;
+  }
+  session.autoAdvance = autoAdvance;
+}
+
+function schedulePhaseTimer(roomId: string, session: RoundSession): void {
+  const state = session.engine.getState();
+  const plan = AUTO_TRANSITIONS[state.phase];
+
+  for (const key of ROUND_TIMER_KEYS) {
+    if (!plan || key !== plan.timerId) {
+      roomManager.clearTimer(roomId, key);
+    }
+  }
+
+  if (!plan) {
+    return;
+  }
+
+  if (!state.phaseEndsAt) {
+    roomManager.clearTimer(roomId, plan.timerId);
+    return;
+  }
+
+  const deadline = Date.parse(state.phaseEndsAt);
+  if (Number.isNaN(deadline)) {
+    roomManager.clearTimer(roomId, plan.timerId);
+    return;
+  }
+
+  const delay = Math.max(0, deadline - Date.now());
+  const expectedRoundId = state.roundId;
+  const expectedPhase = state.phase;
+
+  roomManager.scheduleTimer(roomId, plan.timerId, delay, () => {
+    void handlePhaseTimerExpired(roomId, expectedRoundId, expectedPhase, session, plan);
+  });
+}
+
+function maybeAutoAdvanceExpiredPhase(roomId: string, session: RoundSession): void {
+  if (!session.autoAdvance) {
+    return;
+  }
+
+  const state = session.engine.getState();
+  const plan = AUTO_TRANSITIONS[state.phase];
+  if (!plan || !state.phaseEndsAt) {
+    return;
+  }
+
+  const deadline = Date.parse(state.phaseEndsAt);
+  if (Number.isNaN(deadline)) {
+    return;
+  }
+
+  if (deadline + STALE_PHASE_GRACE_MS > Date.now()) {
+    return;
+  }
+
+  void handlePhaseTimerExpired(roomId, state.roundId, state.phase, session, plan);
+}
+
+async function handlePhaseTimerExpired(
+  roomId: string,
+  expectedRoundId: string,
+  expectedPhase: RoundState['phase'],
+  session: RoundSession,
+  plan: AutoTransitionPlan
+) {
+  const current = session.engine.getState();
+  if (current.roundId !== expectedRoundId || current.phase !== expectedPhase) {
+    schedulePhaseTimer(roomId, session);
+    return;
+  }
+
+  if (!session.autoAdvance) {
+    return;
+  }
+
+  const command: AdvanceRoundPhaseCommand = {
+    roomId,
+    roundId: current.roundId,
+    targetPhase: plan.targetPhase,
+    reason: plan.reason
+  };
+
+  try {
+    const result = advanceRoundPhase(roomId, command);
+    if (phaseAdvanceListener) {
+      await phaseAdvanceListener(roomId, result, command.reason ?? null);
+    }
+  } catch (error) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.error(
+        `[roundSessionService] failed to auto advance room ${roomId} from phase ${expectedPhase}`,
+        error
+      );
+    }
+  }
+}
+
 async function resolveRoom(roomId: string): Promise<SharedRoom> {
   if (!loadRoomById) {
     const roomModule = await import('./roomService');
@@ -83,6 +224,8 @@ async function resolveRoom(roomId: string): Promise<SharedRoom> {
 export async function ensureRoundSession(roomId: string): Promise<RoundState> {
   const existing = sessions.get(roomId);
   if (existing) {
+    schedulePhaseTimer(roomId, existing);
+    maybeAutoAdvanceExpiredPhase(roomId, existing);
     triggerBotAutomation(roomId);
     drainAutomationQueue(roomId);
     return existing.engine.getState();
@@ -124,15 +267,19 @@ export async function ensureRoundSession(roomId: string): Promise<RoundState> {
 
   const state = engine.startCollecting(settings.durations.collectSec);
   const botPlayer = room.players.find((player) => player.userId === BOT_USER_ID && player.status === 'ACTIVE');
+  const autoAdvance = room.config?.autoAdvance !== false;
   const session: RoundSession = {
     engine,
     automationQueue: [],
+    autoAdvance,
     bot: {
       enabled: Boolean(room.config?.botEnabled),
       playerId: botPlayer?.id ?? null
     }
   };
   sessions.set(roomId, session);
+  schedulePhaseTimer(roomId, session);
+  maybeAutoAdvanceExpiredPhase(roomId, session);
   triggerBotAutomation(roomId);
   drainAutomationQueue(roomId);
   return session.engine.getState();
@@ -140,7 +287,11 @@ export async function ensureRoundSession(roomId: string): Promise<RoundState> {
 
 export function getRoundState(roomId: string): RoundState | null {
   const session = sessions.get(roomId);
-  return session ? session.engine.getState() : null;
+  if (!session) {
+    return null;
+  }
+  maybeAutoAdvanceExpiredPhase(roomId, session);
+  return session.engine.getState();
 }
 
 export function submitAnswer(roomId: string, command: SubmitAnswerCommand): AnswerSubmissionResult {
@@ -148,6 +299,10 @@ export function submitAnswer(roomId: string, command: SubmitAnswerCommand): Answ
   ensureRound(command.roundId, engine.getState());
   const submission = engine.submitAnswer(command);
   triggerBotAutomation(roomId);
+  const session = sessions.get(roomId);
+  if (session) {
+    maybeAutoAdvanceExpiredPhase(roomId, session);
+  }
   const automation = drainAutomationQueue(roomId);
   return { submission, automation };
 }
@@ -158,12 +313,17 @@ export function submitVote(roomId: string, command: SubmitVoteCommand): VoteSubm
   validateVoteValue(command.value);
   const update = engine.submitVote({ ...command, weight: command.weight ?? 1 });
   triggerBotAutomation(roomId);
+  const session = sessions.get(roomId);
+  if (session) {
+    maybeAutoAdvanceExpiredPhase(roomId, session);
+  }
   const automation = drainAutomationQueue(roomId);
   return { update, automation };
 }
 
 export function advanceRoundPhase(roomId: string, command: AdvanceRoundPhaseCommand): AdvanceRoundPhaseResult {
   const engine = getEngineOrThrow(roomId);
+  const session = sessions.get(roomId);
   ensureRound(command.roundId, engine.getState());
   const state = engine.advancePhase(command);
 
@@ -186,6 +346,10 @@ export function advanceRoundPhase(roomId: string, command: AdvanceRoundPhaseComm
   triggerBotAutomation(roomId);
   const updatedState = sessions.get(roomId)?.engine.getState() ?? state;
   const automation = drainAutomationQueue(roomId);
+
+  if (session) {
+    schedulePhaseTimer(roomId, session);
+  }
 
   return {
     phase,
@@ -348,6 +512,7 @@ function autoSubmitBotVote(session: RoundSession): VotesUpdatedPayload | null {
 
   const value = pickBotVoteValue(candidate.authorId, bot.playerId);
   const comment = generateBotVoteComment(value, state.scenario);
+  const weight = generateBotVoteWeight();
 
   try {
     const result = session.engine.submitVote({
@@ -357,7 +522,7 @@ function autoSubmitBotVote(session: RoundSession): VotesUpdatedPayload | null {
       answerId: candidate.id,
       value,
       comment: comment ?? undefined,
-      weight: 1
+      weight
     });
     const votes = result.votes.map((vote) =>
       vote.voterId === bot.playerId ? { ...vote, autoGenerated: true } : vote

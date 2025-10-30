@@ -1,7 +1,7 @@
 import Redlock from 'redlock';
 import type { RedisClient } from '../lib/redis';
 import { getRedisClient } from '../lib/redis';
-import type { RoomStatePayload, RoomTimerState, RoomTimelineEvent } from '@fairpath/shared';
+import type { PlayerState, RoomStatePayload, RoomTimerState, RoomTimelineEvent } from '@fairpath/shared';
 
 const SNAPSHOT_PREFIX = 'room:snapshot:';
 const LOCK_PREFIX = 'room:lock:';
@@ -60,6 +60,8 @@ export class RoomManager {
   private readonly maintenanceIntervalMs: number;
 
   private maintenanceTimer: NodeJS.Timeout | null = null;
+
+  private readonly spectators = new Map<string, Map<string, PlayerState>>();
 
   constructor(options: RoomManagerOptions = {}) {
     this.redis = options.redis ?? getRedisClient();
@@ -162,6 +164,7 @@ export class RoomManager {
   async deleteSnapshot(roomId: string): Promise<void> {
     this.memoryStore.delete(roomId);
     this.timelineStore.delete(roomId);
+    this.spectators.delete(roomId);
     if (this.redis) {
       await this.redis.del(this.snapshotKey(roomId));
     }
@@ -178,6 +181,7 @@ export class RoomManager {
     }
     this.memoryStore.clear();
     this.timelineStore.clear();
+    this.spectators.clear();
   }
 
   async withLock<T>(roomId: string, task: () => Promise<T>): Promise<T> {
@@ -257,11 +261,18 @@ export class RoomManager {
         case 'ready':
           timers.ready = info;
           break;
+        case 'collect':
         case 'turn':
-          timers.turn = info;
+          timers.collect = info;
+          break;
+        case 'showcase':
+          timers.showcase = info;
           break;
         case 'vote':
           timers.vote = info;
+          break;
+        case 'break':
+          timers.break = info;
           break;
         default:
           // ignore unknown timer keys for now to keep payload strict
@@ -275,6 +286,37 @@ export class RoomManager {
   getTimeline(roomId: string): RoomTimelineEvent[] {
     const events = this.timelineStore.get(roomId);
     return events ? events.map((event) => this.cloneTimelineEvent(event)) : [];
+  }
+
+  getSpectators(roomId: string): PlayerState[] {
+    const store = this.spectators.get(roomId);
+    return store ? Array.from(store.values()) : [];
+  }
+
+  upsertSpectator(roomId: string, spectator: PlayerState): PlayerState | null {
+    if (!spectator?.userId) {
+      return null;
+    }
+    const store = this.spectators.get(roomId) ?? new Map<string, PlayerState>();
+    store.set(spectator.userId, spectator);
+    this.spectators.set(roomId, store);
+    this.refreshSpectatorSnapshot(roomId);
+    return spectator;
+  }
+
+  removeSpectator(roomId: string, userId: string): boolean {
+    const store = this.spectators.get(roomId);
+    if (!store) {
+      return false;
+    }
+    const removed = store.delete(userId);
+    if (store.size === 0) {
+      this.spectators.delete(roomId);
+    }
+    if (removed) {
+      this.refreshSpectatorSnapshot(roomId);
+    }
+    return removed;
   }
 
   async appendTimelineEvent(roomId: string, event: RoomTimelineEvent): Promise<void> {
@@ -336,6 +378,8 @@ export class RoomManager {
   }
 
   private prepareState(roomId: string, state: RoomStatePayload): RoomStatePayload {
+    this.syncSpectatorsFromState(roomId, state);
+
     const normalizedTimeline = this.normalizeTimeline(state.timeline ?? []);
 
     if (normalizedTimeline.length === 0) {
@@ -347,8 +391,17 @@ export class RoomManager {
     const timelineForState = normalizedTimeline.map((event) => this.cloneTimelineEvent(event));
     const lastEventId = timelineForState.length > 0 ? timelineForState[timelineForState.length - 1].id : state.lastEventId;
 
+    const spectators = this.getSpectators(roomId);
+    const roomState = state.room
+      ? {
+          ...state.room,
+          spectators
+        }
+      : state.room;
+
     return {
       ...state,
+      room: roomState,
       timeline: timelineForState,
       lastEventId
     };
@@ -371,6 +424,56 @@ export class RoomManager {
       ...event,
       payload
     };
+  }
+
+  private refreshSpectatorSnapshot(roomId: string): void {
+    const entry = this.memoryStore.get(roomId);
+    if (!entry) {
+      return;
+    }
+
+    const spectators = this.getSpectators(roomId);
+    const currentState = entry.snapshot.state;
+    const nextState = currentState.room
+      ? {
+          ...currentState,
+          room: {
+            ...currentState.room,
+            spectators
+          }
+        }
+      : currentState;
+
+    entry.snapshot = {
+      ...entry.snapshot,
+      state: nextState
+    };
+
+    void this.persistSnapshotEntry(roomId, entry);
+  }
+
+  private syncSpectatorsFromState(roomId: string, state: RoomStatePayload): void {
+    const incoming = state.room?.spectators;
+    if (!Array.isArray(incoming)) {
+      return;
+    }
+
+    const store = this.spectators.get(roomId) ?? new Map<string, PlayerState>();
+    store.clear();
+    incoming.forEach((spectator) => {
+      if (!spectator?.userId) {
+        return;
+      }
+      store.set(spectator.userId, spectator);
+    });
+
+    if (store.size > 0) {
+      this.spectators.set(roomId, store);
+      this.refreshSpectatorSnapshot(roomId);
+    } else {
+      this.spectators.delete(roomId);
+      this.refreshSpectatorSnapshot(roomId);
+    }
   }
 
   private async persistSnapshotEntry(roomId: string, entry: MemoryEntry): Promise<void> {

@@ -43,8 +43,10 @@ import {
   submitVote as submitRoundVote,
   advanceRoundPhase as advanceRoundPhaseSession,
   resolveNextHost,
-  getPendingAutomation
+  getPendingAutomation,
+  registerRoundPhaseAdvanceListener
 } from '../services/roundSessionService';
+import type { AdvanceRoundPhaseResult } from '../services/roundSessionService';
 import { roomManager } from '../services/roomManager';
 import { extractAccessTokenFromHeaders, verifyAccessToken } from '../lib/jwt';
 import type { AccessTokenClaims } from '../lib/jwt';
@@ -67,6 +69,40 @@ export function registerSocketServer(server: http.Server) {
     cors: {
       origin: process.env.FRONTEND_URL ?? 'http://localhost:3000',
       credentials: true
+    }
+  });
+
+  async function publishRoundPhaseAdvance(
+    roomId: string,
+    result: AdvanceRoundPhaseResult,
+    reason: string | null
+  ): Promise<void> {
+    await syncRoomRoundPhase(roomId, result.state, reason ?? null);
+    io.to(roomId).emit('round:phase-changed', result.phase);
+    if (result.votes) {
+      io.to(roomId).emit('round:votes-updated', result.votes);
+    }
+    emitRoundState(io, roomId, undefined, result.state);
+    if (result.results) {
+      io.to(roomId).emit('round:results', result.results);
+    }
+    emitAutomationSnapshots(io, roomId, result.automation ?? []);
+    if (result.summary) {
+      await applyRoundOutcome(roomId, result.summary, result.results ?? null);
+    }
+    await emitRoomState(io, roomId);
+    if (result.state.phase === 'COMPLETE') {
+      io.to(roomId).emit('round:next-host', resolveNextHost(result.state));
+    }
+  }
+
+  registerRoundPhaseAdvanceListener(async (roomId, result, reason) => {
+    try {
+      await publishRoundPhaseAdvance(roomId, result, reason);
+    } catch (error) {
+      if (process.env.NODE_ENV !== 'production') {
+        console.error('[socket] failed to broadcast auto round phase advance', error);
+      }
     }
   });
 
@@ -301,27 +337,11 @@ export function registerSocketServer(server: http.Server) {
         const userId = requireUserId(socket);
         await assertHostUser(payload.roomId, userId);
         const result = advanceRoundPhaseSession(payload.roomId, payload);
-        await syncRoomRoundPhase(payload.roomId, result.state, payload.reason ?? null);
-        io.to(payload.roomId).emit('round:phase-changed', result.phase);
-        if (result.votes) {
-          io.to(payload.roomId).emit('round:votes-updated', result.votes);
-        }
-        emitRoundState(io, payload.roomId, undefined, result.state);
-        if (result.results) {
-          io.to(payload.roomId).emit('round:results', result.results);
-        }
-        emitAutomationSnapshots(io, payload.roomId, result.automation ?? []);
-        if (result.summary) {
-          try {
-            await applyRoundOutcome(payload.roomId, result.summary, result.results ?? null);
-          } catch (persistError) {
-            handleSocketError(socket, ack, persistError, 'round_persist_failed');
-            return;
-          }
-        }
-        await emitRoomState(io, payload.roomId);
-        if (result.state.phase === 'COMPLETE') {
-          io.to(payload.roomId).emit('round:next-host', resolveNextHost(result.state));
+        try {
+          await publishRoundPhaseAdvance(payload.roomId, result, payload.reason ?? null);
+        } catch (persistError) {
+          handleSocketError(socket, ack, persistError, 'round_persist_failed');
+          return;
         }
         sendAck(ack, result.phase);
       } catch (err) {
@@ -329,11 +349,14 @@ export function registerSocketServer(server: http.Server) {
       }
     });
 
-    socket.on('round:sync', (payload, ack) => {
+    socket.on('round:sync', async (payload, ack) => {
       try {
-        const state = getRoundSessionState(payload.roomId);
+        let state = getRoundSessionState(payload.roomId);
         if (!state) {
-          throw Object.assign(new Error('round_not_started'), { statusCode: 409, code: 'round_not_started' });
+          state = await ensureRoundSession(payload.roomId);
+          emitRoundState(io, payload.roomId, undefined, state);
+        } else {
+          emitRoundState(io, payload.roomId, socket, state);
         }
         sendAck(ack, state);
       } catch (err) {

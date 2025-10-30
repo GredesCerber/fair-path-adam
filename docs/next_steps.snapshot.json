@@ -9,13 +9,13 @@
     {
       "id": "ui.lobby-refresh",
       "title": "Обновить Lobby и RoomOverview под новый UX-каркас",
-      "status": "TODO",
+      "status": "IN-PROGRESS",
       "owner": "GredesCerber"
     },
     {
       "id": "ui.onboarding",
       "title": "Подготовить onboarding-блок на главной странице",
-      "status": "TODO",
+      "status": "DONE",
       "owner": "GitHub Copilot"
     },
     {

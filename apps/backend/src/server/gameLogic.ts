@@ -1,0 +1,873 @@
+import { EventEmitter } from 'events';
+import { randomUUID } from 'crypto';
+import type {
+  GameConfig,
+  GameFinalResultsEventPayload,
+  GameFlowPhase,
+  GameFlowState,
+  GameScoreboardEntry,
+  GamePlayerTitle,
+  GameRatingAppealPayload,
+  GameRoundCollectingEventPayload,
+  GameRoundLifecycleEventPayload,
+  GameRoundPhase,
+  GameRoundRating,
+  GameRoundResultsEventPayload,
+  GameRoundReviewAssignment,
+  GameRoundReviewEventPayload,
+  GameRoundScore,
+  GameRoundSnapshot,
+  GameVirtueCard
+} from '@fairpath/shared';
+import type { PlayerState, Room } from '@fairpath/shared';
+import { listCards } from '../services/cardService';
+
+const DEFAULT_CONFIG: GameConfig = {
+  totalRounds: 3,
+  answerDurationSec: 60,
+  reviewDurationSec: 45,
+  locale: 'ru'
+};
+
+export type GameManagerEventMap = {
+  'round:start': [GameRoundLifecycleEventPayload];
+  'round:collecting': [GameRoundCollectingEventPayload];
+  'round:review': [GameRoundReviewEventPayload];
+  'round:results': [GameRoundResultsEventPayload];
+  'game:finalResults': [GameFinalResultsEventPayload];
+};
+
+type GamePlayer = {
+  id: string;
+  displayName: string;
+  avatarUrl?: string | null;
+  order: number;
+};
+
+type ScoreAccumulator = {
+  playerId: string;
+  displayName?: string;
+  avatarUrl?: string | null;
+  totalPoints: number;
+  justiceTotal: number;
+  responsibilityTotal: number;
+  rounds: GameRoundScore[];
+};
+
+type RoundInternal = {
+  roundNumber: number;
+  phase: GameRoundPhase;
+  startedAt: number;
+  answerDeadline: number;
+  reviewDeadline?: number;
+  completedAt?: number;
+  assignments: RoundAssignmentInternal[];
+  answers: RoundAnswerInternal[];
+  reviewAssignments: RoundReviewAssignmentInternal[];
+  ratings: RoundRatingInternal[];
+  scores: GameRoundScore[];
+};
+
+type RoundAssignmentInternal = {
+  playerId: string;
+  card: GameVirtueCard;
+};
+
+type RoundAnswerInternal = {
+  id: string;
+  roundNumber: number;
+  playerId: string;
+  cardId: string;
+  text: string;
+  submittedAt: number;
+};
+
+type RoundReviewAssignmentInternal = GameRoundReviewAssignment & { assignedAt: number };
+
+type RoundRatingInternal = GameRoundRating & { updatedAtMs: number };
+
+type GameSession = {
+  roomId: string;
+  hostId: string;
+  config: GameConfig;
+  players: Map<string, GamePlayer>;
+  phase: GameFlowPhase;
+  currentRound: RoundInternal | null;
+  completedRounds: RoundInternal[];
+  scoreboard: Map<string, ScoreAccumulator>;
+  timer: NodeJS.Timeout | null;
+  startedAt: number;
+  updatedAt: number;
+  finalResults: GameFinalResultsEventPayload['results'] | null;
+};
+
+type CardProvider = (input: {
+  room: Room;
+  roundNumber: number;
+  playerCount: number;
+  locale?: string;
+}) => Promise<GameVirtueCard[]>;
+
+export type GameManagerOptions = {
+  defaultConfig?: Partial<GameConfig>;
+  now?: () => number;
+  cardProvider?: CardProvider;
+};
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+function clampUnit(value: number): number {
+  return clamp(Number.isFinite(value) ? value : 0, 0, 1);
+}
+
+function resolveCardValue(value: unknown, fallback: number): number {
+  const numeric = typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  const rounded = Math.round(numeric);
+  return clamp(rounded, 1, 6);
+}
+
+function shuffle<T>(items: T[]): T[] {
+  const array = [...items];
+  for (let i = array.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [array[i], array[j]] = [array[j], array[i]];
+  }
+  return array;
+}
+
+function toIso(timestamp: number): string {
+  return new Date(timestamp).toISOString();
+}
+
+type CardSource = {
+  id: string;
+  title: string;
+  body: string;
+  locale: string;
+  category?: string | null;
+  impactFairness?: number | null;
+  impactResponsibility?: number | null;
+};
+
+async function defaultCardProvider({ room, playerCount, locale }: Parameters<CardProvider>[0]): Promise<GameVirtueCard[]> {
+  const resolvedLocale = locale ?? 'ru';
+  const rawCards = await listCards({ locale: resolvedLocale });
+  const cards = (Array.isArray(rawCards) ? rawCards : []) as unknown as CardSource[];
+  const shuffled = shuffle(cards);
+  const mapped: GameVirtueCard[] = [];
+
+  for (const card of shuffled) {
+    if (mapped.length >= playerCount) {
+      break;
+    }
+    const justice = resolveCardValue(card.impactFairness ?? 3, 3);
+    const responsibility = resolveCardValue(card.impactResponsibility ?? 3, 3);
+    mapped.push({
+      id: card.id,
+      title: card.title,
+      description: card.body,
+      justice,
+      responsibility,
+      category: card.category ?? undefined,
+      locale: card.locale
+    });
+  }
+
+  if (mapped.length < playerCount) {
+    throw Object.assign(new Error('not_enough_cards'), { code: 'not_enough_cards' });
+  }
+
+  return mapped;
+}
+
+export class GameManager extends EventEmitter<GameManagerEventMap> {
+  private readonly sessions = new Map<string, GameSession>();
+
+  private readonly defaultConfig: GameConfig;
+
+  private readonly now: () => number;
+
+  private readonly cardProvider: CardProvider;
+
+  constructor(options: GameManagerOptions = {}) {
+    super();
+    this.now = options.now ?? (() => Date.now());
+    this.defaultConfig = {
+      ...DEFAULT_CONFIG,
+      ...(options.defaultConfig ?? {})
+    };
+    this.cardProvider = options.cardProvider ?? defaultCardProvider;
+  }
+
+  async startRound(room: Room, configOverride?: Partial<GameConfig>): Promise<GameRoundSnapshot> {
+    const session = this.ensureSession(room, configOverride);
+
+    if (session.currentRound && session.currentRound.phase !== 'complete') {
+      throw Object.assign(new Error('round_in_progress'), { code: 'round_in_progress' });
+    }
+
+    const roundNumber = (session.completedRounds.at(-1)?.roundNumber ?? 0) + 1;
+    if (roundNumber > session.config.totalRounds) {
+      throw Object.assign(new Error('round_limit_reached'), { code: 'round_limit_reached' });
+    }
+
+    const assignments = await this.buildRoundAssignments(session, room, roundNumber);
+    const startedAt = this.now();
+    const answerDeadline = startedAt + session.config.answerDurationSec * 1000;
+
+    const round: RoundInternal = {
+      roundNumber,
+      phase: 'answer',
+      startedAt,
+      answerDeadline,
+      assignments,
+      answers: [],
+      reviewAssignments: [],
+      ratings: [],
+      scores: []
+    };
+
+    session.currentRound = round;
+    session.phase = 'answerPhase';
+    session.startedAt = session.startedAt || startedAt;
+    session.updatedAt = startedAt;
+    session.finalResults = null;
+
+    this.scheduleAnswerDeadline(session, round);
+
+    const snapshot = this.toRoundSnapshot(round);
+    const scoreboard = this.getScoreboardArray(session);
+
+    this.emit('round:start', {
+      roomId: session.roomId,
+      round: snapshot,
+      scoreboard
+    });
+
+    this.emit('round:collecting', {
+      roomId: session.roomId,
+      round: snapshot,
+      scoreboard,
+      deadline: toIso(round.answerDeadline)
+    });
+
+    return snapshot;
+  }
+
+  endRound(roomId: string): GameRoundSnapshot {
+    const session = this.getSession(roomId);
+    const round = this.ensureActiveRound(session);
+
+    if (round.phase === 'answer') {
+      this.transitionToReview(session);
+    }
+
+    if (round.phase === 'review') {
+      this.finalizeRound(session);
+    }
+
+    return this.toRoundSnapshot(round);
+  }
+
+  async nextRound(room: Room, configOverride?: Partial<GameConfig>): Promise<GameRoundSnapshot | null> {
+    const session = this.ensureSession(room, configOverride);
+
+    const round = this.ensureActiveRound(session);
+    if (round.phase !== 'results' && round.phase !== 'complete') {
+      throw Object.assign(new Error('round_not_completed'), { code: 'round_not_completed' });
+    }
+
+    if (round.phase !== 'complete') {
+      round.phase = 'complete';
+      round.completedAt = round.completedAt ?? this.now();
+    }
+
+    session.completedRounds.push(round);
+    session.currentRound = null;
+    session.phase = 'resultsPhase';
+
+    if (session.completedRounds.length >= session.config.totalRounds) {
+      this.finalizeGame(session);
+      return null;
+    }
+
+    return this.startRound(room, configOverride);
+  }
+
+  submitAnswer(roomId: string, playerId: string, text: string): GameRoundSnapshot {
+    const session = this.getSession(roomId);
+    const round = this.ensureActiveRound(session);
+
+    if (round.phase !== 'answer') {
+      throw Object.assign(new Error('phase_not_collecting'), { code: 'phase_not_collecting' });
+    }
+
+    const assignment = round.assignments.find((item) => item.playerId === playerId);
+    if (!assignment) {
+      throw Object.assign(new Error('player_not_assigned'), { code: 'player_not_assigned' });
+    }
+
+    const alreadyAnswered = round.answers.find((answer) => answer.playerId === playerId);
+    if (alreadyAnswered) {
+      throw Object.assign(new Error('answer_already_submitted'), { code: 'answer_already_submitted' });
+    }
+
+    const now = this.now();
+    round.answers.push({
+      id: randomUUID(),
+      roundNumber: round.roundNumber,
+      playerId,
+      cardId: assignment.card.id,
+      text: text.trim(),
+      submittedAt: now
+    });
+
+    session.updatedAt = now;
+
+    if (round.answers.length >= round.assignments.length) {
+      this.transitionToReview(session);
+    }
+
+    return this.toRoundSnapshot(round);
+  }
+
+  submitRating(
+    roomId: string,
+    payload: { reviewerId: string; answerId: string; justice: number; responsibility: number }
+  ): GameRoundSnapshot {
+    const session = this.getSession(roomId);
+    const round = this.ensureActiveRound(session);
+
+    if (round.phase !== 'review') {
+      throw Object.assign(new Error('phase_not_review'), { code: 'phase_not_review' });
+    }
+
+    const assignment = round.reviewAssignments.find(
+      (item) => item.reviewerId === payload.reviewerId && item.answerId === payload.answerId
+    );
+    if (!assignment) {
+      throw Object.assign(new Error('review_assignment_missing'), { code: 'review_assignment_missing' });
+    }
+
+    const existing = round.ratings.find(
+      (rating) => rating.reviewerId === payload.reviewerId && rating.answerId === payload.answerId
+    );
+    if (existing) {
+      existing.justice = clampUnit(payload.justice);
+      existing.responsibility = clampUnit(payload.responsibility);
+      existing.updatedAt = toIso(this.now());
+      existing.updatedAtMs = this.now();
+    } else {
+      const now = this.now();
+      round.ratings.push({
+        id: randomUUID(),
+        roundNumber: round.roundNumber,
+        answerId: payload.answerId,
+        reviewerId: payload.reviewerId,
+        justice: clampUnit(payload.justice),
+        responsibility: clampUnit(payload.responsibility),
+        submittedAt: toIso(now),
+        updatedAt: toIso(now),
+        updatedAtMs: now
+      });
+    }
+
+    if (round.ratings.length >= round.reviewAssignments.length && round.reviewAssignments.length > 0) {
+      this.finalizeRound(session);
+    }
+
+    return this.toRoundSnapshot(round);
+  }
+
+  applyAppeal(payload: GameRatingAppealPayload): GameRoundSnapshot {
+    const session = this.getSession(payload.roomId);
+    const round = this.findRoundByNumber(session, payload.roundNumber);
+    if (!round) {
+      throw Object.assign(new Error('round_not_found'), { code: 'round_not_found' });
+    }
+
+    const rating = round.ratings.find((item) => item.id === payload.ratingId);
+    if (!rating) {
+      throw Object.assign(new Error('rating_not_found'), { code: 'rating_not_found' });
+    }
+
+    const now = this.now();
+    rating.justice = clampUnit(payload.justice);
+    rating.responsibility = clampUnit(payload.responsibility);
+    rating.appealedBy = payload.updatedBy;
+    rating.appealReason = payload.reason;
+    rating.updatedAt = toIso(now);
+    rating.updatedAtMs = now;
+
+    this.recalculateRoundScores(session, round);
+    this.updateScoreboard(session);
+
+  const snapshot = this.toRoundSnapshot(round);
+    const scoreboard = this.getScoreboardArray(session);
+
+    this.emit('round:results', {
+      roomId: session.roomId,
+      round: snapshot,
+      scoreboard,
+      roundScoreboard: round.scores
+    });
+
+    if (session.phase === 'finalPhase' && session.finalResults) {
+      this.finalizeGame(session);
+    }
+
+    return snapshot;
+  }
+
+  getState(roomId: string): GameFlowState | null {
+    const session = this.sessions.get(roomId);
+    if (!session) {
+      return null;
+    }
+    return this.toGameState(session);
+  }
+
+  destroy(roomId: string): void {
+    const session = this.sessions.get(roomId);
+    if (!session) {
+      return;
+    }
+    this.clearTimer(session);
+    this.sessions.delete(roomId);
+  }
+
+  private ensureSession(room: Room, configOverride?: Partial<GameConfig>): GameSession {
+    let session = this.sessions.get(room.id);
+    const mergedConfig: GameConfig = {
+      ...this.defaultConfig,
+      ...(configOverride ?? {}),
+      totalRounds: configOverride?.totalRounds ?? this.defaultConfig.totalRounds ?? DEFAULT_CONFIG.totalRounds,
+      answerDurationSec:
+        configOverride?.answerDurationSec ?? this.defaultConfig.answerDurationSec ?? DEFAULT_CONFIG.answerDurationSec,
+      reviewDurationSec:
+        configOverride?.reviewDurationSec ?? this.defaultConfig.reviewDurationSec ?? DEFAULT_CONFIG.reviewDurationSec,
+      locale: configOverride?.locale ?? this.defaultConfig.locale ?? DEFAULT_CONFIG.locale
+    };
+
+    if (!session) {
+      session = {
+        roomId: room.id,
+        hostId: room.hostId,
+        config: mergedConfig,
+        players: new Map<string, GamePlayer>(),
+        phase: 'idle',
+        currentRound: null,
+        completedRounds: [],
+        scoreboard: new Map<string, ScoreAccumulator>(),
+        timer: null,
+        startedAt: 0,
+        updatedAt: this.now(),
+        finalResults: null
+      };
+      this.sessions.set(room.id, session);
+    } else {
+      session.hostId = room.hostId;
+      session.config = mergedConfig;
+      session.updatedAt = this.now();
+    }
+
+    this.syncPlayers(session, room.players);
+    this.updateScoreboard(session);
+    return session;
+  }
+
+  private syncPlayers(session: GameSession, players: PlayerState[]) {
+    const existingIds = new Set(session.players.keys());
+    const ordered = [...players].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+
+    ordered.forEach((player, index) => {
+      const record: GamePlayer = {
+        id: player.id,
+        displayName: player.displayName ?? player.nickname ?? `Player ${index + 1}`,
+        avatarUrl: player.avatarUrl ?? null,
+        order: player.position ?? index
+      };
+      session.players.set(player.id, record);
+      existingIds.delete(player.id);
+    });
+
+    existingIds.forEach((id) => session.players.delete(id));
+  }
+
+  private async buildRoundAssignments(session: GameSession, room: Room, roundNumber: number) {
+    const cards = await this.cardProvider({
+      room,
+      roundNumber,
+      playerCount: session.players.size,
+      locale: session.config.locale
+    });
+
+    const shuffledPlayers = shuffle([...session.players.values()]);
+    const assignments: RoundAssignmentInternal[] = [];
+
+    shuffledPlayers.forEach((player, index) => {
+      const card = cards[index];
+      assignments.push({ playerId: player.id, card });
+    });
+
+    return assignments;
+  }
+
+  private scheduleAnswerDeadline(session: GameSession, round: RoundInternal) {
+    this.clearTimer(session);
+    const now = this.now();
+    const delay = Math.max(0, round.answerDeadline - now);
+    session.timer = setTimeout(() => {
+      try {
+        const current = this.ensureActiveRound(session);
+        if (current.roundNumber === round.roundNumber && current.phase === 'answer') {
+          this.transitionToReview(session);
+        }
+      } catch (error) {
+        if (process.env.NODE_ENV !== 'production') {
+          console.error('[GameManager] answer deadline handler failed', error);
+        }
+      }
+    }, delay);
+  }
+
+  private transitionToReview(session: GameSession) {
+    const round = this.ensureActiveRound(session);
+    if (round.phase !== 'answer') {
+      return;
+    }
+
+    const now = this.now();
+    round.phase = 'review';
+    round.reviewDeadline = now + session.config.reviewDurationSec * 1000;
+    round.reviewAssignments = this.distributeAnswers(session, round);
+    session.phase = 'reviewPhase';
+    session.updatedAt = now;
+    this.clearTimer(session);
+
+    const snapshot = this.toRoundSnapshot(round);
+    const scoreboard = this.getScoreboardArray(session);
+
+    this.emit('round:review', {
+      roomId: session.roomId,
+      round: snapshot,
+      scoreboard,
+      assignments: round.reviewAssignments,
+      deadline: round.reviewDeadline ? toIso(round.reviewDeadline) : undefined
+    });
+  }
+
+  private finalizeRound(session: GameSession) {
+    const round = this.ensureActiveRound(session);
+    if (round.phase === 'results' || round.phase === 'complete') {
+      return;
+    }
+
+    this.recalculateRoundScores(session, round);
+
+    round.phase = 'results';
+    round.completedAt = this.now();
+    session.phase = 'resultsPhase';
+    session.updatedAt = round.completedAt;
+    this.clearTimer(session);
+
+    const snapshot = this.toRoundSnapshot(round);
+    const scoreboard = this.getScoreboardArray(session);
+
+    this.emit('round:results', {
+      roomId: session.roomId,
+      round: snapshot,
+      scoreboard,
+      roundScoreboard: round.scores
+    });
+  }
+
+  private recalculateRoundScores(session: GameSession, round: RoundInternal) {
+  const scoreByPlayer = new Map<string, GameRoundScore>();
+
+    const answersByPlayer = new Map(round.answers.map((answer) => [answer.playerId, answer] as const));
+
+    for (const assignment of round.assignments) {
+      const answer = answersByPlayer.get(assignment.playerId);
+      const ratings = round.ratings.filter((rating) => rating.answerId === answer?.id);
+
+      const averageJustice = ratings.length
+        ? ratings.reduce((sum, item) => sum + item.justice, 0) / ratings.length
+        : 0;
+      const averageResponsibility = ratings.length
+        ? ratings.reduce((sum, item) => sum + item.responsibility, 0) / ratings.length
+        : 0;
+
+      const justiceScore = averageJustice * assignment.card.justice;
+      const responsibilityScore = averageResponsibility * assignment.card.responsibility;
+      const totalPoints = justiceScore + responsibilityScore;
+
+      scoreByPlayer.set(assignment.playerId, {
+        roundNumber: round.roundNumber,
+        playerId: assignment.playerId,
+        cardId: assignment.card.id,
+        cardJustice: assignment.card.justice,
+        cardResponsibility: assignment.card.responsibility,
+        averageJustice,
+        averageResponsibility,
+        justiceScore,
+        responsibilityScore,
+        totalPoints,
+        ratingsCount: ratings.length
+      });
+    }
+
+    round.scores = [...scoreByPlayer.values()];
+    this.updateScoreboard(session);
+  }
+
+  private updateScoreboard(session: GameSession) {
+    const rounds: RoundInternal[] = [];
+    rounds.push(...session.completedRounds);
+    if (session.currentRound && (session.currentRound.phase === 'results' || session.currentRound.phase === 'complete')) {
+      rounds.push(session.currentRound);
+    }
+
+    const accumulators = new Map<string, ScoreAccumulator>();
+
+    for (const player of session.players.values()) {
+      accumulators.set(player.id, {
+        playerId: player.id,
+        displayName: player.displayName,
+        avatarUrl: player.avatarUrl ?? null,
+        totalPoints: 0,
+        justiceTotal: 0,
+        responsibilityTotal: 0,
+        rounds: []
+      });
+    }
+
+    for (const round of rounds) {
+      for (const score of round.scores) {
+        const accumulator = accumulators.get(score.playerId);
+        if (!accumulator) {
+          continue;
+        }
+        accumulator.totalPoints += score.totalPoints;
+        accumulator.justiceTotal += score.justiceScore;
+        accumulator.responsibilityTotal += score.responsibilityScore;
+        accumulator.rounds = [...accumulator.rounds.filter((item) => item.roundNumber !== score.roundNumber), score];
+      }
+    }
+
+    session.scoreboard = accumulators;
+  }
+
+  private finalizeGame(session: GameSession) {
+    const scoreboard = this.getScoreboardArray(session);
+    const rounds = [...session.completedRounds];
+    if (session.currentRound && session.currentRound.phase === 'results') {
+      rounds.push(session.currentRound);
+    }
+
+    const titles = this.determineTitles(scoreboard);
+    session.phase = 'finalPhase';
+    session.updatedAt = this.now();
+    session.finalResults = {
+      roomId: session.roomId,
+      scoreboard,
+      titles,
+      rounds: rounds.map((round) => this.toRoundSnapshot(round))
+    };
+
+    this.emit('game:finalResults', {
+      roomId: session.roomId,
+      results: session.finalResults
+    });
+  }
+
+  private determineTitles(scoreboard: GameScoreboardEntry[]): GamePlayerTitle[] {
+  const titles: GamePlayerTitle[] = [];
+    if (scoreboard.length === 0) {
+      return titles;
+    }
+
+    const maxJustice = Math.max(...scoreboard.map((item) => item.justiceTotal));
+    const maxResponsibility = Math.max(...scoreboard.map((item) => item.responsibilityTotal));
+    const maxTotal = Math.max(...scoreboard.map((item) => item.totalPoints));
+
+    scoreboard
+      .filter((item) => item.justiceTotal === maxJustice)
+      .forEach((item) => titles.push({ type: 'most-just', playerId: item.playerId, value: item.justiceTotal }));
+
+    scoreboard
+      .filter((item) => item.responsibilityTotal === maxResponsibility)
+      .forEach((item) =>
+        titles.push({ type: 'most-responsible', playerId: item.playerId, value: item.responsibilityTotal })
+      );
+
+    scoreboard
+      .filter((item) => item.totalPoints === maxTotal)
+      .forEach((item) => titles.push({ type: 'best-answer', playerId: item.playerId, value: item.totalPoints }));
+
+    return titles;
+  }
+
+  private distributeAnswers(session: GameSession, round: RoundInternal): RoundReviewAssignmentInternal[] {
+    const assignments: RoundReviewAssignmentInternal[] = [];
+    if (round.answers.length === 0) {
+      return assignments;
+    }
+
+    const answersPool = shuffle([...round.answers]);
+    const players = shuffle([...session.players.values()]);
+
+    const answerById = new Map(answersPool.map((answer) => [answer.id, answer] as const));
+
+    players.forEach((player) => {
+      const candidateIndex = answersPool.findIndex((answer) => answer.playerId !== player.id);
+      let assigned: RoundAnswerInternal | undefined;
+
+      if (candidateIndex >= 0) {
+        assigned = answersPool.splice(candidateIndex, 1)[0];
+      } else if (answersPool.length > 0) {
+        assigned = answersPool.shift();
+      } else {
+        assigned = round.answers.find((answer) => answer.playerId !== player.id);
+      }
+
+      if (!assigned) {
+        return;
+      }
+
+      assignments.push({
+        id: randomUUID(),
+        reviewerId: player.id,
+        answerId: assigned.id,
+        roundNumber: round.roundNumber,
+        cardId: assigned.cardId,
+        assignedAt: this.now()
+      });
+
+      if (!answerById.has(assigned.id)) {
+        answerById.set(assigned.id, assigned);
+      }
+    });
+
+    if (assignments.length < session.players.size && round.answers.length > 0) {
+      const remainingPlayers = [...session.players.keys()].filter(
+        (playerId) => !assignments.some((assignment) => assignment.reviewerId === playerId)
+      );
+      const answers = [...answerById.values()];
+      remainingPlayers.forEach((playerId, index) => {
+        const answer = answers[index % answers.length];
+        if (!answer || answer.playerId === playerId) {
+          return;
+        }
+        assignments.push({
+          id: randomUUID(),
+          reviewerId: playerId,
+          answerId: answer.id,
+          roundNumber: round.roundNumber,
+          cardId: answer.cardId,
+          assignedAt: this.now()
+        });
+      });
+    }
+
+    return assignments;
+  }
+
+  private getScoreboardArray(session: GameSession): GameScoreboardEntry[] {
+    return [...session.scoreboard.values()].sort((a, b) => {
+      if (b.totalPoints !== a.totalPoints) {
+        return b.totalPoints - a.totalPoints;
+      }
+      if (b.justiceTotal !== a.justiceTotal) {
+        return b.justiceTotal - a.justiceTotal;
+      }
+      return b.responsibilityTotal - a.responsibilityTotal;
+    });
+  }
+
+  private ensureActiveRound(session: GameSession): RoundInternal {
+    if (!session.currentRound) {
+      throw Object.assign(new Error('round_not_active'), { code: 'round_not_active' });
+    }
+    return session.currentRound;
+  }
+
+  private getSession(roomId: string): GameSession {
+    const session = this.sessions.get(roomId);
+    if (!session) {
+      throw Object.assign(new Error('game_not_started'), { code: 'game_not_started' });
+    }
+    return session;
+  }
+
+  private toRoundSnapshot(round: RoundInternal): GameRoundSnapshot {
+    return {
+      roundNumber: round.roundNumber,
+      phase: round.phase,
+      startedAt: toIso(round.startedAt),
+      answerDeadline: toIso(round.answerDeadline),
+      reviewDeadline: round.reviewDeadline ? toIso(round.reviewDeadline) : undefined,
+      completedAt: round.completedAt ? toIso(round.completedAt) : undefined,
+      assignments: round.assignments.map((item) => ({ playerId: item.playerId, card: item.card })),
+      answers: round.answers.map((item) => ({
+        id: item.id,
+        roundNumber: item.roundNumber,
+        playerId: item.playerId,
+        cardId: item.cardId,
+        text: item.text,
+        submittedAt: toIso(item.submittedAt)
+      })),
+      reviewAssignments: round.reviewAssignments.map((item) => ({
+        id: item.id,
+        reviewerId: item.reviewerId,
+        answerId: item.answerId,
+        roundNumber: item.roundNumber,
+        cardId: item.cardId
+      })),
+      ratings: round.ratings.map((item) => ({
+        id: item.id,
+        roundNumber: item.roundNumber,
+        answerId: item.answerId,
+        reviewerId: item.reviewerId,
+        justice: item.justice,
+        responsibility: item.responsibility,
+        submittedAt: item.submittedAt,
+        updatedAt: item.updatedAt,
+        appealedBy: item.appealedBy,
+        appealReason: item.appealReason
+      })),
+      scores: round.scores
+    };
+  }
+
+  private toGameState(session: GameSession): GameFlowState {
+    return {
+      roomId: session.roomId,
+      hostId: session.hostId,
+      phase: session.phase,
+      config: session.config,
+      currentRound: session.currentRound ? this.toRoundSnapshot(session.currentRound) : null,
+      completedRounds: session.completedRounds.map((round) => this.toRoundSnapshot(round)),
+      scoreboard: this.getScoreboardArray(session),
+      finalResults: session.finalResults,
+      startedAt: session.startedAt ? toIso(session.startedAt) : toIso(session.updatedAt),
+      updatedAt: toIso(session.updatedAt)
+    };
+  }
+
+  private findRoundByNumber(session: GameSession, roundNumber: number): RoundInternal | null {
+    if (session.currentRound?.roundNumber === roundNumber) {
+      return session.currentRound;
+    }
+    return session.completedRounds.find((round) => round.roundNumber === roundNumber) ?? null;
+  }
+
+  private clearTimer(session: GameSession) {
+    if (session.timer) {
+      clearTimeout(session.timer);
+      session.timer = null;
+    }
+  }
+}

@@ -4,17 +4,23 @@ import { useRouter } from 'next/router';
 import { useTranslation } from 'next-i18next';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import type {
+  AnswerSubmittedPayload,
   PlayerState,
   RoomConfigChangedPayload,
   RoomConfigPatch,
   RoomDeletedPayload,
-  RoomStatePayload
+  RoomStatePayload,
+  RoundVoteValue,
+  VotesUpdatedPayload
 } from '@fairpath/shared';
 import { Lobby } from '../../components/Lobby';
 import { RoomOverview } from '../../components/RoomOverview';
 import { TimelinePanel } from '../../components/TimelinePanel';
+import { GameView } from '../../components/GameView';
 import { RoomSettingsModal, type RoomSettingsValues } from '../../components/RoomSettingsModal';
 import { useRoomState } from '../../lib/useRoomState';
+import { useRoundState } from '../../lib/useRoundState';
+import { useGameSession } from '../../lib/useGameSession';
 import { socketClient, syncSocketUserId, getSocketUserId } from '../../lib/socket';
 
 const BACKEND_BASE = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
@@ -24,6 +30,7 @@ const DEFAULT_ROOM_SETTINGS: RoomSettingsValues = {
   minPlayers: 1,
   maxPlayers: 6,
   roundLimit: 6,
+  collectTimerSec: 120,
   turnTimerSec: 120,
   voteTimerSec: 60,
   readyTimerSec: 60,
@@ -69,7 +76,7 @@ function openGameWindow(roomId: string) {
     return;
   }
 
-  const url = `/play/${roomId}`;
+  const url = `/game/${roomId}`;
   window.open(url, '_blank', 'noopener,noreferrer');
 }
 
@@ -79,6 +86,7 @@ function mapValuesToPatch(values: RoomSettingsValues): RoomConfigPatch {
     minPlayers: values.minPlayers,
     maxPlayers: values.maxPlayers,
     roundLimit: values.roundLimit,
+    collectTimerSec: values.collectTimerSec,
     turnTimerSec: values.turnTimerSec,
     voteTimerSec: values.voteTimerSec,
     readyTimerSec: values.readyTimerSec,
@@ -97,8 +105,19 @@ export default function GameRoomPage() {
 
   const { state, reversedTimeline, loading, error, deletion, deleted } = useRoomState(roomId);
   const room = state?.room ?? null;
+  const {
+    state: roundState,
+    loading: roundLoading,
+    error: roundError
+  } = useRoundState(roomId);
+  const {
+    state: gameState,
+    loading: gameLoading,
+    error: gameError
+  } = useGameSession(roomId);
 
   const players = useMemo<PlayerState[]>(() => room?.players ?? [], [room]);
+  const spectators = useMemo<PlayerState[]>(() => room?.spectators ?? [], [room]);
   const activePlayers = useMemo(() => players.filter((player) => player.status !== 'LEFT'), [players]);
 
   const [viewerUserId, setViewerUserId] = useState<string | null>(null);
@@ -113,6 +132,21 @@ export default function GameRoomPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [configUpdating, setConfigUpdating] = useState(false);
   const [configError, setConfigError] = useState<string | null>(null);
+  const [endPending, setEndPending] = useState(false);
+  const [endError, setEndError] = useState<string | null>(null);
+  const [answerStatus, setAnswerStatus] = useState<{ isPending: boolean; error: string | null }>(() => ({
+    isPending: false,
+    error: null
+  }));
+  const [voteStatus, setVoteStatus] = useState<{
+    isPending: boolean;
+    error: string | null;
+    answeringId: string | null;
+  }>(() => ({
+    isPending: false,
+    error: null,
+    answeringId: null
+  }));
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -193,15 +227,22 @@ export default function GameRoomPage() {
 
   const resolvedUserId = viewerUserId ?? socketIdentity ?? undefined;
 
+  useEffect(() => {
+    setAnswerStatus({ isPending: false, error: null });
+    setVoteStatus({ isPending: false, error: null, answeringId: null });
+  }, [roundState?.roundId]);
+
   const self = useMemo(() => {
     if (!resolvedUserId) {
       return null;
     }
 
     return (
-      players.find((player) => player.userId === resolvedUserId || player.id === resolvedUserId) ?? null
+      players.find((player) => player.userId === resolvedUserId || player.id === resolvedUserId) ??
+      spectators.find((spectator) => spectator.userId === resolvedUserId || spectator.id === resolvedUserId) ??
+      null
     );
-  }, [players, resolvedUserId]);
+  }, [players, spectators, resolvedUserId]);
 
   const hostPlayer = useMemo(
     () =>
@@ -214,6 +255,8 @@ export default function GameRoomPage() {
   const isHost = Boolean(
     (resolvedUserId && room?.hostId && room.hostId === resolvedUserId) || self?.role === 'HOST' || self?.isHost
   );
+  const isSpectator = self?.role === 'SPECTATOR';
+  const canEndRoom = Boolean(isHost && room && room.status !== 'FINISHED');
 
   const isLobbyPhase = room?.status === 'LOBBY' || room?.phase === 'LOBBY';
   const readyThreshold = room?.readyThreshold ?? room?.config?.minPlayers ?? null;
@@ -221,7 +264,7 @@ export default function GameRoomPage() {
   const allowSoloStart = activePlayers.length <= 1;
   const notEnoughReady = readyThreshold != null && readyCount < readyThreshold && !allowSoloStart;
 
-  const readyDisabled = !roomId || loading || !isLobbyPhase || deletePending || readyPending;
+  const readyDisabled = !roomId || loading || !isLobbyPhase || deletePending || readyPending || isSpectator;
   const hostLobbyActionsEnabled = Boolean(isHost && isLobbyPhase);
   const startDisabled =
     !roomId || !hostLobbyActionsEnabled || notEnoughReady || deletePending || startPending || activePlayers.length === 0;
@@ -237,6 +280,7 @@ export default function GameRoomPage() {
       minPlayers: config.minPlayers ?? DEFAULT_ROOM_SETTINGS.minPlayers,
       maxPlayers: config.maxPlayers ?? DEFAULT_ROOM_SETTINGS.maxPlayers,
       roundLimit: config.roundLimit ?? room.roundLimit ?? DEFAULT_ROOM_SETTINGS.roundLimit,
+      collectTimerSec: config.collectTimerSec ?? DEFAULT_ROOM_SETTINGS.collectTimerSec,
       turnTimerSec: config.turnTimerSec ?? DEFAULT_ROOM_SETTINGS.turnTimerSec,
       voteTimerSec: config.voteTimerSec ?? DEFAULT_ROOM_SETTINGS.voteTimerSec,
       readyTimerSec: config.readyTimerSec ?? DEFAULT_ROOM_SETTINGS.readyTimerSec,
@@ -248,7 +292,7 @@ export default function GameRoomPage() {
   }, [room]);
 
   const handleToggleReady = useCallback(() => {
-    if (!roomId || !self || readyPending) {
+    if (!roomId || !self || self.role === 'SPECTATOR' || readyPending) {
       return;
     }
 
@@ -331,9 +375,127 @@ export default function GameRoomPage() {
     void handleConfigUpdate({ botEnabled: !room.config?.botEnabled });
   }, [handleConfigUpdate, room]);
 
+  const handleEndRoom = useCallback(async () => {
+    if (!roomId || !isHost || endPending) {
+      return;
+    }
+
+    setEndPending(true);
+    setEndError(null);
+
+    try {
+      if (typeof window === 'undefined') {
+        setEndError(t('rooms.errors.endFailed'));
+        return;
+      }
+
+      const token = window.localStorage.getItem('accessToken');
+      if (!token) {
+        setEndError(t('rooms.errors.authRequiredManage'));
+        return;
+      }
+
+      const response = await fetch(`${BACKEND_BASE}/api/rooms/${roomId}/end`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        const json = await response.json().catch(() => ({} as { error?: string; message?: string }));
+        const message = json.error ?? json.message ?? t('rooms.errors.endFailed');
+        setEndError(message);
+      }
+    } catch (err) {
+      setEndError(t('rooms.errors.generic', { message: String(err) }));
+    } finally {
+      setEndPending(false);
+    }
+  }, [roomId, isHost, endPending, t]);
+
+  const handleSubmitAnswer = useCallback(
+    async (text: string) => {
+      if (!room || !roundState || !self) {
+        return;
+      }
+
+      setAnswerStatus({ isPending: true, error: null });
+
+      await new Promise<void>((resolve) => {
+        socketClient.emit(
+          'answer:submit',
+          {
+            roomId: room.id,
+            roundId: roundState.roundId,
+            playerId: self.id,
+            text
+          },
+          (ack: SocketAck<AnswerSubmittedPayload>) => {
+            if (!ack || !ack.ok) {
+              const message =
+                ack?.error?.message ??
+                ack?.error?.code ??
+                t('rooms.errors.generic', { message: 'answer_submit_failed' });
+              setAnswerStatus({ isPending: false, error: message });
+            } else {
+              setAnswerStatus({ isPending: false, error: null });
+            }
+            resolve();
+          }
+        );
+      });
+    },
+    [room, roundState, self, t]
+  );
+
+  const handleSubmitVote = useCallback(
+    async (answerId: string, value: RoundVoteValue) => {
+      if (!room || !roundState || !self) {
+        return;
+      }
+
+      setVoteStatus({ isPending: true, error: null, answeringId: answerId });
+
+      await new Promise<void>((resolve) => {
+        socketClient.emit(
+          'vote:submit',
+          {
+            roomId: room.id,
+            roundId: roundState.roundId,
+            playerId: self.id,
+            answerId,
+            value
+          },
+          (ack: SocketAck<VotesUpdatedPayload>) => {
+            if (!ack || !ack.ok) {
+              const message =
+                ack?.error?.message ??
+                ack?.error?.code ??
+                t('rooms.errors.generic', { message: 'vote_submit_failed' });
+              setVoteStatus({ isPending: false, error: message, answeringId: answerId });
+            } else {
+              setVoteStatus({ isPending: false, error: null, answeringId: null });
+            }
+            resolve();
+          }
+        );
+      });
+    },
+    [room, roundState, self, t]
+  );
+
   const handleDeleteRoom = useCallback(() => {
     if (!roomId || deletePending) {
       return;
+    }
+
+    if (typeof window !== 'undefined') {
+      const confirmed = window.confirm(t('rooms.confirmations.delete'));
+      if (!confirmed) {
+        return;
+      }
     }
 
     setDeletePending(true);
@@ -362,10 +524,19 @@ export default function GameRoomPage() {
     return () => clearTimeout(redirect);
   }, [deleted, deletePending, router]);
 
+  useEffect(() => {
+    if (room?.status === 'FINISHED') {
+      setEndPending(false);
+      setEndError(null);
+    }
+  }, [room?.status]);
+
   const hostName = hostPlayer?.displayName ?? null;
   const timelineEvents = reversedTimeline ?? [];
+  const timelineLoading = loading || roundLoading || gameLoading;
 
-  const alertMessages = [readyError, startError, deleteError].filter(Boolean) as string[];
+  const alertMessages = [readyError, startError, deleteError, roundError, gameError, endError]
+    .filter(Boolean) as string[];
   const showEmptyState = !room && !loading && !deleted;
 
   return (
@@ -413,45 +584,77 @@ export default function GameRoomPage() {
           <p className="text-sm text-slate-400">{t('rooms.loading.connecting')}</p>
         ) : null}
 
+        {room && room.status !== 'LOBBY' && (roundLoading || gameLoading) ? (
+          <p className="text-sm text-slate-400">{t('game.status.loading')}</p>
+        ) : null}
+
         {showEmptyState ? (
           <p className="text-sm text-slate-400">{t('rooms.errors.notFound')}</p>
         ) : null}
 
         {room ? (
-          <section className="grid gap-6 lg:grid-cols-[2fr,1fr]">
-            <div className="space-y-6">
-              <Lobby
-                players={players}
-                roomCode={room.code}
-                self={self ?? undefined}
-                onToggleReady={self ? handleToggleReady : undefined}
-                readyDisabled={readyDisabled}
-                hostActionsEnabled={hostLobbyActionsEnabled}
-                onStart={hostLobbyActionsEnabled ? handleStart : undefined}
-                startDisabled={startDisabled}
-                onToggleBot={hostLobbyActionsEnabled ? handleToggleBot : undefined}
+          room.status === 'LOBBY' ? (
+            <section className="grid gap-6 lg:grid-cols-[2fr,1fr]">
+              <div className="space-y-6">
+                <Lobby
+                  players={players}
+                  spectators={spectators}
+                  roomCode={room.code}
+                  self={self ?? undefined}
+                  isSpectator={isSpectator}
+                  onToggleReady={self ? handleToggleReady : undefined}
+                  readyDisabled={readyDisabled}
+                  hostActionsEnabled={hostLobbyActionsEnabled}
+                  onStart={hostLobbyActionsEnabled ? handleStart : undefined}
+                  startDisabled={startDisabled}
+                  onToggleBot={hostLobbyActionsEnabled ? handleToggleBot : undefined}
+                  botEnabled={Boolean(room.config?.botEnabled)}
+                  configUpdating={configUpdating}
+                  readyThreshold={readyThreshold}
+                  onDeleteRoom={isHost ? handleDeleteRoom : undefined}
+                  deleteDisabled={deletePending}
+                  deleting={deletePending}
+                  onEndRoom={canEndRoom ? handleEndRoom : undefined}
+                  endDisabled={endPending || deletePending}
+                  ending={endPending}
+                  onOpenSettings={isHost ? () => setSettingsOpen(true) : undefined}
+                  settingsDisabled={configUpdating}
+                />
+
+                <TimelinePanel events={timelineEvents} loading={loading} />
+              </div>
+
+              <RoomOverview
+                hostName={hostName}
+                status={room.status}
+                phase={room.phase}
+                timers={state?.timers ?? {}}
+                timeline={timelineEvents}
                 botEnabled={Boolean(room.config?.botEnabled)}
-                configUpdating={configUpdating}
-                readyThreshold={readyThreshold}
-                onDeleteRoom={isHost ? handleDeleteRoom : undefined}
-                deleteDisabled={deletePending}
-                deleting={deletePending}
-                onOpenSettings={isHost ? () => setSettingsOpen(true) : undefined}
-                settingsDisabled={configUpdating}
               />
-
-              <TimelinePanel events={timelineEvents} loading={loading} />
-            </div>
-
-            <RoomOverview
-              hostName={hostName}
-              status={room.status}
-              phase={room.phase}
-              timers={state?.timers ?? {}}
+            </section>
+          ) : (
+            <GameView
+              room={room}
+              round={roundState}
+              game={gameState}
+              players={players}
+              spectators={spectators}
+              self={self ?? null}
               timeline={timelineEvents}
-              botEnabled={Boolean(room.config?.botEnabled)}
+              timelineLoading={timelineLoading}
+              answerStatus={answerStatus}
+              voteStatus={voteStatus}
+              onSubmitAnswer={handleSubmitAnswer}
+              onSubmitVote={handleSubmitVote}
+              isHost={isHost}
+              onEndRoom={canEndRoom ? handleEndRoom : undefined}
+              endStatus={{ isPending: endPending, error: endError }}
+              onDeleteRoom={isHost ? handleDeleteRoom : undefined}
+              deletePending={deletePending}
+              deleteDisabled={deletePending || endPending}
             />
-          </section>
+          )
         ) : null}
       </main>
 

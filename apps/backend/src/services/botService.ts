@@ -8,6 +8,8 @@ const BOT_EMAIL = 'fairbot@system.local';
 const BOT_NICKNAME = 'fairbot';
 const BOT_PASSWORD = process.env.BOT_USER_SEED_PASSWORD ?? 'play-fair';
 const SALT_ROUNDS = Number(process.env.SALT_ROUNDS ?? 10);
+const BOT_SCORE_MIN = 1;
+const BOT_SCORE_MAX = 5;
 
 export async function ensureBotUser(): Promise<void> {
   await prisma.user.upsert({
@@ -26,37 +28,15 @@ export async function ensureBotUser(): Promise<void> {
   });
 }
 
-export function generateBotAnswer(state: RoundState): string {
-  const category = state.scenario.category ?? 'RESPONSIBILITY';
-  const promptSnippet = state.scenario.prompt.replace(/\s+/g, ' ').trim().slice(0, 140);
-  const templates: Record<string, string[]> = {
-    HONESTY: [
-      'Я выбираю действовать честно и открыто, чтобы сохранить доверие команды.',
-      'Лучший путь — рассказать правду и обсудить ситуацию честно.'
-    ],
-    FAIRNESS: [
-      'Считаю важным найти решение, которое будет справедливым для всех участников.',
-      'Я бы решил вопрос так, чтобы каждый получил то, что заслуживает.'
-    ],
-    RESPONSIBILITY: [
-      'Беру ответственность на себя и поступаю так, чтобы показать хороший пример.',
-      'Я предлагаю решение, которое помогает команде и учитывает последствия.'
-    ]
-  };
-
-  const options = templates[category] ?? templates.RESPONSIBILITY;
-  const intro = options[Math.floor(Math.random() * options.length)];
-  const addition = promptSnippet.length > 0 ? ` Основа решения — ситуация: "${promptSnippet}".` : '';
-
-  return `${intro}${addition}`;
+export function generateBotAnswer(_state: RoundState): string {
+  return 'Read';
 }
 
 export function pickBotVoteValue(answerAuthorId: string, botPlayerId: string): RoundVoteValue {
   if (answerAuthorId === botPlayerId) {
     return 'NEUTRAL';
   }
-  const values: RoundVoteValue[] = ['APPROVE', 'APPROVE', 'NEUTRAL', 'REJECT'];
-  return values[Math.floor(Math.random() * values.length)];
+  return 'APPROVE';
 }
 
 export function generateBotVoteComment(value: RoundVoteValue, scenario: RoundScenario): string | null {
@@ -68,4 +48,11 @@ export function generateBotVoteComment(value: RoundVoteValue, scenario: RoundSce
     default:
       return null;
   }
+}
+
+export function generateBotVoteWeight(): number {
+  const min = Math.max(1, BOT_SCORE_MIN);
+  const max = Math.max(min, BOT_SCORE_MAX);
+  const range = max - min + 1;
+  return Math.floor(Math.random() * range) + min;
 }

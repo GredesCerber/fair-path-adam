@@ -14,7 +14,7 @@ type SocketAckError = { ok: false; error: { code: string; message?: string } };
 type SocketAck<T> = SocketAckSuccess<T> | SocketAckError | undefined;
 
 function isRoomStateAck(ack: SocketAck<unknown>): ack is SocketAckSuccess<RoomStatePayload> {
-  return ack.ok === true;
+  return Boolean(ack && ack.ok === true);
 }
 
 export function useRoomState(roomId?: string | null) {
@@ -39,6 +39,22 @@ export function useRoomState(roomId?: string | null) {
     setLoading(true);
     setError(null);
     setDeletion(null);
+
+    const resolveJoinErrorMessage = (error?: { code?: string; message?: string }) => {
+      if (!error) {
+        return t('rooms.errors.joinFailed');
+      }
+
+      const candidates = [error.message, error.code].filter((value): value is string => Boolean(value));
+      for (const key of candidates) {
+        const translation = t(`rooms.errors.${key}`);
+        if (translation !== `rooms.errors.${key}`) {
+          return translation;
+        }
+      }
+
+      return error.message ?? t('rooms.errors.joinFailed');
+    };
 
     const applyRoomState = (payload: RoomStatePayload | SyncBundlePayload) => {
       const normalized = normalizeRoomStatePayload(payload);
@@ -107,7 +123,7 @@ export function useRoomState(roomId?: string | null) {
           return;
         }
         setLoading(false);
-        setError(ack?.error?.message ?? t('rooms.errors.joinFailed'));
+        setError(resolveJoinErrorMessage(ack?.error));
       });
 
       socketClient.emit('sync:request', { roomId: targetRoomId }, (ack: SocketAck<SyncBundlePayload>) => {

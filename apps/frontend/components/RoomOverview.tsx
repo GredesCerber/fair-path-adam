@@ -21,14 +21,26 @@ export function RoomOverview({ hostName, status, phase, timers, timeline, botEna
   const statusLabel = formatStatus(status ?? 'LOBBY', translate);
   const phaseLabel = formatPhase(phase ?? 'LOBBY', translate);
 
-  const readyTimer = timers.ready ? renderTimer(translate('roomOverview.timers.ready', 'Ready'), timers.ready, locale) : null;
-  const turnTimer = timers.turn ? renderTimer(translate('roomOverview.timers.turn', 'Turn'), timers.turn, locale) : null;
-  const voteTimer = timers.vote ? renderTimer(translate('roomOverview.timers.vote', 'Vote'), timers.vote, locale) : null;
+  const timerConfigs: Array<{ key: keyof RoomTimerState; labelKey: string; fallback: string }> = [
+    { key: 'ready', labelKey: 'roomOverview.timers.ready', fallback: 'Ready' },
+    { key: 'collect', labelKey: 'roomOverview.timers.collect', fallback: 'Collect' },
+    { key: 'showcase', labelKey: 'roomOverview.timers.showcase', fallback: 'Showcase' },
+    { key: 'vote', labelKey: 'roomOverview.timers.vote', fallback: 'Vote' },
+    { key: 'break', labelKey: 'roomOverview.timers.break', fallback: 'Break' }
+  ];
+
+  const timersList = timerConfigs
+    .map(({ key, labelKey, fallback }) => {
+      const timer = timers[key];
+      if (!timer) return null;
+  return renderTimer(translate(labelKey, fallback), timer, locale, labelKey);
+    })
+    .filter(Boolean);
 
   const latestTimeline = timeline.length > 0 ? timeline[0] : null;
 
   return (
-    <section className="grid gap-4 rounded-lg bg-slate-900/80 p-6 shadow-lg">
+    <section className="space-y-6 rounded-lg bg-slate-900/80 p-6 shadow-lg">
       <header className="flex flex-col gap-1">
         <h2 className="text-lg font-semibold text-slate-100">{translate('roomOverview.title', 'Room overview')}</h2>
         <p className="text-sm text-slate-400">
@@ -37,35 +49,83 @@ export function RoomOverview({ hostName, status, phase, timers, timeline, botEna
           {translate('roomOverview.phaseLabel', 'Phase:')}{' '}
           <span className="font-medium text-slate-200">{phaseLabel}</span>
         </p>
-        {hostName ? (
-          <p className="text-xs text-slate-500">{t('roomOverview.hostLabel', { name: hostName })}</p>
-        ) : null}
-        <p className={botEnabled ? 'text-xs text-emerald-400' : 'text-xs text-slate-500'}>
-          {botEnabled
-            ? translate('roomOverview.bot.enabled', 'FairBot is active for this room.')
-            : translate('roomOverview.bot.disabled', 'FairBot is currently disabled.')}
-        </p>
       </header>
 
-      <div className="grid gap-3 text-xs text-slate-300 sm:grid-cols-2">
-        {readyTimer}
-        {turnTimer}
-        {voteTimer}
-      </div>
+      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+        <div className="space-y-4">
+          <article className="rounded-md border border-slate-800 bg-slate-900/60 p-4 text-sm text-slate-200">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+              {translate('roomOverview.sectionStatus', 'What is happening')}
+            </h3>
+            <dl className="mt-3 space-y-2 text-xs text-slate-300">
+              <div className="flex items-center justify-between">
+                <dt>{translate('roomOverview.statusLabel', 'Status:')}</dt>
+                <dd className="font-medium text-slate-100">{statusLabel}</dd>
+              </div>
+              <div className="flex items-center justify-between">
+                <dt>{translate('roomOverview.phaseLabel', 'Phase:')}</dt>
+                <dd className="font-medium text-slate-100">{phaseLabel}</dd>
+              </div>
+              {hostName ? (
+                <div className="flex items-center justify-between">
+                  <dt>{translate('roomOverview.hostLabel', 'Host:')}</dt>
+                  <dd className="font-medium text-slate-100">{hostName}</dd>
+                </div>
+              ) : null}
+              <div className="flex items-center justify-between text-xs">
+                <dt>{translate('roomOverview.bot.label', 'FairBot')}</dt>
+                <dd className={botEnabled ? 'text-emerald-300' : 'text-slate-400'}>
+                  {botEnabled
+                    ? translate('roomOverview.bot.enabled', 'FairBot is active for this room.')
+                    : translate('roomOverview.bot.disabled', 'FairBot is currently disabled.')}
+                </dd>
+              </div>
+            </dl>
+          </article>
 
-      {latestTimeline ? (
-        <article className="rounded-md border border-slate-800 bg-slate-900/60 p-4 text-xs text-slate-200">
-          <h3 className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            {translate('roomOverview.timeline.latest', 'Latest event')}
-          </h3>
-          <p className="mt-1 font-medium">{formatEventType(latestTimeline.type, translate)}</p>
-          <p className="mt-1 text-slate-400">
-            {new Date(latestTimeline.createdAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
-          </p>
-        </article>
-      ) : (
-        <p className="text-xs text-slate-500">{translate('roomOverview.timeline.empty', 'No events yet — waiting for activity.')}</p>
-      )}
+          {timersList.length > 0 ? (
+            <div className="space-y-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                {translate('roomOverview.sectionTimers', 'Timers')}
+              </h3>
+              <div className="grid gap-3 text-xs text-slate-300 sm:grid-cols-2">
+                {timersList}
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        <aside className="space-y-3 text-xs text-slate-300">
+          <div className="rounded-md border border-slate-800 bg-slate-900/60 p-4">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              {translate('roomOverview.timeline.latest', 'Latest event')}
+            </h3>
+            {latestTimeline ? (
+              <div>
+                <p className="mt-2 font-medium text-slate-100">{formatEventType(latestTimeline.type, translate)}</p>
+                <p className="mt-1 text-slate-400">
+                  {new Date(latestTimeline.createdAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
+                </p>
+              </div>
+            ) : (
+              <p className="mt-2 text-slate-500">
+                {translate('roomOverview.timeline.empty', 'No events yet — waiting for activity.')}
+              </p>
+            )}
+          </div>
+
+          <div className="rounded-md border border-slate-800 bg-slate-900/60 p-4 text-slate-200">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              {translate('roomOverview.quickHelp.title', 'Quick tips')}
+            </h3>
+            <ul className="mt-2 space-y-2 text-slate-300">
+              <li>{translate('roomOverview.quickHelp.waiting', 'Mark yourself ready so the host can start sooner.')}</li>
+              <li>{translate('roomOverview.quickHelp.host', 'Hosts can review settings before starting via the “Settings” button.')}</li>
+              <li>{translate('roomOverview.quickHelp.share', 'Copy the room link from the browser bar and share it with friends.')}</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
     </section>
   );
 }
@@ -81,7 +141,7 @@ function resolveLocale(language: string) {
   }
 }
 
-function renderTimer(label: string, timer: { startedAt: string; expiresAt: string }, locale: string) {
+function renderTimer(label: string, timer: { startedAt: string; expiresAt: string }, locale: string, key?: string) {
   const started = new Date(timer.startedAt);
   const expires = new Date(timer.expiresAt);
   const totalMs = expires.getTime() - started.getTime();
@@ -89,7 +149,7 @@ function renderTimer(label: string, timer: { startedAt: string; expiresAt: strin
   const progress = Math.max(0, Math.min(100, 100 - (remainingMs / totalMs) * 100));
 
   return (
-    <div className="space-y-2 rounded-md border border-slate-800 bg-slate-900/60 p-3">
+    <div key={key} className="space-y-2 rounded-md border border-slate-800 bg-slate-900/60 p-3">
       <header className="flex items-center justify-between text-[11px] uppercase tracking-wide text-slate-500">
         <span>{label}</span>
         <span>{expires.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</span>

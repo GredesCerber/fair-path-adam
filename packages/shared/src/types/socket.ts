@@ -43,6 +43,20 @@ import type {
   OverrideTimerCommand,
   GameSyncRequest
 } from './rooms';
+import type {
+  GameFinalResultsEventPayload,
+  GameFlowStatePayload,
+  GameRatingAppealPayload,
+  GameRoundCollectingEventPayload,
+  GameRoundLifecycleEventPayload,
+  GameRoundResultsEventPayload,
+  GameRoundReviewEventPayload,
+  GameStartRoundCommand,
+  GameEndRoundCommand,
+  GameNextRoundCommand,
+  GameSubmitAnswerCommand,
+  GameSubmitRatingCommand
+} from './game';
 
 export interface ClientToServerEvents {
   'room:create': (payload: CreateRoomCommand, ack?: SocketAck<RoomStatePayload>) => void;
@@ -63,6 +77,13 @@ export interface ClientToServerEvents {
   'sync:request': (payload: SyncRequestPayload, ack?: SocketAck<SyncBundlePayload>) => void;
   'game:submit-choice': (payload: SubmitChoiceRequest, ack?: SocketAck<GameStatePayload>) => void;
   'game:sync': (payload: GameSyncRequest, ack?: SocketAck<GameStatePayload>) => void;
+  'game:startRound': (payload: GameStartRoundCommand, ack?: SocketAck<GameRoundLifecycleEventPayload>) => void;
+  'game:endRound': (payload: GameEndRoundCommand, ack?: SocketAck<GameRoundResultsEventPayload>) => void;
+  'game:nextRound': (payload: GameNextRoundCommand, ack?: SocketAck<GameRoundLifecycleEventPayload>) => void;
+  'game:submitAnswer': (payload: GameSubmitAnswerCommand, ack?: SocketAck<GameRoundLifecycleEventPayload>) => void;
+  'game:submitRating': (payload: GameSubmitRatingCommand, ack?: SocketAck<GameRoundLifecycleEventPayload>) => void;
+  'game:appeal': (payload: GameRatingAppealPayload, ack?: SocketAck<GameRoundResultsEventPayload>) => void;
+  'game:syncFlow': (payload: { roomId: string }, ack?: SocketAck<GameFlowStatePayload>) => void;
   'auth:refresh': (payload: AuthRefreshCommand, ack?: SocketAck) => void;
   'heartbeat:ping': (payload: { lastEventId?: string }, ack?: SocketAck<{ now: string; latencyMs?: number }>) => void;
 }
@@ -80,13 +101,18 @@ export interface ServerToClientEvents {
   'vote:updated': (payload: RoomVoteUpdatedPayload) => void;
   'game:score-applied': (payload: RoundScoredPayload) => void;
   'game:finished': (payload: GameFinishedPayload) => void;
+  'game:flowState': (payload: GameFlowStatePayload) => void;
   'round:phase-changed': (payload: RoundPhaseChangedEventPayload) => void;
   'round:answer-submitted': (payload: AnswerSubmittedPayload) => void;
   'round:votes-updated': (payload: VotesUpdatedPayload) => void;
-  'round:results': (payload: RoundResultsPayload) => void;
+  'round:start': (payload: GameRoundLifecycleEventPayload) => void;
+  'round:collecting': (payload: GameRoundCollectingEventPayload) => void;
+  'round:review': (payload: GameRoundReviewEventPayload) => void;
+  'round:results': (payload: RoundResultsPayload | GameRoundResultsEventPayload) => void;
   'round:next-host': (payload: RoundNextHostPayload) => void;
   'round:state': (payload: RoundState) => void;
   'game:state': (payload: GameStatePayload) => void;
+  'game:finalResults': (payload: GameFinalResultsEventPayload) => void;
   'system:notice': (payload: RoomConfigSnapshot) => void;
   error: (payload: SocketErrorPayload) => void;
 }

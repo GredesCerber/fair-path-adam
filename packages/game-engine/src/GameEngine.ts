@@ -105,7 +105,7 @@ export class GameEngine {
     if (tile.type === 'EVENT') {
       const card = this.drawCard();
       const baseState = context.state ?? this.state;
-      this.state = {
+      const scenarioState: GameState = {
         ...baseState,
         currentCard: card,
         lifecycle: {
@@ -119,13 +119,15 @@ export class GameEngine {
         }
       };
 
+      this.state = scenarioState;
+
       const answerContext = this.runContextHook('onAnswer', {
-        state: context.state ?? this.state,
+        state: scenarioState,
         player,
         card
       });
 
-      this.state = answerContext.state ?? this.state;
+      this.state = answerContext.state ?? scenarioState;
     } else {
       this.advanceTurn();
     }

@@ -38,7 +38,7 @@ export default function AdminCards() {
   const [filterCategory, setFilterCategory] = useState<string>('');
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const [formData, setFormData] = useState<CardFormData>({
+  const createInitialFormData = (): CardFormData => ({
     title: '',
     body: '',
     locale: 'ru',
@@ -51,6 +51,8 @@ export default function AdminCards() {
     impactResponsibility: 0,
     imageUrl: null,
   });
+
+  const [formData, setFormData] = useState<CardFormData>(() => createInitialFormData());
 
   useEffect(() => {
     loadCards();
@@ -171,22 +173,20 @@ export default function AdminCards() {
   }
 
   function resetForm() {
-    setFormData({
-      title: '',
-      body: '',
-      locale: 'ru',
-      category: 'HONESTY',
-      difficulty: 1,
-      tags: '',
-      pluginKey: null,
-      impactHonesty: 0,
-      impactFairness: 0,
-      impactResponsibility: 0,
-      imageUrl: null,
-    });
+    setFormData(createInitialFormData());
     setEditingCard(null);
     setShowForm(false);
   }
+
+  const handleToggleForm = () => {
+    if (showForm) {
+      resetForm();
+      return;
+    }
+    setEditingCard(null);
+    setFormData(createInitialFormData());
+    setShowForm(true);
+  };
 
   const filteredCards = cards.filter((card) => {
     if (filterLocale && card.locale !== filterLocale) return false;
@@ -194,313 +194,324 @@ export default function AdminCards() {
     return true;
   });
 
+  const panelClass = 'rounded-2xl border border-white/10 bg-white/5 p-6 shadow-xl backdrop-blur';
+  const inputClass = 'w-full rounded-xl border border-white/10 bg-slate-950/60 px-4 py-2 text-sm text-slate-100 placeholder-slate-400 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40';
+  const selectClass = `${inputClass} pr-10`;
+  const chipClass = 'inline-flex items-center gap-2 rounded-full border border-white/10 bg-slate-900/60 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-slate-200';
+  const primaryButton = 'inline-flex items-center justify-center rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-slate-950 transition-colors hover:bg-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40';
+  const secondaryButton = 'inline-flex items-center justify-center rounded-lg border border-white/10 bg-slate-900/60 px-4 py-2 text-sm font-semibold text-slate-200 transition-colors hover:border-sky-400 hover:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40';
+  const actionButton = 'inline-flex items-center justify-center rounded-lg px-3 py-1 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-sky-500/40';
+  const warningButton = `${actionButton} bg-amber-500 text-slate-950 hover:bg-amber-400`;
+  const dangerButton = `${actionButton} bg-rose-500 text-white hover:bg-rose-400`;
+  const successBanner = 'rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100';
+  const errorBanner = 'rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-100';
+  const subtleText = 'text-sm text-slate-300';
+
   return (
-    <div className="min-h-screen bg-gray-50 py-8">
-      <div className="max-w-6xl mx-auto px-4">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900">{t('admin.cards.title')}</h1>
-          <p className="text-gray-600 mt-2">{t('admin.cards.subtitle')}</p>
+    <div className="space-y-6 py-6">
+      <section className={`${panelClass} space-y-4`}>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-2">
+            <h1 className="text-3xl font-semibold text-white">{t('admin.cards.title')}</h1>
+            <p className={subtleText}>{t('admin.cards.subtitle')}</p>
+          </div>
+          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center sm:justify-end">
+            <button onClick={handleToggleForm} className={primaryButton}>
+              {showForm ? t('admin.cards.form.cancel') : t('admin.cards.actions.create')}
+            </button>
+            <select
+              value={filterLocale}
+              onChange={(event) => setFilterLocale(event.target.value)}
+              className={`${selectClass} min-w-[160px]`}
+            >
+              <option value="">
+                {t('admin.cards.list.filter.all')} ({t('admin.cards.form.locale')})
+              </option>
+              <option value="ru">ru</option>
+              <option value="kz">kz</option>
+            </select>
+            <select
+              value={filterCategory}
+              onChange={(event) => setFilterCategory(event.target.value)}
+              className={`${selectClass} min-w-[200px]`}
+            >
+              <option value="">
+                {t('admin.cards.list.filter.all')} ({t('admin.cards.form.category')})
+              </option>
+              <option value="HONESTY">{t('admin.cards.categories.HONESTY')}</option>
+              <option value="FAIRNESS">{t('admin.cards.categories.FAIRNESS')}</option>
+              <option value="RESPONSIBILITY">{t('admin.cards.categories.RESPONSIBILITY')}</option>
+            </select>
+          </div>
         </div>
 
-        {successMessage && (
-          <div className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg text-green-800">
-            {successMessage}
-          </div>
-        )}
+        {successMessage ? <div className={successBanner}>{successMessage}</div> : null}
+        {error ? <div className={errorBanner}>{error}</div> : null}
+      </section>
 
-        {error && (
-          <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-800">
-            {error}
-          </div>
-        )}
-
-        <div className="mb-6 flex gap-4 items-center">
-          <button
-            onClick={() => {
-              resetForm();
-              setShowForm(!showForm);
-            }}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
-          >
-            {showForm ? t('admin.cards.form.cancel') : t('admin.cards.actions.create')}
-          </button>
-
-          <select
-            value={filterLocale}
-            onChange={(e) => setFilterLocale(e.target.value)}
-            className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-          >
-            <option value="">{t('admin.cards.list.filter.all')} ({t('admin.cards.form.locale')})</option>
-            <option value="ru">ru</option>
-            <option value="kz">kz</option>
-          </select>
-
-          <select
-            value={filterCategory}
-            onChange={(e) => setFilterCategory(e.target.value)}
-            className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-          >
-            <option value="">{t('admin.cards.list.filter.all')} ({t('admin.cards.form.category')})</option>
-            <option value="HONESTY">{t('admin.cards.categories.HONESTY')}</option>
-            <option value="FAIRNESS">{t('admin.cards.categories.FAIRNESS')}</option>
-            <option value="RESPONSIBILITY">{t('admin.cards.categories.RESPONSIBILITY')}</option>
-          </select>
-        </div>
-
-        {showForm && (
-          <div className="mb-8 bg-white p-6 rounded-lg shadow-md">
-            <h2 className="text-xl font-bold mb-4">
+      {showForm ? (
+        <section className={`${panelClass} space-y-6`}>
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-semibold text-white">
               {editingCard ? t('admin.cards.form.update') : t('admin.cards.form.submit')}
             </h2>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    {t('admin.cards.form.title')}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.title}
-                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    {t('admin.cards.form.locale')}
-                  </label>
-                  <select
-                    value={formData.locale}
-                    onChange={(e) => setFormData({ ...formData, locale: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  >
-                    <option value="ru">ru</option>
-                    <option value="kz">kz</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    {t('admin.cards.form.category')}
-                  </label>
-                  <select
-                    value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  >
-                    <option value="HONESTY">{t('admin.cards.categories.HONESTY')}</option>
-                    <option value="FAIRNESS">{t('admin.cards.categories.FAIRNESS')}</option>
-                    <option value="RESPONSIBILITY">{t('admin.cards.categories.RESPONSIBILITY')}</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    {t('admin.cards.form.difficulty')}
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="5"
-                    value={formData.difficulty}
-                    onChange={(e) =>
-                      setFormData({ ...formData, difficulty: parseInt(e.target.value) })
-                    }
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('admin.cards.form.prompt')}
-                </label>
-                <textarea
-                  required
-                  rows={4}
-                  value={formData.body}
-                  onChange={(e) => setFormData({ ...formData, body: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('admin.cards.form.imageUrl')}
-                </label>
-                <input
-                  type="url"
-                  value={formData.imageUrl || ''}
-                  onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value || null })}
-                  placeholder={t('admin.cards.form.imageUrlPlaceholder')}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('admin.cards.form.tags')}
+            {editingCard ? (
+              <span className="text-xs uppercase tracking-wide text-slate-400">
+                ID: {editingCard.id}
+              </span>
+            ) : null}
+          </div>
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-slate-200">
+                  {t('admin.cards.form.title')}
                 </label>
                 <input
                   type="text"
-                  value={formData.tags}
-                  onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  required
+                  value={formData.title}
+                  onChange={(event) => setFormData({ ...formData, title: event.target.value })}
+                  className={inputClass}
                 />
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    {t('admin.cards.form.impact.honesty')}
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="10"
-                    value={formData.impactHonesty}
-                    onChange={(e) =>
-                      setFormData({ ...formData, impactHonesty: parseInt(e.target.value) })
-                    }
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    {t('admin.cards.form.impact.fairness')}
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="10"
-                    value={formData.impactFairness}
-                    onChange={(e) =>
-                      setFormData({ ...formData, impactFairness: parseInt(e.target.value) })
-                    }
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    {t('admin.cards.form.impact.responsibility')}
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="10"
-                    value={formData.impactResponsibility}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        impactResponsibility: parseInt(e.target.value),
-                      })
-                    }
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  />
-                </div>
-              </div>
-
-              <div className="flex gap-4">
-                <button
-                  type="submit"
-                  className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-slate-200">
+                  {t('admin.cards.form.locale')}
+                </label>
+                <select
+                  value={formData.locale}
+                  onChange={(event) => setFormData({ ...formData, locale: event.target.value })}
+                  className={selectClass}
                 >
-                  {editingCard ? t('admin.cards.form.update') : t('admin.cards.form.submit')}
-                </button>
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="px-6 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400 transition"
-                >
-                  {t('admin.cards.form.cancel')}
-                </button>
+                  <option value="ru">ru</option>
+                  <option value="kz">kz</option>
+                </select>
               </div>
-            </form>
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-slate-200">
+                  {t('admin.cards.form.category')}
+                </label>
+                <select
+                  value={formData.category}
+                  onChange={(event) => setFormData({ ...formData, category: event.target.value })}
+                  className={selectClass}
+                >
+                  <option value="HONESTY">{t('admin.cards.categories.HONESTY')}</option>
+                  <option value="FAIRNESS">{t('admin.cards.categories.FAIRNESS')}</option>
+                  <option value="RESPONSIBILITY">{t('admin.cards.categories.RESPONSIBILITY')}</option>
+                </select>
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-slate-200">
+                  {t('admin.cards.form.difficulty')}
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="5"
+                  value={formData.difficulty}
+                  onChange={(event) =>
+                    setFormData({ ...formData, difficulty: parseInt(event.target.value, 10) })
+                  }
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-slate-200">
+                {t('admin.cards.form.prompt')}
+              </label>
+              <textarea
+                required
+                rows={5}
+                value={formData.body}
+                onChange={(event) => setFormData({ ...formData, body: event.target.value })}
+                className={`${inputClass} min-h-[160px]`}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-slate-200">
+                {t('admin.cards.form.imageUrl')}
+              </label>
+              <input
+                type="url"
+                value={formData.imageUrl ?? ''}
+                onChange={(event) =>
+                  setFormData({ ...formData, imageUrl: event.target.value || null })
+                }
+                placeholder={t('admin.cards.form.imageUrlPlaceholder')}
+                className={inputClass}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-slate-200">
+                {t('admin.cards.form.tags')}
+              </label>
+              <input
+                type="text"
+                value={formData.tags}
+                onChange={(event) => setFormData({ ...formData, tags: event.target.value })}
+                className={inputClass}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-slate-200">
+                  {t('admin.cards.form.impact.honesty')}
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max="10"
+                  value={formData.impactHonesty}
+                  onChange={(event) =>
+                    setFormData({ ...formData, impactHonesty: parseInt(event.target.value, 10) })
+                  }
+                  className={inputClass}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-slate-200">
+                  {t('admin.cards.form.impact.fairness')}
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max="10"
+                  value={formData.impactFairness}
+                  onChange={(event) =>
+                    setFormData({ ...formData, impactFairness: parseInt(event.target.value, 10) })
+                  }
+                  className={inputClass}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-slate-200">
+                  {t('admin.cards.form.impact.responsibility')}
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max="10"
+                  value={formData.impactResponsibility}
+                  onChange={(event) =>
+                    setFormData({
+                      ...formData,
+                      impactResponsibility: parseInt(event.target.value, 10),
+                    })
+                  }
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-3">
+              <button type="submit" className={primaryButton}>
+                {editingCard ? t('admin.cards.form.update') : t('admin.cards.form.submit')}
+              </button>
+              <button type="button" onClick={resetForm} className={secondaryButton}>
+                {t('admin.cards.form.cancel')}
+              </button>
+            </div>
+          </form>
+        </section>
+      ) : null}
+
+      <section className={panelClass}>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-xl font-semibold text-white">{t('admin.cards.list.title')}</h2>
+          <span className="text-xs uppercase tracking-wide text-slate-400">
+            {filteredCards.length} / {cards.length}
+          </span>
+        </div>
+
+        {loading ? (
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            {[0, 1, 2, 3].map((key) => (
+              <div
+                key={key}
+                className="h-40 animate-pulse rounded-xl border border-white/10 bg-slate-900/40"
+              />
+            ))}
           </div>
-        )}
+        ) : null}
 
-        <div className="bg-white rounded-lg shadow-md p-6">
-          <h2 className="text-xl font-bold mb-4">{t('admin.cards.list.title')}</h2>
+        {!loading && filteredCards.length === 0 ? (
+          <div className="mt-6 rounded-xl border border-dashed border-white/10 bg-slate-900/40 p-6 text-center text-sm text-slate-300">
+            {t('admin.cards.list.empty')}
+          </div>
+        ) : null}
 
-          {loading && <p className="text-gray-600">Loading...</p>}
-
-          {!loading && filteredCards.length === 0 && (
-            <p className="text-gray-500">{t('admin.cards.list.empty')}</p>
-          )}
-
-          {!loading && filteredCards.length > 0 && (
-            <div className="space-y-4">
-              {filteredCards.map((card) => (
-                <div
-                  key={card.id}
-                  className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition"
-                >
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
-                        <h3 className="font-semibold text-lg">{card.title}</h3>
-                        <span className="px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded">
-                          {card.locale}
-                        </span>
-                        <span className="px-2 py-1 text-xs bg-green-100 text-green-800 rounded">
-                          {t(`admin.cards.categories.${card.category}`)}
-                        </span>
-                        <span className="px-2 py-1 text-xs bg-purple-100 text-purple-800 rounded">
-                          {t('admin.cards.form.difficulty')}: {card.difficulty}
-                        </span>
-                      </div>
-                      <p className="text-gray-700 mb-2">{card.body}</p>
-                      {card.imageUrl && (
-                        <div className="mb-2">
-                          <img
-                            src={card.imageUrl}
-                            alt={card.title}
-                            className="max-w-xs h-32 object-cover rounded"
-                          />
-                        </div>
-                      )}
-                      <div className="flex gap-4 text-sm text-gray-600">
-                        <span>
-                          {t('admin.cards.form.impact.honesty')}: {card.impactHonesty}
-                        </span>
-                        <span>
-                          {t('admin.cards.form.impact.fairness')}: {card.impactFairness}
-                        </span>
-                        <span>
-                          {t('admin.cards.form.impact.responsibility')}: {card.impactResponsibility}
-                        </span>
-                      </div>
-                      {card.tags && (
-                        <div className="mt-2 text-sm text-gray-500">
-                          {t('admin.cards.form.tags')}: {card.tags}
-                        </div>
-                      )}
+        {!loading && filteredCards.length > 0 ? (
+          <div className="mt-6 grid gap-4">
+            {filteredCards.map((card) => (
+              <article
+                key={card.id}
+                className="rounded-xl border border-white/10 bg-slate-900/60 p-5 shadow-sm transition-colors hover:border-sky-400/40"
+              >
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-lg font-semibold text-white">{card.title}</h3>
+                      <span className={chipClass}>{card.locale}</span>
+                      <span className={chipClass}>{t(`admin.cards.categories.${card.category}`)}</span>
+                      <span className={chipClass}>
+                        {t('admin.cards.form.difficulty')}: {card.difficulty}
+                      </span>
                     </div>
-                    <div className="flex gap-2 ml-4">
-                      <button
-                        onClick={() => handleEdit(card)}
-                        className="px-3 py-1 bg-yellow-500 text-white rounded hover:bg-yellow-600 transition text-sm"
-                      >
-                        {t('admin.cards.actions.edit')}
-                      </button>
-                      <button
-                        onClick={() => handleDelete(card.id)}
-                        className="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-600 transition text-sm"
-                      >
-                        {t('admin.cards.actions.delete')}
-                      </button>
-                    </div>
+                    <p className="text-sm leading-relaxed text-slate-200">{card.body}</p>
+                    {card.imageUrl ? (
+                      <img
+                        src={card.imageUrl}
+                        alt={card.title}
+                        className="max-h-40 w-full max-w-sm rounded-lg border border-white/10 object-cover"
+                      />
+                    ) : null}
+                    <dl className="grid gap-2 text-xs text-slate-300 sm:grid-cols-3">
+                      <div>
+                        <dt className="uppercase tracking-wide text-slate-500">
+                          {t('admin.cards.form.impact.honesty')}
+                        </dt>
+                        <dd className="text-sm text-slate-100">{card.impactHonesty}</dd>
+                      </div>
+                      <div>
+                        <dt className="uppercase tracking-wide text-slate-500">
+                          {t('admin.cards.form.impact.fairness')}
+                        </dt>
+                        <dd className="text-sm text-slate-100">{card.impactFairness}</dd>
+                      </div>
+                      <div>
+                        <dt className="uppercase tracking-wide text-slate-500">
+                          {t('admin.cards.form.impact.responsibility')}
+                        </dt>
+                        <dd className="text-sm text-slate-100">{card.impactResponsibility}</dd>
+                      </div>
+                    </dl>
+                    {card.tags ? (
+                      <p className="text-xs uppercase tracking-wide text-slate-400">
+                        {t('admin.cards.form.tags')}: {card.tags}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="flex gap-2 sm:flex-col">
+                    <button onClick={() => handleEdit(card)} className={warningButton}>
+                      {t('admin.cards.actions.edit')}
+                    </button>
+                    <button onClick={() => handleDelete(card.id)} className={dangerButton}>
+                      {t('admin.cards.actions.delete')}
+                    </button>
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+              </article>
+            ))}
+          </div>
+        ) : null}
+      </section>
     </div>
   );
 }

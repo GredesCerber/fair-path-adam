@@ -4,6 +4,7 @@ import express from 'express';
 import cors from 'cors';
 import { registerRoutes } from './routes';
 import { registerSocketServer } from './socket/server';
+import { startRoomCleanupService } from './services/roomCleanupService';
 
 const app = express();
 app.use(cors({ origin: process.env.FRONTEND_URL ?? 'http://localhost:3000', credentials: true }));
@@ -14,6 +15,7 @@ registerRoutes(app);
 
 const server = http.createServer(app);
 registerSocketServer(server);
+startRoomCleanupService();
 
 const port = Number(process.env.PORT ?? 4000);
 server.listen(port, () => {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import type {
   GameFlowPhase,
@@ -23,6 +23,15 @@ type SubmitRatingInput = {
   responsibility: number;
 };
 
+type SubmitAppealInput = {
+  answerId: string;
+  ratingId: string;
+  roundNumber: number;
+  justice: number;
+  responsibility: number;
+  reason?: string | null;
+};
+
 type GameFlowViewProps = {
   room: Room | null;
   state: GameFlowState | null;
@@ -45,6 +54,8 @@ type GameFlowViewProps = {
   answerStatus: ActionStatus;
   onSubmitRating: (input: SubmitRatingInput) => Promise<void>;
   ratingStatus: ActionStatus;
+  onSubmitAppeal?: (input: SubmitAppealInput) => Promise<boolean>;
+  appealStatus?: ActionStatus;
 };
 
 type TitleMap = Record<string, string>;
@@ -159,7 +170,9 @@ export function GameFlowView({
   onSubmitAnswer,
   answerStatus,
   onSubmitRating,
-  ratingStatus
+  ratingStatus,
+  onSubmitAppeal,
+  appealStatus = { isPending: false, error: null }
 }: GameFlowViewProps) {
   const { t } = useTranslation('common');
 
@@ -167,6 +180,7 @@ export function GameFlowView({
   const assignments = currentRound?.assignments ?? [];
   const answersSubmitted = currentRound?.answers.length ?? 0;
   const totalAssignments = assignments.length;
+  const currentRoundPhase = currentRound?.phase ?? null;
 
   const selfId = self?.id ?? null;
   const selfAssignment = useMemo(() => resolveCard(assignments, selfId), [assignments, selfId]);
@@ -183,6 +197,7 @@ export function GameFlowView({
   const [answerDraft, setAnswerDraft] = useState('');
   const [justiceValue, setJusticeValue] = useState(existingRating?.justice ?? 0.5);
   const [responsibilityValue, setResponsibilityValue] = useState(existingRating?.responsibility ?? 0.5);
+  const [appealRequested, setAppealRequested] = useState(false);
 
   useEffect(() => {
     setAnswerDraft(existingAnswer?.text ?? '');
@@ -192,6 +207,17 @@ export function GameFlowView({
     setJusticeValue(existingRating?.justice ?? 0.5);
     setResponsibilityValue(existingRating?.responsibility ?? 0.5);
   }, [existingRating?.justice, existingRating?.responsibility]);
+
+  useEffect(() => {
+    setAppealRequested(false);
+  }, [currentRound?.roundNumber]);
+
+  const appealRating = useMemo(() => {
+    if (!currentRound || !existingAnswer) {
+      return null;
+    }
+    return currentRound.ratings.find((rating) => rating.answerId === existingAnswer.id) ?? null;
+  }, [currentRound, existingAnswer?.id]);
 
   const titles: TitleMap = useMemo(
     () => ({
@@ -222,6 +248,70 @@ export function GameFlowView({
   );
 
   const finalResults = state?.finalResults ?? null;
+
+  const stepIndex = useMemo(() => {
+    switch (phase) {
+      case 'answerPhase':
+        return 0;
+      case 'reviewPhase':
+        return 1;
+      case 'resultsPhase':
+      case 'finalPhase':
+        return 2;
+      default:
+        return -1;
+    }
+  }, [phase]);
+
+  const steps = useMemo(
+    () => [
+      { key: 'answer', label: t('gameFlow.steps.answer') },
+      { key: 'review', label: t('gameFlow.steps.review') },
+      { key: 'results', label: t('gameFlow.steps.results') }
+    ],
+    [t]
+  );
+
+  const appealAllowed = useMemo(() => {
+    if (!currentRoundPhase) {
+      return false;
+    }
+    return (
+      (currentRoundPhase === 'review' || currentRoundPhase === 'results' || currentRoundPhase === 'complete') &&
+      Boolean(appealRating)
+    );
+  }, [appealRating, currentRoundPhase]);
+
+  const handleAppealClick = useCallback(() => {
+    if (!onSubmitAppeal || !existingAnswer || !appealAllowed || !appealRating || !currentRound) {
+      return;
+    }
+    setAppealRequested(true);
+    void onSubmitAppeal({
+      answerId: existingAnswer.id,
+      ratingId: appealRating.id,
+      roundNumber: currentRound.roundNumber,
+      justice: appealRating.justice,
+      responsibility: appealRating.responsibility
+    })
+      .then((ok) => {
+        if (!ok) {
+          setAppealRequested(false);
+        }
+      })
+      .catch(() => {
+        setAppealRequested(false);
+      });
+  }, [appealAllowed, appealRating, currentRound, existingAnswer, onSubmitAppeal]);
+
+  const appealDisabled =
+    !onSubmitAppeal || !existingAnswer || !appealRating || appealRequested || appealStatus.isPending;
+  const appealButtonDisabled = appealDisabled || !appealAllowed;
+  const appealHint = appealRequested
+    ? t('gameFlow.appealSubmitted')
+    : appealAllowed
+      ? t('gameFlow.resultsHint')
+      : t('gameFlow.resultsHintUnavailable');
 
   if (!room) {
     return null;
@@ -266,6 +356,31 @@ export function GameFlowView({
               {nextStatus.isPending ? t('gameFlow.nextRoundPending') : t('gameFlow.nextRound')}
             </Button>
           ) : null}
+        </div>
+      </div>
+
+      <div className="rounded-md border border-slate-800/70 bg-slate-950/60 p-3">
+        <p className="mb-2 text-xs uppercase tracking-wide text-slate-500">
+          {t('gameFlow.sequenceTitle')}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {steps.map((step, index) => {
+            const isActive = index === stepIndex;
+            const isComplete = stepIndex > index;
+            const baseClasses = 'flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium';
+            let stateClasses = 'border border-slate-800 text-slate-400 bg-slate-900/60';
+            if (isComplete) {
+              stateClasses = 'border border-emerald-500/40 bg-emerald-500/10 text-emerald-200';
+            } else if (isActive) {
+              stateClasses = 'border border-sky-500/40 bg-sky-500/10 text-sky-200';
+            }
+            return (
+              <span key={step.key} className={`${baseClasses} ${stateClasses}`}>
+                <span className="h-2 w-2 rounded-full bg-current" />
+                {step.label}
+              </span>
+            );
+          })}
         </div>
       </div>
 
@@ -425,10 +540,13 @@ export function GameFlowView({
                 <h3 className="text-base font-semibold mb-3">
                   {t('gameFlow.roundScoreboardTitle', { round: currentRound.roundNumber })}
                 </h3>
+                <p className="text-sm text-slate-400">
+                  {t('gameFlow.resultsDescription')}
+                </p>
                 {roundScores.length === 0 ? (
                   <p className="text-sm text-slate-400">{t('gameFlow.noRoundScores')}</p>
                 ) : (
-                  <div className="overflow-x-auto">
+                  <div className="overflow-x-auto mt-3">
                     <table className="min-w-full text-sm">
                       <thead className="text-xs uppercase text-slate-400">
                         <tr>
@@ -464,6 +582,32 @@ export function GameFlowView({
                     </table>
                   </div>
                 )}
+
+                {existingAnswer ? (
+                  <div className="mt-4 space-y-2">
+                    <h4 className="text-sm font-semibold text-slate-200">
+                      {t('gameFlow.yourAnswerLabel')}
+                    </h4>
+                    <p className="rounded border border-slate-800/70 bg-slate-950/70 p-3 text-sm text-slate-100 whitespace-pre-wrap">
+                      {existingAnswer.text}
+                    </p>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs text-slate-500">
+                      <span className="text-slate-400">{appealHint}</span>
+                      <div className="flex items-center gap-2">
+                        {appealStatus.error ? (
+                          <span className="text-rose-300">{appealStatus.error}</span>
+                        ) : null}
+                        <Button
+                          variant="secondary"
+                          onClick={handleAppealClick}
+                          disabled={appealButtonDisabled}
+                        >
+                          {appealStatus.isPending ? t('gameFlow.appealPending') : t('gameFlow.appealButton')}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
               </Card>
             ) : null}
 

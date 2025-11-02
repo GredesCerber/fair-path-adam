@@ -63,6 +63,12 @@
     "endRoundPending": "Аяқталуда...",
     "nextRound": "Келесі раунд",
     "nextRoundPending": "Дайындалуда...",
+    "sequenceTitle": "Раунд кезеңдері",
+    "steps": {
+      "answer": "Жауаптар",
+      "review": "Бағалау",
+      "results": "Қорытынды"
+    },
     "error": "Қате: {{message}}",
     "loadingState": "Ойын күйі жүктелуде...",
     "waitingTitle": "Раунд басталуын күтеміз",
@@ -85,6 +91,13 @@
     "noReviewAssignment": "Сізге әзірге тексеретін жауап жоқ.",
     "roundScoreboardTitle": "Раунд ұпайы {{round}}",
     "noRoundScores": "Ұпай әлі есептелген жоқ.",
+  "resultsDescription": "Раунд нәтижесін талқылап, жауаптарды салыстырамыз.",
+  "yourAnswerLabel": "Сіздің жауабыңыз",
+  "resultsHint": "Бағаға келіспесеңіз, апелляция жіберіңіз.",
+  "resultsHintUnavailable": "Апелляция бағалау аяқталғаннан кейін қолжетімді болады.",
+  "appealButton": "Апелляция жіберу",
+  "appealPending": "Жіберілуде...",
+  "appealSubmitted": "Апелляция жіберілді. Шешімді күтеміз.",
     "columns": {
       "player": "Ойыншы",
       "card": "Карточка",

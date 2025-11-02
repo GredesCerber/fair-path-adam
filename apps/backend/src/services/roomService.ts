@@ -492,6 +492,72 @@ export async function deleteRoom(input: DeleteRoomInput): Promise<RoomDeletedPay
   return performRoomDeletion(roomId, 'host_deleted', userId);
 }
 
+type PurgeStaleRoomsOptions = {
+  olderThanMinutes?: number;
+  limit?: number;
+  statuses?: string[];
+};
+
+export async function purgeStaleRooms(options: PurgeStaleRoomsOptions = {}): Promise<{
+  inspected: number;
+  deleted: number;
+  roomIds: string[];
+}> {
+  const {
+    olderThanMinutes = Number(process.env.ROOM_AUTOCLEAN_IDLE_MINUTES ?? 180),
+    limit = Number(process.env.ROOM_AUTOCLEAN_BATCH_LIMIT ?? 10),
+    statuses = ['LOBBY', 'PAUSED', 'FINISHED']
+  } = options;
+
+  if (olderThanMinutes <= 0 || limit <= 0 || statuses.length === 0) {
+    return { inspected: 0, deleted: 0, roomIds: [] };
+  }
+
+  const cutoff = new Date(Date.now() - olderThanMinutes * 60_000);
+
+  const candidates = await prisma.room.findMany({
+    where: {
+      updatedAt: { lt: cutoff },
+      status: { in: statuses }
+    },
+    include: {
+      players: {
+        select: {
+          id: true,
+          userId: true,
+          status: true
+        }
+      }
+    },
+    orderBy: { updatedAt: 'asc' },
+    take: limit
+  });
+
+  let deleted = 0;
+  const removedIds: string[] = [];
+
+  for (const candidate of candidates) {
+    const activePlayers = candidate.players.filter((player) => player.status !== 'LEFT');
+    const hasHumanPlayers = activePlayers.some((player) => player.userId !== BOT_USER_ID);
+
+    if (hasHumanPlayers) {
+      continue;
+    }
+
+    try {
+      await performRoomDeletion(candidate.id, 'expired', null);
+      deleted += 1;
+      removedIds.push(candidate.id);
+    } catch (error) {
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn('[roomService] failed to purge stale room', candidate.id, error);
+      }
+    }
+  }
+
+  return { inspected: candidates.length, deleted, roomIds: removedIds };
+}
+
 async function performRoomDeletion(
   roomId: string,
   reason: RoomDeletionReason,

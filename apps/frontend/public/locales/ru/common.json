@@ -509,6 +509,12 @@
     "endRoundPending": "Завершаем...",
     "nextRound": "Следующий раунд",
     "nextRoundPending": "Готовим...",
+    "sequenceTitle": "Этапы раунда",
+    "steps": {
+      "answer": "Ответы",
+      "review": "Оценка",
+      "results": "Итоги"
+    },
     "error": "Ошибка: {{message}}",
     "loadingState": "Загружаем состояние игры...",
     "waitingTitle": "Ждём начала раунда",
@@ -531,6 +537,13 @@
     "noReviewAssignment": "Для вас пока нет ответа для проверки.",
     "roundScoreboardTitle": "Очки раунда {{round}}",
     "noRoundScores": "Очки ещё не начислены.",
+  "resultsDescription": "Обсуждаем итоги раунда и сравниваем ответы.",
+  "yourAnswerLabel": "Ваш ответ",
+  "resultsHint": "Если не согласны с оценкой, вы можете отправить апелляцию.",
+  "resultsHintUnavailable": "Апелляция станет доступна после завершения оценивания.",
+  "appealButton": "Подать апелляцию",
+  "appealPending": "Отправляем...",
+  "appealSubmitted": "Апелляция отправлена. Ожидаем решения.",
     "columns": {
       "player": "Игрок",
       "card": "Карточка",

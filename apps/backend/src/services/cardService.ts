@@ -8,7 +8,12 @@ export type CreateCardInput = Pick<Card, 'title' | 'body' | 'locale' | 'category
   impactHonesty?: number;
   impactFairness?: number;
   impactResponsibility?: number;
+  imageUrl?: string | null;
   payload?: Record<string, unknown>;
+};
+
+export type UpdateCardInput = Partial<CreateCardInput> & {
+  id: string;
 };
 
 const cardSelect = {
@@ -23,6 +28,7 @@ const cardSelect = {
   impactResponsibility: true,
   tags: true,
   pluginKey: true,
+  imageUrl: true,
   payload: true,
   createdAt: true,
 } as const;
@@ -58,6 +64,7 @@ export async function createCard(input: CreateCardInput) {
     impactHonesty,
     impactFairness,
     impactResponsibility,
+    imageUrl,
     payload,
   } = input;
 
@@ -75,12 +82,46 @@ export async function createCard(input: CreateCardInput) {
       impactHonesty: impactHonesty ?? 0,
       impactFairness: impactFairness ?? 0,
       impactResponsibility: impactResponsibility ?? 0,
+      imageUrl: imageUrl ?? null,
       payload: JSON.stringify(payload ?? {}),
     },
     select: cardSelect,
   });
 
   return deserializeCard(created);
+}
+
+export async function updateCard(input: UpdateCardInput) {
+  const { id, ...updateData } = input;
+
+  const data: Record<string, unknown> = {};
+  
+  if (updateData.title !== undefined) data.title = updateData.title;
+  if (updateData.body !== undefined) data.body = updateData.body;
+  if (updateData.locale !== undefined) data.locale = updateData.locale.toLowerCase();
+  if (updateData.category !== undefined) data.category = updateData.category.toUpperCase();
+  if (updateData.difficulty !== undefined) data.difficulty = updateData.difficulty;
+  if (updateData.tags !== undefined) data.tags = updateData.tags;
+  if (updateData.pluginKey !== undefined) data.pluginKey = updateData.pluginKey;
+  if (updateData.impactHonesty !== undefined) data.impactHonesty = updateData.impactHonesty;
+  if (updateData.impactFairness !== undefined) data.impactFairness = updateData.impactFairness;
+  if (updateData.impactResponsibility !== undefined) data.impactResponsibility = updateData.impactResponsibility;
+  if (updateData.imageUrl !== undefined) data.imageUrl = updateData.imageUrl;
+  if (updateData.payload !== undefined) data.payload = JSON.stringify(updateData.payload);
+
+  const updated = await prisma.card.update({
+    where: { id },
+    data,
+    select: cardSelect,
+  });
+
+  return deserializeCard(updated);
+}
+
+export async function deleteCard(cardId: string) {
+  await prisma.card.delete({
+    where: { id: cardId },
+  });
 }
 
 function deserializeCard(card: { payload: string | null } & Record<string, unknown>) {

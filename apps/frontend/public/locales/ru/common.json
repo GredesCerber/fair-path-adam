@@ -563,22 +563,48 @@
         "difficulty": "Сложность",
         "tags": "Теги (через запятую)",
         "pluginKey": "Ключ плагина",
+        "imageUrl": "Ссылка на изображение",
+        "imageUrlPlaceholder": "https://example.com/image.jpg",
         "impact": {
           "honesty": "Честность",
           "fairness": "Справедливость",
           "responsibility": "Ответственность"
         },
         "submit": "Создать карточку",
-        "submitting": "Создаем..."
+        "submitting": "Создаем...",
+        "update": "Обновить карточку",
+        "updating": "Обновляем...",
+        "cancel": "Отмена"
       },
       "list": {
         "title": "Существующие карточки",
         "empty": "Карточек пока нет.",
-        "item": "{{title}} · {{category}} · {{locale}}"
+        "item": "{{title}} · {{category}} · {{locale}}",
+        "filter": {
+          "all": "Все",
+          "locale": "Фильтр по языку",
+          "category": "Фильтр по категории"
+        }
+      },
+      "actions": {
+        "create": "Создать новую карточку",
+        "edit": "Редактировать",
+        "delete": "Удалить",
+        "view": "Просмотр",
+        "confirmDelete": "Вы уверены, что хотите удалить эту карточку?"
+      },
+      "categories": {
+        "HONESTY": "Честность",
+        "FAIRNESS": "Справедливость",
+        "RESPONSIBILITY": "Ответственность"
       },
       "messages": {
         "success": "Карточка создана",
+        "updated": "Карточка обновлена",
+        "deleted": "Карточка удалена",
         "error": "Не удалось создать карточку: {{message}}",
+        "updateError": "Не удалось обновить карточку: {{message}}",
+        "deleteError": "Не удалось удалить карточку: {{message}}",
         "loadError": "Не удалось загрузить карточки"
       }
     }

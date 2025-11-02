@@ -17,6 +17,7 @@ async function seedCards() {
     locale?: string;
     difficulty?: number;
     tags?: string[];
+    imageUrl?: string | null;
     impact?: {
       honesty?: number;
       fairness?: number;
@@ -39,6 +40,7 @@ async function seedCards() {
     const impactResponsibility = card.impact?.responsibility ?? 0;
     const payload = card.payload ?? {};
     const category = card.category.toUpperCase();
+    const imageUrl = card.imageUrl ?? null;
 
     await prisma.card.upsert({
       where: {
@@ -58,6 +60,7 @@ async function seedCards() {
         impactHonesty,
         impactFairness,
         impactResponsibility,
+        imageUrl,
         payload: JSON.stringify(payload),
       },
       update: {
@@ -69,6 +72,7 @@ async function seedCards() {
         impactHonesty,
         impactFairness,
         impactResponsibility,
+        imageUrl,
         payload: JSON.stringify(payload),
       },
     });

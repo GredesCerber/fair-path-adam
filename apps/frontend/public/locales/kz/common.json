@@ -558,22 +558,48 @@
         "difficulty": "Қиындығы",
         "tags": "Тегтер (үтір арқылы)",
         "pluginKey": "Плагин кілті",
+        "imageUrl": "Сурет сілтемесі",
+        "imageUrlPlaceholder": "https://example.com/image.jpg",
         "impact": {
           "honesty": "Адалдық",
           "fairness": "Әділдік",
           "responsibility": "Жауапкершілік"
         },
         "submit": "Карточка құру",
-        "submitting": "Құрылуда..."
+        "submitting": "Құрылуда...",
+        "update": "Карточканы жаңарту",
+        "updating": "Жаңартылуда...",
+        "cancel": "Болдырмау"
       },
       "list": {
         "title": "Бар карточкалар",
         "empty": "Карточкалар әлі жоқ.",
-        "item": "{{title}} · {{category}} · {{locale}}"
+        "item": "{{title}} · {{category}} · {{locale}}",
+        "filter": {
+          "all": "Барлығы",
+          "locale": "Тіл бойынша сүзу",
+          "category": "Санат бойынша сүзу"
+        }
+      },
+      "actions": {
+        "create": "Жаңа карточка құру",
+        "edit": "Өзгерту",
+        "delete": "Жою",
+        "view": "Қарау",
+        "confirmDelete": "Бұл карточканы жоюға сенімдісіз бе?"
+      },
+      "categories": {
+        "HONESTY": "Адалдық",
+        "FAIRNESS": "Әділдік",
+        "RESPONSIBILITY": "Жауапкершілік"
       },
       "messages": {
         "success": "Карточка құрылды",
+        "updated": "Карточка жаңартылды",
+        "deleted": "Карточка жойылды",
         "error": "Карточканы құру мүмкін болмады: {{message}}",
+        "updateError": "Карточканы жаңарту мүмкін болмады: {{message}}",
+        "deleteError": "Карточканы жою мүмкін болмады: {{message}}",
         "loadError": "Карточкаларды жүктеу мүмкін болмады"
       }
     }

@@ -106,6 +106,7 @@ model Card {
 	impactHonesty        Int            @default(0)
 	impactFairness       Int            @default(0)
 	impactResponsibility Int            @default(0)
+	imageUrl             String?
 	payload              String         @default("{}")
 	createdAt            DateTime       @default(now())
 	choices              Choice[]

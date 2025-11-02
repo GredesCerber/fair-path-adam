@@ -45,6 +45,19 @@ SETUP → PROMPT → COLLECTING → SHOWCASE → VOTING → SCORING → COMPLETE
 
 `RoundState.phase` and `phaseVersion` must always move forward. Any manual override increments `phaseVersion` and emits `round:phase-changed`.
 
+## Personalized Round Flow (Planned)
+
+This iteration keeps базовый цикл фаз, но меняет сущность сценария: вместо одного `scenario` на всех игроки получают собственные карточки и обязаны оценивать конкретного соседа.
+
+- **Assignments**. `RoundState.metadata.assignments` хранит словарь `{ [playerId]: { cardId, prompt, targetPlayerId } }`. Значения выдаются в `resolveRoundBlueprint` до старта `RoundEngine` и прокидываются в `RoundBootstrap.metadata`.
+- **Ответы**. `submitAnswer` проверяет, что игрок отвечает на собственную карточку. Клиенты показывают только свой текст prompt + guidance из payload карты.
+- **Голосование**. Каждому участнику назначается `targetPlayerId` (перестановка без самосовпадений). В `submitVote` проверяем, что голос относится именно к ответу `targetPlayerId`.
+- **Сокеты**. Обновляем `round:state` и `round:assignment` (новое событие) так, чтобы фронт знал свою карточку и чей ответ нужно оценить. Другие ответы скрыты до завершения раунда.
+- **UI**. `GameView` выводит индивидуальный prompt, а в блоке голосования отображает ровно один ответ. На витрине (`SHOWCASE`) хост видит полную подборку для контроля.
+- **Seed & Bot**. `cards.seed.json` должен содержать достаточно карточек для случайного распределения. FairBot использует тот же assignment, чтобы подбирать цель голоса.
+
+Документ отражает планируемые изменения. После имплементации обновить таблицы фаз/таймеров и описать новые socket payloads в `docs/api/socket.md`.
+
 ## Core Flow
 
 1. **Lobby**

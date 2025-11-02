@@ -265,11 +265,8 @@ export class RoomManager {
         case 'turn':
           timers.collect = info;
           break;
-        case 'showcase':
-          timers.showcase = info;
-          break;
-        case 'vote':
-          timers.vote = info;
+        case 'review':
+          timers.review = info;
           break;
         case 'break':
           timers.break = info;

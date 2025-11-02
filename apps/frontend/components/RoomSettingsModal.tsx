@@ -11,7 +11,7 @@ export type RoomSettingsValues = {
   roundLimit: number;
   collectTimerSec: number;
   turnTimerSec: number;
-  voteTimerSec: number;
+  reviewTimerSec: number;
   readyTimerSec: number;
   privacy: RoomPrivacy;
   allowSpectators: boolean;
@@ -35,7 +35,7 @@ type FormState = {
   roundLimit: string;
   collectTimerSec: string;
   turnTimerSec: string;
-  voteTimerSec: string;
+  reviewTimerSec: string;
   readyTimerSec: string;
   privacy: RoomPrivacy;
   allowSpectators: boolean;
@@ -210,10 +210,10 @@ export const RoomSettingsModal = ({ open, initialValues, saving = false, error, 
             />
 
             <NumberField
-              label={t('rooms.settingsForm.voteTimerSec')}
-              value={form.voteTimerSec}
-              onChange={handleNumberChange('voteTimerSec')}
-              min={15}
+              label={t('rooms.settingsForm.reviewTimerSec')}
+              value={form.reviewTimerSec}
+              onChange={handleNumberChange('reviewTimerSec')}
+              min={30}
               step={15}
               disabled={disableInputs}
             />
@@ -336,7 +336,7 @@ function mapInitialToForm(values: RoomSettingsValues): FormState {
     roundLimit: values.roundLimit.toString(),
     collectTimerSec: values.collectTimerSec.toString(),
     turnTimerSec: values.turnTimerSec.toString(),
-    voteTimerSec: values.voteTimerSec.toString(),
+  reviewTimerSec: values.reviewTimerSec.toString(),
     readyTimerSec: values.readyTimerSec.toString(),
     privacy: values.privacy,
     allowSpectators: values.allowSpectators,
@@ -353,7 +353,7 @@ function parseForm(form: FormState): RoomSettingsValues | null {
     roundLimit: Number(form.roundLimit),
   collectTimerSec: Number(form.collectTimerSec),
     turnTimerSec: Number(form.turnTimerSec),
-    voteTimerSec: Number(form.voteTimerSec),
+  reviewTimerSec: Number(form.reviewTimerSec),
     readyTimerSec: Number(form.readyTimerSec),
     privacy: form.privacy,
     allowSpectators: form.allowSpectators,
@@ -367,7 +367,7 @@ function parseForm(form: FormState): RoomSettingsValues | null {
     parsed.roundLimit,
     parsed.collectTimerSec,
     parsed.turnTimerSec,
-    parsed.voteTimerSec,
+  parsed.reviewTimerSec,
     parsed.readyTimerSec
   ];
 

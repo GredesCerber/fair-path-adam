@@ -11,7 +11,8 @@ export interface VotingPanelProps {
 
 export const VotingPanel = ({ lifecycle, votes, onVote }: VotingPanelProps) => {
   const { t } = useTranslation('common');
-  const isVoting = lifecycle.state === 'VOTING';
+  const state = lifecycle.state;
+  const isVoting = state === 'REVIEW' || (state as string) === 'VOTING';
   const stateLabel = t(`votingPanel.states.${lifecycle.state}`, { defaultValue: lifecycle.state });
   const approveLabel = t('votingPanel.actions.approve');
   const rejectLabel = t('votingPanel.actions.reject');

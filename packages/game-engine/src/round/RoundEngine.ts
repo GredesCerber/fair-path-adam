@@ -1,10 +1,15 @@
 import type {
   AdvanceRoundPhaseCommand,
+  RoundAssignmentDetails,
+  RoundAssignmentsMap,
   AnswerScore,
   AnswerSubmittedPayload,
   RoundAnswer,
   RoundBootstrap,
   RoundPhase,
+  RoundAppeal,
+  RoundAppealRequestPayload,
+  RoundAppealResolvePayload,
   RoundResultsPayload,
   RoundScoreDelta,
   RoundState,
@@ -13,6 +18,8 @@ import type {
   RoundTimelineEventType,
   RoundVote,
   RoundVoteBreakdown,
+  RoundVoteValue,
+  RoundVoteAllocations,
   SubmitAnswerCommand,
   SubmitVoteCommand,
   TimerWindow,
@@ -28,7 +35,10 @@ type Participant = RoundBootstrap['participants'][number];
 
 type TimelinePayload = Record<string, unknown>;
 
-type TimerSlot = 'collect' | 'showcase' | 'vote' | 'break';
+type TimerSlot = 'collect' | 'review' | 'break';
+
+const EARLY_COMPLETION_BUFFER_MS = 5_000;
+const VIRTUE_KEYS: Array<keyof RoundAssignmentDetails['impact']> = ['honesty', 'fairness', 'responsibility'];
 
 export class RoundEngine {
   private state: RoundState;
@@ -60,12 +70,13 @@ export class RoundEngine {
       settings: config.settings,
       answers: [],
       votes: [],
-      timeline: [],
-      timers: { version: 0 },
+    timeline: [],
+    timers: { version: 0 },
+    appeals: config.appeals ? [...config.appeals] : [],
       summary: undefined,
       createdAt,
       updatedAt: createdAt,
-      metadata: undefined
+      metadata: config.metadata ? { ...config.metadata } : undefined
     };
 
     this.appendTimeline('phase_changed', { from: null, to: 'SETUP', phaseVersion: this.state.phaseVersion });
@@ -88,8 +99,7 @@ export class RoundEngine {
       {
         timers: this.mergeTimers(timestamp, {
           collect: collectTimer,
-          showcase: null,
-          vote: null,
+          review: null,
           break: null
         })
       },
@@ -109,6 +119,7 @@ export class RoundEngine {
     }
 
     const timestamp = this.nowIso();
+    const hadAllAnswersBefore = this.hasAllParticipantsAnswered(this.state.answers);
     const answers = [...this.state.answers];
     const existingIndex = answers.findIndex((answer) => answer.authorId === command.playerId);
 
@@ -134,6 +145,11 @@ export class RoundEngine {
     }
 
     this.updateState({ answers }, timestamp);
+
+    const hasAllAnswersNow = this.hasAllParticipantsAnswered(answers);
+    if (!hadAllAnswersBefore && hasAllAnswersNow) {
+      this.shortenCollectTimer(timestamp);
+    }
     this.appendTimeline(
       existingIndex >= 0 ? 'answer_updated' : 'answer_submitted',
       {
@@ -153,63 +169,51 @@ export class RoundEngine {
     };
   }
 
-  startShowcase(durationSec?: number): RoundState {
+  startReview(durationSec?: number): RoundState {
     this.ensurePhase('COLLECTING');
-    if (this.state.answers.length === 0) {
-      throw new Error('Cannot showcase without answers');
-    }
 
     const now = this.clock();
     const timestamp = now.toISOString();
-    const showcaseDeadline = this.computeDeadlineFrom(now, durationSec ?? this.state.settings.durations.showcaseSec);
+    const reviewDeadline = this.computeDeadlineFrom(now, durationSec ?? this.state.settings.durations.reviewSec);
 
+    this.revealAnswers(timestamp);
+    this.appendTimeline(
+      'answer_revealed',
+      {
+        answerIds: this.state.answers.map((answer) => answer.id)
+      },
+      undefined,
+      timestamp
+    );
+
+    this.transitionTo('REVIEW', { expiresAt: reviewDeadline }, timestamp);
+    const reviewTimer = this.createTimerWindow(timestamp, reviewDeadline);
+    this.updateState(
+      {
+        timers: this.mergeTimers(timestamp, {
+          collect: null,
+          review: reviewTimer,
+          break: null
+        })
+      },
+      timestamp
+    );
+
+    return this.state;
+  }
+
+  revealAnswers(timestamp: string): void {
     const answers = this.state.answers.map((answer) =>
       answer.revealedAt ? answer : { ...answer, revealedAt: timestamp }
     );
-
-    this.transitionTo('SHOWCASE', { expiresAt: showcaseDeadline }, timestamp);
-    const showcaseTimer = this.createTimerWindow(timestamp, showcaseDeadline);
-    this.updateState(
-      {
-        answers,
-        timers: this.mergeTimers(timestamp, {
-          collect: null,
-          showcase: showcaseTimer,
-          vote: null
-        })
-      },
-      timestamp
-    );
-
-    return this.state;
-  }
-
-  startVoting(durationSec?: number): RoundState {
-    this.ensurePhase('SHOWCASE');
-
-    const now = this.clock();
-    const timestamp = now.toISOString();
-    const voteDeadline = this.computeDeadlineFrom(now, durationSec ?? this.state.settings.durations.voteSec);
-
-    this.transitionTo('VOTING', { expiresAt: voteDeadline }, timestamp);
-    const voteTimer = this.createTimerWindow(timestamp, voteDeadline);
-    this.updateState(
-      {
-        timers: this.mergeTimers(timestamp, {
-          collect: null,
-          showcase: null,
-          vote: voteTimer
-        })
-      },
-      timestamp
-    );
-
-    return this.state;
+    this.updateState({ answers }, timestamp);
   }
 
   submitVote(command: SubmitVoteCommand): VotesUpdatedPayload {
-    this.ensurePhase('VOTING');
+    this.ensurePhase('REVIEW');
     this.ensureParticipant(command.playerId);
+
+    const assignment = this.getAssignmentFor(command.playerId);
 
     const answer = this.state.answers.find((item) => item.id === command.answerId);
     if (!answer) {
@@ -220,7 +224,97 @@ export class RoundEngine {
       throw new Error('Self voting is disabled for this round');
     }
 
-    const weight = typeof command.weight === 'number' && command.weight > 0 ? command.weight : 1;
+    if (assignment) {
+      const targetAnswer = this.state.answers.find((item) => item.authorId === assignment.targetPlayerId);
+      if (!targetAnswer) {
+        throw Object.assign(new Error('target_answer_missing'), { statusCode: 409, code: 'target_answer_missing' });
+      }
+
+      if (targetAnswer.id !== command.answerId) {
+        throw Object.assign(new Error('vote_assignment_mismatch'), {
+          statusCode: 403,
+          code: 'vote_assignment_mismatch'
+        });
+      }
+    }
+
+    const scoring = this.state.settings.scoring;
+    const allowNegative = scoring.allowNegativeScores;
+    const virtueLimits = this.resolveVirtueLimits(assignment ?? null);
+    const positiveCapacity = this.computePositiveCapacity(virtueLimits);
+    const fallbackApproveWeight = Math.max(0, scoring.voteWeights.approve ?? 0);
+    const baseMaxScore = assignment?.maxScore ?? fallbackApproveWeight;
+    const maxScore = Math.max(1, baseMaxScore, positiveCapacity);
+    const minScore = allowNegative ? -maxScore : 0;
+
+    const usingAllocations = command.allocations != null;
+    const normalizedAllocations = usingAllocations
+      ? this.normalizeAllocations(command.allocations ?? null, virtueLimits, allowNegative)
+      : null;
+
+    let voteValue: RoundVoteValue = command.value;
+    let voteWeight = 0;
+    let allocationsSnapshot: RoundVoteAllocations | null = null;
+
+    if (normalizedAllocations) {
+      let { positive, negative, total } = this.computeAllocationTotals(normalizedAllocations);
+
+      if (positive > maxScore) {
+        throw Object.assign(new Error('vote_weight_exceeds_assignment'), {
+          statusCode: 403,
+          code: 'vote_weight_exceeds_assignment'
+        });
+      }
+
+      if (!allowNegative && negative < 0) {
+        for (const key of VIRTUE_KEYS) {
+          if ((normalizedAllocations[key] ?? 0) < 0) {
+            normalizedAllocations[key] = 0;
+          }
+        }
+        ({ positive, negative, total } = this.computeAllocationTotals(normalizedAllocations));
+      } else if (allowNegative && negative < minScore) {
+        throw Object.assign(new Error('vote_weight_exceeds_assignment'), {
+          statusCode: 403,
+          code: 'vote_weight_exceeds_assignment'
+        });
+      }
+
+      const boundedTotal = Math.max(minScore, Math.min(maxScore, total));
+
+      if (boundedTotal > 0) {
+        voteValue = 'APPROVE';
+        voteWeight = boundedTotal;
+      } else if (boundedTotal < 0) {
+        voteValue = 'REJECT';
+        voteWeight = Math.abs(boundedTotal);
+      } else {
+        voteValue = 'NEUTRAL';
+        voteWeight = 0;
+      }
+
+      allocationsSnapshot = this.cloneAllocations(normalizedAllocations);
+    } else {
+      const normalizedWeight = typeof command.weight === 'number' ? Math.floor(command.weight) : null;
+      const requestedWeight = normalizedWeight !== null ? Math.max(0, normalizedWeight) : null;
+      const tentativeWeight = requestedWeight === null ? (command.value === 'NEUTRAL' ? 0 : 1) : requestedWeight;
+
+      if (command.value !== 'NEUTRAL' && tentativeWeight > maxScore) {
+        throw Object.assign(new Error('vote_weight_exceeds_assignment'), {
+          statusCode: 403,
+          code: 'vote_weight_exceeds_assignment'
+        });
+      }
+
+      voteWeight = requestedWeight === null
+        ? command.value === 'NEUTRAL'
+          ? 0
+          : 1
+        : requestedWeight === 0 && command.value !== 'NEUTRAL'
+          ? 1
+          : requestedWeight;
+      allocationsSnapshot = null;
+    }
     const timestamp = this.nowIso();
 
     const votes = [...this.state.votes];
@@ -231,8 +325,9 @@ export class RoundEngine {
       ? {
           ...baseVote,
           answerId: command.answerId,
-          value: command.value,
-          weight,
+          value: voteValue,
+          weight: voteWeight,
+          allocations: allocationsSnapshot,
           comment: command.comment ?? baseVote.comment ?? null,
           updatedAt: timestamp
         }
@@ -240,8 +335,9 @@ export class RoundEngine {
           id: this.nextId('vote'),
           voterId: command.playerId,
           answerId: command.answerId,
-          value: command.value,
-          weight,
+          value: voteValue,
+          weight: voteWeight,
+          allocations: allocationsSnapshot,
           comment: command.comment ?? null,
           createdAt: timestamp,
           updatedAt: timestamp
@@ -254,14 +350,17 @@ export class RoundEngine {
     }
 
     this.updateState({ votes }, timestamp);
+    if (this.hasAllAssignmentsVoted()) {
+      this.shortenReviewTimer(timestamp);
+    }
     this.appendTimeline(
       'vote_submitted',
       {
         voteId: vote.id,
         playerId: command.playerId,
         answerId: command.answerId,
-        value: command.value,
-        weight
+        value: voteValue,
+        weight: voteWeight
       },
       command.playerId,
       timestamp
@@ -270,8 +369,91 @@ export class RoundEngine {
     return this.getVotesSnapshot();
   }
 
-  closeVoting(reason?: string | null): RoundState {
-    this.ensurePhase('VOTING');
+  submitAppeal(command: RoundAppealRequestPayload): RoundAppeal {
+    this.ensurePhase(['REVIEW', 'SCORING', 'COMPLETE']);
+    this.ensureParticipant(command.playerId);
+
+    const answer = this.state.answers.find((item) => item.id === command.answerId);
+    if (!answer) {
+      throw Object.assign(new Error('answer_not_found'), { statusCode: 404, code: 'answer_not_found' });
+    }
+
+    const existing = this.state.appeals.find(
+      (appeal) => appeal.playerId === command.playerId && appeal.answerId === command.answerId && appeal.status === 'PENDING'
+    );
+    if (existing) {
+      return existing;
+    }
+
+    const timestamp = this.nowIso();
+    const appeal: RoundAppeal = {
+      id: this.nextId('appeal'),
+      roundId: this.state.roundId,
+      answerId: command.answerId,
+      playerId: command.playerId,
+      reason: command.reason ?? null,
+      status: 'PENDING',
+      submittedAt: timestamp
+    };
+
+    const appeals = [...this.state.appeals, appeal];
+    this.updateState({ appeals }, timestamp);
+    this.appendTimeline(
+      'appeal_submitted',
+      {
+        appealId: appeal.id,
+        answerId: command.answerId
+      },
+      command.playerId,
+      timestamp
+    );
+
+    return appeal;
+  }
+
+  resolveAppeal(command: RoundAppealResolvePayload): RoundAppeal {
+    this.ensurePhase(['REVIEW', 'SCORING', 'COMPLETE']);
+    const resolver = this.ensureParticipant(command.playerId);
+
+    const appeals = [...this.state.appeals];
+    const index = appeals.findIndex((item) => item.id === command.appealId);
+    if (index < 0) {
+      throw Object.assign(new Error('appeal_not_found'), { statusCode: 404, code: 'appeal_not_found' });
+    }
+
+    const existing = appeals[index];
+    if (existing.status !== 'PENDING') {
+      return existing;
+    }
+
+    const timestamp = this.nowIso();
+    const updated: RoundAppeal = {
+      ...existing,
+      status: command.status,
+      resolvedAt: timestamp,
+      resolutionNotes: command.notes ?? null,
+      resolvedBy: resolver.playerId,
+      resolvedByDisplayName: resolver.displayName ?? null
+    };
+
+    appeals[index] = updated;
+    this.updateState({ appeals }, timestamp);
+    this.appendTimeline(
+      'appeal_resolved',
+      {
+        appealId: updated.id,
+        answerId: updated.answerId,
+        status: updated.status
+      },
+      resolver.playerId,
+      timestamp
+    );
+
+    return updated;
+  }
+
+  closeReview(reason?: string | null): RoundState {
+    this.ensurePhase('REVIEW');
 
     const timestamp = this.nowIso();
     this.transitionTo('SCORING', { reason: reason ?? null, expiresAt: null }, timestamp);
@@ -279,8 +461,8 @@ export class RoundEngine {
       {
         timers: this.mergeTimers(timestamp, {
           collect: null,
-          showcase: null,
-          vote: null
+          review: null,
+          break: null
         })
       },
       timestamp
@@ -299,12 +481,10 @@ export class RoundEngine {
     switch (command.targetPhase) {
       case 'COLLECTING':
         return this.startCollecting();
-      case 'SHOWCASE':
-        return this.startShowcase();
-      case 'VOTING':
-        return this.startVoting();
+      case 'REVIEW':
+        return this.startReview();
       case 'SCORING':
-        return this.closeVoting(command.reason);
+        return this.closeReview(command.reason);
       case 'COMPLETE':
         this.finalizeRound();
         return this.state;
@@ -314,10 +494,10 @@ export class RoundEngine {
   }
 
   finalizeRound(): RoundSummary {
-    this.ensurePhase(['SCORING', 'VOTING']);
+    this.ensurePhase(['SCORING', 'REVIEW']);
 
-    if (this.state.phase === 'VOTING') {
-      this.closeVoting('auto-close-before-finalize');
+    if (this.state.phase === 'REVIEW') {
+      this.closeReview('auto-close-before-finalize');
     }
 
     const timestamp = this.nowIso();
@@ -355,8 +535,7 @@ export class RoundEngine {
         summary,
         timers: this.mergeTimers(timestamp, {
           collect: null,
-          showcase: null,
-          vote: null,
+          review: null,
           break: null
         })
       },
@@ -405,6 +584,15 @@ export class RoundEngine {
       throw new Error(`Player ${playerId} is not part of this round`);
     }
     return participant;
+  }
+
+  private getAssignmentFor(playerId: string): RoundAssignmentDetails | undefined {
+    const assignments = this.getAssignments();
+    return assignments ? assignments[playerId] : undefined;
+  }
+
+  private getAssignments(): RoundAssignmentsMap | undefined {
+    return this.state.metadata?.assignments;
   }
 
   private computeVoteBreakdownMap(): Map<string, RoundVoteBreakdown> {
@@ -549,13 +737,12 @@ export class RoundEngine {
     const result: RoundTimerSnapshot = {
       version: current.version,
       collect: current.collect ? { ...current.collect } : undefined,
-      showcase: current.showcase ? { ...current.showcase } : undefined,
-      vote: current.vote ? { ...current.vote } : undefined,
+      review: current.review ? { ...current.review } : undefined,
       break: current.break ? { ...current.break } : undefined
     };
 
     let changed = false;
-    const slots: TimerSlot[] = ['collect', 'showcase', 'vote', 'break'];
+    const slots: TimerSlot[] = ['collect', 'review', 'break'];
 
     for (const slot of slots) {
       if (!Object.prototype.hasOwnProperty.call(updates, slot)) {
@@ -583,6 +770,191 @@ export class RoundEngine {
 
     result.version = current.version + 1;
     return result;
+  }
+
+  private hasAllParticipantsAnswered(answers: RoundAnswer[]): boolean {
+    if (this.participants.size === 0) {
+      return false;
+    }
+
+    const uniqueAuthors = new Set<string>();
+    for (const answer of answers) {
+      if (this.participants.has(answer.authorId)) {
+        uniqueAuthors.add(answer.authorId);
+      }
+    }
+
+    return uniqueAuthors.size >= this.participants.size;
+  }
+
+  private resolveVirtueLimits(assignment: RoundAssignmentDetails | null): Record<keyof RoundAssignmentDetails['impact'], number> {
+    const source = assignment?.impact ?? this.state.settings.scoring.virtueWeights;
+    return {
+      honesty: Math.max(0, source.honesty ?? 0),
+      fairness: Math.max(0, source.fairness ?? 0),
+      responsibility: Math.max(0, source.responsibility ?? 0)
+    };
+  }
+
+  private normalizeAllocations(
+    raw: RoundVoteAllocations | null,
+    limits: Record<keyof RoundAssignmentDetails['impact'], number>,
+    allowNegative: boolean
+  ): RoundVoteAllocations {
+    const normalized: RoundVoteAllocations = {};
+    for (const key of VIRTUE_KEYS) {
+      const limit = Math.max(0, limits[key] ?? 0);
+      const rawValue = raw?.[key] ?? 0;
+      const numeric = Number.isFinite(rawValue) ? Math.round(rawValue as number) : 0;
+      const min = allowNegative ? -limit : 0;
+      const clamped = Math.max(min, Math.min(limit, numeric));
+      normalized[key] = clamped;
+    }
+    return normalized;
+  }
+
+  private computeAllocationTotals(allocations: RoundVoteAllocations): { positive: number; negative: number; total: number } {
+    let positive = 0;
+    let negative = 0;
+    for (const key of VIRTUE_KEYS) {
+      const value = allocations[key] ?? 0;
+      if (!Number.isFinite(value) || value === 0) {
+        continue;
+      }
+      if (value > 0) {
+        positive += value;
+      } else {
+        negative += value;
+      }
+    }
+    return { positive, negative, total: positive + negative };
+  }
+
+  private computePositiveCapacity(limits: Record<keyof RoundAssignmentDetails['impact'], number>): number {
+    let total = 0;
+    for (const key of VIRTUE_KEYS) {
+      total += Math.max(0, limits[key] ?? 0);
+    }
+    return total;
+  }
+
+  private cloneAllocations(allocations: RoundVoteAllocations | null): RoundVoteAllocations | null {
+    if (!allocations) {
+      return null;
+    }
+    const clone: RoundVoteAllocations = {};
+    for (const key of VIRTUE_KEYS) {
+      const value = allocations[key];
+      if (value == null) {
+        clone[key] = 0;
+      } else {
+        clone[key] = value;
+      }
+    }
+    return clone;
+  }
+
+  private hasAllAssignmentsVoted(): boolean {
+    if (this.participants.size === 0) {
+      return false;
+    }
+
+    const assignments = this.getAssignments();
+    if (!assignments || Object.keys(assignments).length === 0) {
+      return false;
+    }
+
+    const expectedVoters = new Set<string>();
+    for (const participantId of this.participants.keys()) {
+      const assignment = assignments[participantId];
+      if (!assignment) {
+        continue;
+      }
+      if (assignment.targetPlayerId === participantId) {
+        continue;
+      }
+      expectedVoters.add(participantId);
+    }
+
+    if (expectedVoters.size === 0) {
+      for (const participantId of this.participants.keys()) {
+        expectedVoters.add(participantId);
+      }
+      if (expectedVoters.size === 0) {
+        return false;
+      }
+    }
+
+    const actualVoters = new Set<string>();
+    for (const vote of this.state.votes) {
+      actualVoters.add(vote.voterId);
+    }
+
+    for (const voterId of expectedVoters) {
+      if (!actualVoters.has(voterId)) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  private shortenCollectTimer(timestamp: string): void {
+    if (this.state.phase !== 'COLLECTING') {
+      return;
+    }
+
+    const currentDeadline = this.state.phaseEndsAt ? new Date(this.state.phaseEndsAt).getTime() : null;
+    const timestampMs = new Date(timestamp).getTime();
+    const targetDeadlineMs = timestampMs + EARLY_COMPLETION_BUFFER_MS;
+
+    if (currentDeadline !== null && currentDeadline <= targetDeadlineMs) {
+      return;
+    }
+
+    const newDeadlineIso = new Date(targetDeadlineMs).toISOString();
+
+    this.updateState(
+      {
+        phaseEndsAt: newDeadlineIso,
+        timers: this.mergeTimers(timestamp, {
+          collect: {
+            startedAt: this.state.phaseStartedAt,
+            endsAt: newDeadlineIso
+          }
+        })
+      },
+      timestamp
+    );
+  }
+
+  private shortenReviewTimer(timestamp: string): void {
+    if (this.state.phase !== 'REVIEW') {
+      return;
+    }
+
+    const currentDeadline = this.state.phaseEndsAt ? new Date(this.state.phaseEndsAt).getTime() : null;
+    const timestampMs = new Date(timestamp).getTime();
+    const targetDeadlineMs = timestampMs + EARLY_COMPLETION_BUFFER_MS;
+
+    if (currentDeadline !== null && currentDeadline <= targetDeadlineMs) {
+      return;
+    }
+
+    const newDeadlineIso = new Date(targetDeadlineMs).toISOString();
+
+    this.updateState(
+      {
+        phaseEndsAt: newDeadlineIso,
+        timers: this.mergeTimers(timestamp, {
+          review: {
+            startedAt: this.state.phaseStartedAt,
+            endsAt: newDeadlineIso
+          }
+        })
+      },
+      timestamp
+    );
   }
 
   private createTimerWindow(startedAt: string, endsAt: string | null): TimerWindow | null {

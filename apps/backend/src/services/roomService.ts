@@ -38,8 +38,7 @@ const DEFAULT_CONFIG: RoomConfig = {
   maxPlayers: 6,
   roundLimit: 6,
   collectTimerSec: 60,
-  showcaseTimerSec: 60,
-  voteTimerSec: 60,
+  reviewTimerSec: 90,
   readyTimerSec: 60,
   gracePeriodSec: 30,
   breakTimerSec: 60,
@@ -52,6 +51,10 @@ const DEFAULT_CONFIG: RoomConfig = {
   botEnabled: false,
   turnTimerSec: 60
 };
+
+function getReviewTimerSec(config: Partial<RoomConfig>): number | undefined {
+  return (config as { reviewTimerSec?: number | undefined }).reviewTimerSec;
+}
 
 export type CreateRoomInput = {
   name: string;
@@ -227,6 +230,10 @@ export async function createRoom(input: CreateRoomInput): Promise<SharedRoom> {
   const baseConfig = mergeConfig(DEFAULT_CONFIG, configPatch ?? {});
   const password = configPatch?.password ?? null;
   const passwordHash = password ? await bcrypt.hash(password, SALT_ROUNDS) : null;
+  const reviewTimerSec =
+    getReviewTimerSec(baseConfig) ??
+    getReviewTimerSec(DEFAULT_CONFIG) ??
+    Math.max(60, Math.round((baseConfig.collectTimerSec ?? DEFAULT_CONFIG.collectTimerSec ?? 120) * 0.75));
 
   let hostDisplayName: string | undefined;
   if (hostUserId) {
@@ -244,7 +251,7 @@ export async function createRoom(input: CreateRoomInput): Promise<SharedRoom> {
       maxPlayers: baseConfig.maxPlayers,
       roundLimit: baseConfig.roundLimit,
       turnTimerSec: baseConfig.turnTimerSec,
-      voteTimerSec: baseConfig.voteTimerSec,
+  voteTimerSec: reviewTimerSec,
       readyTimerSec: baseConfig.readyTimerSec,
       allowSpectators: baseConfig.allowSpectators,
       autoAdvance: baseConfig.autoAdvance,
@@ -772,6 +779,85 @@ export async function endRound(input: EndRoundInput): Promise<SharedRoom> {
   return serializeRoom(refreshed);
 }
 
+export async function prepareRoomForNextRound(
+  roomId: string,
+  input: { nextRoundNumber: number; nextPlayerId: string | null; reason?: string | null }
+): Promise<SharedRoom | null> {
+  const { nextRoundNumber, nextPlayerId, reason } = input;
+
+  return roomManager.withLock(roomId, async () => {
+    const current = await fetchRoomWithRelations(roomId);
+    if (!current) {
+      await roomManager.deleteSnapshot(roomId);
+      throw withStatus(new Error('room_not_found'), 404);
+    }
+
+    const config = buildRoomConfig(current);
+
+    if (nextRoundNumber > config.roundLimit) {
+      const alreadyFinished = current.status === 'FINISHED' && current.currentPhase === 'FINISHED';
+
+      if (!alreadyFinished) {
+        await prisma.room.update({
+          where: { id: roomId },
+          data: {
+            status: 'FINISHED',
+            currentPhase: 'FINISHED',
+            currentPlayerId: null
+          }
+        });
+      }
+
+      const finished = await fetchRoomWithRelations(roomId);
+      if (!finished) {
+        await roomManager.deleteSnapshot(roomId);
+        return null;
+      }
+
+      await persistRoomSnapshot(finished);
+      if (!alreadyFinished) {
+        await recordRoomTimelineEvent(roomId, 'room_finished', {
+          triggeredBy: null,
+          roundsPlayed: config.roundLimit
+        });
+      }
+
+      return serializeRoom(finished);
+    }
+
+    const previousPhase = mapRoomPhase(current.currentPhase);
+
+    await prisma.room.update({
+      where: { id: roomId },
+      data: {
+        status: 'IN_GAME',
+        currentPhase: 'PROMPT',
+        currentRound: nextRoundNumber,
+        currentPlayerId: nextPlayerId
+      }
+    });
+
+    const refreshed = await fetchRoomWithRelations(roomId);
+    if (!refreshed) {
+      await roomManager.deleteSnapshot(roomId);
+      throw withStatus(new Error('room_not_found'), 404);
+    }
+
+    await persistRoomSnapshot(refreshed);
+
+    await recordRoomTimelineEvent(roomId, 'phase_changed', {
+      from: previousPhase,
+      to: 'PROMPT',
+      triggeredBy: null,
+      round: nextRoundNumber,
+      nextPlayerId,
+      reason: reason ?? null
+    });
+
+    return serializeRoom(refreshed);
+  });
+}
+
 export async function pauseRoom(input: PauseRoomInput): Promise<SharedRoom> {
   const { roomId, userId } = input;
 
@@ -868,12 +954,17 @@ export async function updateRoomConfig(input: UpdateRoomConfigInput): Promise<Sh
     throw withStatus(new Error('invalid_player_limits'), 422);
   }
 
+  const reviewTimerSec =
+    getReviewTimerSec(merged) ??
+    getReviewTimerSec(DEFAULT_CONFIG) ??
+    Math.max(60, Math.round((merged.collectTimerSec ?? DEFAULT_CONFIG.collectTimerSec ?? 120) * 0.75));
+
   const updateData: {
     minPlayers: number;
     maxPlayers: number;
     roundLimit: number;
     turnTimerSec: number;
-    voteTimerSec: number;
+  voteTimerSec: number;
     readyTimerSec: number;
     allowSpectators: boolean;
     autoAdvance: boolean;
@@ -888,7 +979,7 @@ export async function updateRoomConfig(input: UpdateRoomConfigInput): Promise<Sh
     maxPlayers: merged.maxPlayers,
     roundLimit: merged.roundLimit,
   turnTimerSec: merged.turnTimerSec ?? DEFAULT_CONFIG.turnTimerSec ?? DEFAULT_CONFIG.collectTimerSec ?? 120,
-  voteTimerSec: merged.voteTimerSec ?? DEFAULT_CONFIG.voteTimerSec ?? 60,
+  voteTimerSec: reviewTimerSec,
   readyTimerSec: merged.readyTimerSec ?? DEFAULT_CONFIG.readyTimerSec ?? 60,
     allowSpectators: merged.allowSpectators,
     autoAdvance: merged.autoAdvance,
@@ -1264,8 +1355,7 @@ function mapRoundPhaseToRoomPhase(phase: RoundState['phase']): RoomPhase {
     case 'PROMPT':
       return 'ROUND_SETUP';
     case 'COLLECTING':
-    case 'SHOWCASE':
-    case 'VOTING':
+    case 'REVIEW':
     case 'SCORING':
       return 'ROUND_ACTIVE';
     case 'COMPLETE':
@@ -1337,8 +1427,8 @@ function buildRoomConfig(room: PrismaRoomRecord): RoomConfig {
   const parsedVirtueWeights = safeParseJSON<VirtueWeights>(room.virtueWeights, DEFAULT_VIRTUE_WEIGHTS);
   const cardPackIds = safeParseJSON<string[]>(room.cardPackIds, []);
   const modifiers = safeParseJSON<string[]>(room.modifiers, []);
-  const collectTimerSec = room.turnTimerSec ?? DEFAULT_CONFIG.collectTimerSec;
-  const voteTimerSec = room.voteTimerSec ?? DEFAULT_CONFIG.voteTimerSec;
+  const collectTimerSec = room.turnTimerSec ?? DEFAULT_CONFIG.collectTimerSec ?? 120;
+  const reviewTimerSec = room.voteTimerSec ?? getReviewTimerSec(DEFAULT_CONFIG) ?? Math.max(60, Math.round(collectTimerSec * 0.75));
   const readyTimerSec = room.readyTimerSec ?? DEFAULT_CONFIG.readyTimerSec;
   const breakTimerSec = DEFAULT_CONFIG.breakTimerSec;
   const base: RoomConfig = {
@@ -1346,8 +1436,7 @@ function buildRoomConfig(room: PrismaRoomRecord): RoomConfig {
     maxPlayers: room.maxPlayers ?? DEFAULT_CONFIG.maxPlayers,
     roundLimit: room.roundLimit ?? DEFAULT_CONFIG.roundLimit,
     collectTimerSec,
-    showcaseTimerSec: DEFAULT_CONFIG.showcaseTimerSec,
-    voteTimerSec,
+    reviewTimerSec,
     readyTimerSec,
     gracePeriodSec: DEFAULT_CONFIG.gracePeriodSec,
     breakTimerSec,
@@ -1370,13 +1459,31 @@ function mergeConfig(base: RoomConfig, patch: Partial<RoomConfigPatch | RoomConf
     return { ...base };
   }
 
-  const { password: _password, name: _name, collectTimerSec: collectOverride, turnTimerSec: turnOverride, ...rest } =
-    patch as Partial<RoomConfigPatch> & Partial<RoomConfig>;
+  type ExtendedRoomConfig = RoomConfig & {
+    reviewTimerSec?: number;
+    voteTimerSec?: number;
+    showcaseTimerSec?: number;
+  };
 
-  const next: RoomConfig = {
-    ...base,
+  const {
+    password: _password,
+    name: _name,
+    collectTimerSec: collectOverride,
+    turnTimerSec: turnOverride,
+    reviewTimerSec: reviewOverride,
+    voteTimerSec: legacyVoteOverride,
+    showcaseTimerSec: legacyShowcaseOverride,
+    ...rest
+  } = patch as (Partial<RoomConfigPatch> & Partial<RoomConfig>) & {
+    reviewTimerSec?: number;
+    voteTimerSec?: number;
+    showcaseTimerSec?: number;
+  };
+
+  const next: ExtendedRoomConfig = {
+    ...(base as ExtendedRoomConfig),
     ...(rest as Partial<RoomConfig>)
-  } as RoomConfig;
+  } as ExtendedRoomConfig;
 
   if (rest.cardPackIds) {
     next.cardPackIds = [...new Set(rest.cardPackIds)];
@@ -1427,7 +1534,44 @@ function mergeConfig(base: RoomConfig, patch: Partial<RoomConfigPatch | RoomConf
   next.collectTimerSec = resolvedCollect;
   next.turnTimerSec = resolvedCollect;
 
-  return next;
+  const resolvedReview = (() => {
+    if (typeof reviewOverride === 'number' && !Number.isNaN(reviewOverride) && reviewOverride > 0) {
+      return reviewOverride;
+    }
+    const legacySegments: number[] = [];
+    if (typeof legacyVoteOverride === 'number' && !Number.isNaN(legacyVoteOverride) && legacyVoteOverride > 0) {
+      legacySegments.push(legacyVoteOverride);
+    }
+    if (
+      typeof legacyShowcaseOverride === 'number' &&
+      !Number.isNaN(legacyShowcaseOverride) &&
+      legacyShowcaseOverride > 0
+    ) {
+      legacySegments.push(legacyShowcaseOverride);
+    }
+    if (legacySegments.length > 0) {
+      return legacySegments.reduce((total, value) => total + value, 0);
+    }
+    const nextReview = getReviewTimerSec(next);
+    if (typeof nextReview === 'number' && !Number.isNaN(nextReview) && nextReview > 0) {
+      return nextReview;
+    }
+    const baseReview = getReviewTimerSec(base);
+    if (typeof baseReview === 'number' && !Number.isNaN(baseReview) && baseReview > 0) {
+      return baseReview;
+    }
+    return Math.max(60, Math.round(resolvedCollect * 0.75));
+  })();
+
+  next.reviewTimerSec = resolvedReview;
+  if ('voteTimerSec' in next) {
+    delete (next as Partial<ExtendedRoomConfig>).voteTimerSec;
+  }
+  if ('showcaseTimerSec' in next) {
+    delete (next as Partial<ExtendedRoomConfig>).showcaseTimerSec;
+  }
+
+  return next as RoomConfig;
 }
 
 function mapRoomStatus(status: string): RoomStatus {
@@ -1452,8 +1596,7 @@ function mapRoomPhase(phase: string | null | undefined): RoomPhase {
     case 'PROMPT':
       return 'ROUND_SETUP';
     case 'COLLECTING':
-    case 'SHOWCASE':
-    case 'VOTING':
+    case 'REVIEW':
     case 'SCORING':
     case 'RESPONSE_REVIEW':
       return 'ROUND_ACTIVE';

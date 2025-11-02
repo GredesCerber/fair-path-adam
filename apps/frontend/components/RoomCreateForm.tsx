@@ -11,7 +11,7 @@ const DEFAULT_CONFIG = {
   roundLimit: 6,
   collectTimerSec: 120,
   turnTimerSec: 120,
-  voteTimerSec: 60,
+  reviewTimerSec: 90,
   readyTimerSec: 60,
   privacy: 'PUBLIC' as RoomPrivacy,
   allowSpectators: false,
@@ -43,7 +43,7 @@ export function RoomCreateForm({
   const [roundLimit, setRoundLimit] = useState<string>(String(DEFAULT_CONFIG.roundLimit));
   const [collectTimerSec, setCollectTimerSec] = useState<string>(String(DEFAULT_CONFIG.collectTimerSec));
   const [turnTimerSec, setTurnTimerSec] = useState<string>(String(DEFAULT_CONFIG.turnTimerSec));
-  const [voteTimerSec, setVoteTimerSec] = useState<string>(String(DEFAULT_CONFIG.voteTimerSec));
+  const [reviewTimerSec, setReviewTimerSec] = useState<string>(String(DEFAULT_CONFIG.reviewTimerSec));
   const [readyTimerSec, setReadyTimerSec] = useState<string>(String(DEFAULT_CONFIG.readyTimerSec));
   const [allowSpectators, setAllowSpectators] = useState<boolean>(DEFAULT_CONFIG.allowSpectators);
   const [autoAdvance, setAutoAdvance] = useState<boolean>(DEFAULT_CONFIG.autoAdvance);
@@ -82,7 +82,7 @@ export function RoomCreateForm({
       const parsedRoundLimit = parseOptionalNumber(roundLimit);
       const parsedCollectTimerSec = parseOptionalNumber(collectTimerSec);
       const parsedTurnTimerSec = parseOptionalNumber(turnTimerSec);
-      const parsedVoteTimerSec = parseOptionalNumber(voteTimerSec);
+       const parsedReviewTimerSec = parseOptionalNumber(reviewTimerSec);
       const parsedReadyTimerSec = parseOptionalNumber(readyTimerSec);
 
       const hasInvalidValue = [
@@ -91,7 +91,7 @@ export function RoomCreateForm({
         parsedRoundLimit,
         parsedCollectTimerSec,
         parsedTurnTimerSec,
-        parsedVoteTimerSec,
+         parsedReviewTimerSec,
         parsedReadyTimerSec
       ].some((value) => value !== undefined && (Number.isNaN(value) || value <= 0));
 
@@ -121,8 +121,8 @@ export function RoomCreateForm({
         configPatch.collectTimerSec = resolvedCollectTimerSec;
         configPatch.turnTimerSec = resolvedCollectTimerSec;
       }
-      if (parsedVoteTimerSec !== undefined) {
-        configPatch.voteTimerSec = parsedVoteTimerSec;
+     if (parsedReviewTimerSec !== undefined) {
+       configPatch.reviewTimerSec = parsedReviewTimerSec;
       }
       if (parsedReadyTimerSec !== undefined) {
         configPatch.readyTimerSec = parsedReadyTimerSec;
@@ -186,7 +186,7 @@ export function RoomCreateForm({
     setRoundLimit(String(DEFAULT_CONFIG.roundLimit));
   setCollectTimerSec(String(DEFAULT_CONFIG.collectTimerSec));
     setTurnTimerSec(String(DEFAULT_CONFIG.turnTimerSec));
-    setVoteTimerSec(String(DEFAULT_CONFIG.voteTimerSec));
+  setReviewTimerSec(String(DEFAULT_CONFIG.reviewTimerSec));
     setReadyTimerSec(String(DEFAULT_CONFIG.readyTimerSec));
     setAllowSpectators(DEFAULT_CONFIG.allowSpectators);
     setAutoAdvance(DEFAULT_CONFIG.autoAdvance);
@@ -292,11 +292,11 @@ export function RoomCreateForm({
             onChange={handleTurnTimerChange}
           />
           <NumberInput
-            label={t('rooms.settingsForm.voteTimerSec')}
-            value={voteTimerSec}
-            min={15}
+            label={t('rooms.settingsForm.reviewTimerSec')}
+            value={reviewTimerSec}
+            min={30}
             step={15}
-            onChange={setVoteTimerSec}
+            onChange={setReviewTimerSec}
           />
           <NumberInput
             label={t('rooms.settingsForm.readyTimerSec')}

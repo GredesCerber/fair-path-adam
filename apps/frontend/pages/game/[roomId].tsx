@@ -10,6 +10,10 @@ import type {
   RoomConfigPatch,
   RoomDeletedPayload,
   RoomStatePayload,
+  RoundAppeal,
+  RoundAppealSubmittedPayload,
+  RoundAppealUpdatedPayload,
+  RoundVoteAllocations,
   RoundVoteValue,
   VotesUpdatedPayload
 } from '@fairpath/shared';
@@ -32,7 +36,7 @@ const DEFAULT_ROOM_SETTINGS: RoomSettingsValues = {
   roundLimit: 6,
   collectTimerSec: 120,
   turnTimerSec: 120,
-  voteTimerSec: 60,
+  reviewTimerSec: 90,
   readyTimerSec: 60,
   privacy: 'PUBLIC',
   allowSpectators: false,
@@ -88,7 +92,7 @@ function mapValuesToPatch(values: RoomSettingsValues): RoomConfigPatch {
     roundLimit: values.roundLimit,
     collectTimerSec: values.collectTimerSec,
     turnTimerSec: values.turnTimerSec,
-    voteTimerSec: values.voteTimerSec,
+    reviewTimerSec: values.reviewTimerSec,
     readyTimerSec: values.readyTimerSec,
     privacy: values.privacy,
     allowSpectators: values.allowSpectators,
@@ -107,6 +111,7 @@ export default function GameRoomPage() {
   const room = state?.room ?? null;
   const {
     state: roundState,
+    assignments: roundAssignments,
     loading: roundLoading,
     error: roundError
   } = useRoundState(roomId);
@@ -146,6 +151,17 @@ export default function GameRoomPage() {
     isPending: false,
     error: null,
     answeringId: null
+  }));
+  const [appealStatus, setAppealStatus] = useState<{
+    isPending: boolean;
+    error: string | null;
+    answerId: string | null;
+    appealId: string | null;
+  }>(() => ({
+    isPending: false,
+    error: null,
+    answerId: null,
+    appealId: null
   }));
 
   useEffect(() => {
@@ -230,6 +246,7 @@ export default function GameRoomPage() {
   useEffect(() => {
     setAnswerStatus({ isPending: false, error: null });
     setVoteStatus({ isPending: false, error: null, answeringId: null });
+    setAppealStatus({ isPending: false, error: null, answerId: null, appealId: null });
   }, [roundState?.roundId]);
 
   const self = useMemo(() => {
@@ -275,6 +292,11 @@ export default function GameRoomPage() {
     }
 
     const config = room.config ?? {};
+    const reviewTimerSec =
+      config.reviewTimerSec ??
+      config.voteTimerSec ??
+      DEFAULT_ROOM_SETTINGS.reviewTimerSec;
+
     return {
       name: room.name ?? DEFAULT_ROOM_SETTINGS.name,
       minPlayers: config.minPlayers ?? DEFAULT_ROOM_SETTINGS.minPlayers,
@@ -282,7 +304,7 @@ export default function GameRoomPage() {
       roundLimit: config.roundLimit ?? room.roundLimit ?? DEFAULT_ROOM_SETTINGS.roundLimit,
       collectTimerSec: config.collectTimerSec ?? DEFAULT_ROOM_SETTINGS.collectTimerSec,
       turnTimerSec: config.turnTimerSec ?? DEFAULT_ROOM_SETTINGS.turnTimerSec,
-      voteTimerSec: config.voteTimerSec ?? DEFAULT_ROOM_SETTINGS.voteTimerSec,
+      reviewTimerSec,
       readyTimerSec: config.readyTimerSec ?? DEFAULT_ROOM_SETTINGS.readyTimerSec,
       privacy: config.privacy ?? (room.isPrivate ? 'PRIVATE' : 'PUBLIC'),
       allowSpectators: config.allowSpectators ?? room.allowSpectators ?? DEFAULT_ROOM_SETTINGS.allowSpectators,
@@ -451,14 +473,14 @@ export default function GameRoomPage() {
   );
 
   const handleSubmitVote = useCallback(
-    async (answerId: string, value: RoundVoteValue) => {
+    async (answerId: string, value: RoundVoteValue, weight: number, allocations: RoundVoteAllocations) => {
       if (!room || !roundState || !self) {
-        return;
+        return false;
       }
 
       setVoteStatus({ isPending: true, error: null, answeringId: answerId });
 
-      await new Promise<void>((resolve) => {
+      const success = await new Promise<boolean>((resolve) => {
         socketClient.emit(
           'vote:submit',
           {
@@ -466,7 +488,9 @@ export default function GameRoomPage() {
             roundId: roundState.roundId,
             playerId: self.id,
             answerId,
-            value
+            value,
+            weight,
+            allocations
           },
           (ack: SocketAck<VotesUpdatedPayload>) => {
             if (!ack || !ack.ok) {
@@ -475,15 +499,105 @@ export default function GameRoomPage() {
                 ack?.error?.code ??
                 t('rooms.errors.generic', { message: 'vote_submit_failed' });
               setVoteStatus({ isPending: false, error: message, answeringId: answerId });
-            } else {
-              setVoteStatus({ isPending: false, error: null, answeringId: null });
+              resolve(false);
+              return;
             }
-            resolve();
+
+            setVoteStatus({ isPending: false, error: null, answeringId: null });
+            resolve(true);
           }
         );
       });
+
+      return success;
     },
     [room, roundState, self, t]
+  );
+
+  const handleSubmitAppeal = useCallback(
+    async (answerId: string, reason?: string | null) => {
+      if (!room || !roundState || !self) {
+        return false;
+      }
+
+      setAppealStatus({ isPending: true, error: null, answerId, appealId: null });
+
+      const success = await new Promise<boolean>((resolve) => {
+        socketClient.emit(
+          'round:appeal',
+          {
+            roomId: room.id,
+            roundId: roundState.roundId,
+            playerId: self.id,
+            answerId,
+            ...(reason !== undefined ? { reason } : {})
+          },
+          (ack: SocketAck<RoundAppealSubmittedPayload>) => {
+            if (!ack || !ack.ok) {
+              const message =
+                ack?.error?.message ??
+                ack?.error?.code ??
+                t('rooms.errors.generic', { message: 'appeal_submit_failed' });
+              setAppealStatus({ isPending: false, error: message, answerId, appealId: null });
+              resolve(false);
+              return;
+            }
+
+            setAppealStatus({ isPending: false, error: null, answerId: null, appealId: null });
+            resolve(true);
+          }
+        );
+      });
+
+      return success;
+    },
+    [room, roundState, self, t]
+  );
+
+  const handleResolveAppeal = useCallback(
+    async (
+      appealId: string,
+      status: Exclude<RoundAppeal['status'], 'PENDING'>,
+      answerId: string,
+      notes?: string | null
+    ) => {
+      if (!roomId || !roundState || !self || !room) {
+        return false;
+      }
+
+      setAppealStatus({ isPending: true, error: null, answerId, appealId });
+
+      const success = await new Promise<boolean>((resolve) => {
+        socketClient.emit(
+          'round:appeal:resolve',
+          {
+            roomId,
+            roundId: roundState.roundId,
+            appealId,
+            playerId: self.id,
+            status,
+            ...(notes !== undefined ? { notes } : {})
+          },
+          (ack: SocketAck<RoundAppealUpdatedPayload>) => {
+            if (!ack || !ack.ok) {
+              const message =
+                ack?.error?.message ??
+                ack?.error?.code ??
+                t('rooms.errors.generic', { message: 'appeal_resolve_failed' });
+              setAppealStatus({ isPending: false, error: message, answerId, appealId });
+              resolve(false);
+              return;
+            }
+
+            setAppealStatus({ isPending: false, error: null, answerId: null, appealId: null });
+            resolve(true);
+          }
+        );
+      });
+
+      return success;
+    },
+    [roomId, roundState, self, room, t]
   );
 
   const handleDeleteRoom = useCallback(() => {
@@ -637,6 +751,7 @@ export default function GameRoomPage() {
             <GameView
               room={room}
               round={roundState}
+              assignments={roundAssignments ?? null}
               game={gameState}
               players={players}
               spectators={spectators}
@@ -645,8 +760,11 @@ export default function GameRoomPage() {
               timelineLoading={timelineLoading}
               answerStatus={answerStatus}
               voteStatus={voteStatus}
+              appealStatus={appealStatus}
               onSubmitAnswer={handleSubmitAnswer}
               onSubmitVote={handleSubmitVote}
+              onSubmitAppeal={handleSubmitAppeal}
+              onResolveAppeal={isHost ? handleResolveAppeal : undefined}
               isHost={isHost}
               onEndRoom={canEndRoom ? handleEndRoom : undefined}
               endStatus={{ isPending: endPending, error: endError }}

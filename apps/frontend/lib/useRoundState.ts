@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   AnswerSubmittedPayload,
+  RoundAppealSubmittedPayload,
+  RoundAppealUpdatedPayload,
+  GameRoundResultsEventPayload,
+  RoundAssignmentsPayload,
   RoundPhaseChangedPayload,
   RoundResultsPayload,
   RoundState,
@@ -19,10 +23,27 @@ function isRoundStateAck(ack: SocketAck<unknown>): ack is SocketAckSuccess<Round
 
 export function useRoundState(roomId?: string | null) {
   const [state, setState] = useState<RoundState | null>(null);
+  const [assignmentsState, setAssignmentsState] = useState<RoundAssignmentsPayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const activeRoomId = useRef<string | null>(null);
   const latestRoundId = useRef<string | null>(null);
+  const assignmentsRef = useRef<RoundAssignmentsPayload | null>(null);
+
+  const updateAssignments = useCallback((next: RoundAssignmentsPayload | null) => {
+    setAssignmentsState((prev) => {
+      if (
+        prev?.roomId === next?.roomId &&
+        prev?.roundId === next?.roundId &&
+        prev?.issuedAt === next?.issuedAt &&
+        prev?.phaseVersion === next?.phaseVersion
+      ) {
+        return prev;
+      }
+      assignmentsRef.current = next ?? null;
+      return next ?? null;
+    });
+  }, []);
 
   useEffect(() => {
     if (!roomId) {
@@ -31,6 +52,7 @@ export function useRoundState(roomId?: string | null) {
       setState(null);
       setError(null);
       setLoading(false);
+      updateAssignments(null);
       return () => {};
     }
 
@@ -45,6 +67,23 @@ export function useRoundState(roomId?: string | null) {
       latestRoundId.current = payload.roundId;
       setState(payload);
       setLoading(false);
+
+      const metadataAssignments = payload.metadata?.assignments;
+      if (metadataAssignments && Object.keys(metadataAssignments).length > 0) {
+        const issuedAt =
+          typeof payload.metadata?.assignmentsIssuedAt === 'string'
+            ? payload.metadata.assignmentsIssuedAt
+            : payload.updatedAt;
+        updateAssignments({
+          roomId: payload.roomId,
+          roundId: payload.roundId,
+          phaseVersion: payload.phaseVersion,
+          assignments: metadataAssignments,
+          issuedAt
+        });
+      } else if (assignmentsRef.current && assignmentsRef.current.roundId !== payload.roundId) {
+        updateAssignments(null);
+      }
     };
 
     const handleVotesUpdated = (payload: VotesUpdatedPayload) => {
@@ -102,7 +141,11 @@ export function useRoundState(roomId?: string | null) {
       });
     };
 
-    const handleRoundResults = (payload: RoundResultsPayload) => {
+    const handleRoundResults = (payload: RoundResultsPayload | GameRoundResultsEventPayload) => {
+      if (!('roundId' in payload)) {
+        return;
+      }
+
       if (payload.roomId !== activeRoomId.current || payload.roundId !== latestRoundId.current) {
         return;
       }
@@ -118,6 +161,28 @@ export function useRoundState(roomId?: string | null) {
       });
     };
 
+    const handleAppealSubmitted = (payload: RoundAppealSubmittedPayload | RoundAppealUpdatedPayload) => {
+      if (payload.roomId !== activeRoomId.current || payload.roundId !== latestRoundId.current) {
+        return;
+      }
+      setState((prev) => {
+        if (!prev || prev.roundId !== payload.roundId) {
+          return prev;
+        }
+        const appeals = Array.isArray(prev.appeals) ? [...prev.appeals] : [];
+        const existingIndex = appeals.findIndex((appeal) => appeal.id === payload.appeal.id);
+        if (existingIndex >= 0) {
+          appeals[existingIndex] = payload.appeal;
+        } else {
+          appeals.push(payload.appeal);
+        }
+        return {
+          ...prev,
+          appeals
+        };
+      });
+    };
+
     const handleError = (payload: { code: string; message?: string }) => {
       if (!payload.code.startsWith('round_') && !payload.code.startsWith('answer_') && !payload.code.startsWith('vote_')) {
         return;
@@ -126,11 +191,23 @@ export function useRoundState(roomId?: string | null) {
       setLoading(false);
     };
 
+    const handleAssignments = (payload: RoundAssignmentsPayload) => {
+      if (payload.roomId !== activeRoomId.current) {
+        return;
+      }
+      latestRoundId.current = payload.roundId;
+      updateAssignments(payload);
+      setLoading(false);
+    };
+
     socketClient.on('round:state', handleRoundState);
     socketClient.on('round:votes-updated', handleVotesUpdated);
     socketClient.on('round:phase-changed', handlePhaseChanged);
     socketClient.on('round:answer-submitted', handleAnswerSubmitted);
     socketClient.on('round:results', handleRoundResults);
+    socketClient.on('round:assignments', handleAssignments);
+    socketClient.on('round:appeal-submitted', handleAppealSubmitted);
+    socketClient.on('round:appeal-updated', handleAppealSubmitted);
     socketClient.on('error', handleError);
 
     const roundId = latestRoundId.current;
@@ -151,6 +228,9 @@ export function useRoundState(roomId?: string | null) {
           if (ack.data.round) {
             handleRoundState(ack.data.round);
           }
+          if (ack.data.roundAssignments) {
+            handleAssignments(ack.data.roundAssignments);
+          }
           setLoading(false);
           return;
         }
@@ -166,10 +246,13 @@ export function useRoundState(roomId?: string | null) {
       socketClient.off('round:votes-updated', handleVotesUpdated);
       socketClient.off('round:phase-changed', handlePhaseChanged);
       socketClient.off('round:answer-submitted', handleAnswerSubmitted);
-      socketClient.off('round:results', handleRoundResults);
+    socketClient.off('round:results', handleRoundResults);
+    socketClient.off('round:assignments', handleAssignments);
+    socketClient.off('round:appeal-submitted', handleAppealSubmitted);
+    socketClient.off('round:appeal-updated', handleAppealSubmitted);
       socketClient.off('error', handleError);
     };
-  }, [roomId]);
+  }, [roomId, updateAssignments]);
 
   const refresh = useCallback(() => {
     const room = activeRoomId.current;
@@ -186,6 +269,7 @@ export function useRoundState(roomId?: string | null) {
 
   return {
     state,
+    assignments: assignmentsState,
     loading,
     error,
     refresh

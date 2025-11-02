@@ -10,6 +10,7 @@ import type {
   RoomPhaseChangedPayload,
   RoomStatePayload,
   RoomDeletedPayload,
+  RoundAssignmentsPayload,
   RoundState,
   SyncBundlePayload,
   RoomTimelineEvent,
@@ -41,10 +42,14 @@ import {
   getRoundState as getRoundSessionState,
   submitAnswer as submitRoundAnswer,
   submitVote as submitRoundVote,
+  submitAppeal as submitRoundAppeal,
+  resolveAppeal as resolveRoundAppeal,
   advanceRoundPhase as advanceRoundPhaseSession,
   resolveNextHost,
   getPendingAutomation,
-  registerRoundPhaseAdvanceListener
+  registerRoundPhaseAdvanceListener,
+  buildAssignmentsPayloadFromState,
+  getRoundAssignmentsPayload
 } from '../services/roundSessionService';
 import type { AdvanceRoundPhaseResult } from '../services/roundSessionService';
 import { roomManager } from '../services/roomManager';
@@ -301,10 +306,10 @@ export function registerSocketServer(server: http.Server) {
         if (state.roundId !== payload.roundId) {
           throw Object.assign(new Error('round_mismatch'), { statusCode: 409, code: 'round_mismatch' });
         }
-  const { submission, automation } = submitRoundAnswer(payload.roomId, payload);
+        const { submission, automation } = submitRoundAnswer(payload.roomId, payload);
         emitRoundState(io, payload.roomId);
         io.to(payload.roomId).emit('round:answer-submitted', submission);
-  emitAutomationSnapshots(io, payload.roomId, automation);
+        emitAutomationSnapshots(io, payload.roomId, automation);
         sendAck(ack, submission);
       } catch (err) {
         handleSocketError(socket, ack, err, 'answer_submit_failed');
@@ -322,13 +327,56 @@ export function registerSocketServer(server: http.Server) {
         if (state.roundId !== payload.roundId) {
           throw Object.assign(new Error('round_mismatch'), { statusCode: 409, code: 'round_mismatch' });
         }
-  const { update, automation } = submitRoundVote(payload.roomId, payload);
+        const { update, automation } = submitRoundVote(payload.roomId, payload);
         emitRoundState(io, payload.roomId);
         io.to(payload.roomId).emit('round:votes-updated', update);
-  emitAutomationSnapshots(io, payload.roomId, automation);
+        emitAutomationSnapshots(io, payload.roomId, automation);
         sendAck(ack, update);
       } catch (err) {
         handleSocketError(socket, ack, err, 'vote_submit_failed');
+      }
+    });
+
+    socket.on('round:appeal', async (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        await assertPlayerMembership(payload.roomId, userId, payload.playerId);
+        const state = getRoundSessionState(payload.roomId);
+        if (!state) {
+          throw Object.assign(new Error('round_not_started'), { statusCode: 409, code: 'round_not_started' });
+        }
+        if (state.roundId !== payload.roundId) {
+          throw Object.assign(new Error('round_mismatch'), { statusCode: 409, code: 'round_mismatch' });
+        }
+        const { submission, automation } = submitRoundAppeal(payload.roomId, payload);
+        emitRoundState(io, payload.roomId);
+        io.to(payload.roomId).emit('round:appeal-submitted', submission);
+        emitAutomationSnapshots(io, payload.roomId, automation);
+        sendAck(ack, submission);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'appeal_submit_failed');
+      }
+    });
+
+    socket.on('round:appeal:resolve', async (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        await assertHostUser(payload.roomId, userId);
+        await assertPlayerMembership(payload.roomId, userId, payload.playerId);
+        const state = getRoundSessionState(payload.roomId);
+        if (!state) {
+          throw Object.assign(new Error('round_not_started'), { statusCode: 409, code: 'round_not_started' });
+        }
+        if (state.roundId !== payload.roundId) {
+          throw Object.assign(new Error('round_mismatch'), { statusCode: 409, code: 'round_mismatch' });
+        }
+        const { update, automation } = resolveRoundAppeal(payload.roomId, payload);
+        emitRoundState(io, payload.roomId);
+        io.to(payload.roomId).emit('round:appeal-updated', update);
+        emitAutomationSnapshots(io, payload.roomId, automation);
+        sendAck(ack, update);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'appeal_resolve_failed');
       }
     });
 
@@ -448,10 +496,18 @@ function emitRoundState(
     return null;
   }
 
+  const assignments = buildAssignmentsPayloadFromState(state);
+
   if (target) {
     target.emit('round:state', state);
+    if (assignments) {
+      target.emit('round:assignments', assignments);
+    }
   } else {
     io.to(roomId).emit('round:state', state);
+    if (assignments) {
+      io.to(roomId).emit('round:assignments', assignments);
+    }
   }
 
   return state;
@@ -527,11 +583,18 @@ type SyncBundleOverrides = {
   room?: RoomStatePayload;
   round?: RoundState | undefined;
   game?: GameStatePayload | undefined;
+  roundAssignments?: RoundAssignmentsPayload | undefined;
 };
 
 async function buildSyncBundle(roomId: string, overrides: SyncBundleOverrides = {}): Promise<SyncBundlePayload> {
   const room = overrides.room ?? (await requireRoomState(roomId));
   const roundState = overrides.round ?? getRoundSessionState(roomId) ?? undefined;
+  const roundAssignments =
+    overrides.roundAssignments !== undefined
+      ? overrides.roundAssignments
+      : roundState
+        ? buildAssignmentsPayloadFromState(roundState)
+        : getRoundAssignmentsPayload(roomId);
 
   const gamePayload =
     overrides.game !== undefined
@@ -553,6 +616,10 @@ async function buildSyncBundle(roomId: string, overrides: SyncBundleOverrides = 
 
   if (roundState) {
     bundle.round = roundState;
+  }
+
+  if (roundAssignments) {
+    bundle.roundAssignments = roundAssignments;
   }
 
   if (gamePayload) {

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import type { RoundPhase, RoundVoteValue, RoomConfigPatch } from '@fairpath/shared';
+import type { RoundPhase, RoundVoteAllocations, RoundVoteValue, RoomConfigPatch } from '@fairpath/shared';
 import { requireAuth } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
 import {
@@ -254,11 +254,12 @@ router.post('/:roomId/round/answer', requireAuth, async (req, res, next) => {
 
 router.post('/:roomId/round/vote', requireAuth, async (req, res, next) => {
   try {
-    const { answerId, value, comment, weight } = req.body as {
+    const { answerId, value, comment, weight, allocations } = req.body as {
       answerId?: string;
       value?: RoundVoteValue;
       comment?: string | null;
       weight?: number;
+      allocations?: RoundVoteAllocations | null;
     };
 
     if (typeof answerId !== 'string' || answerId.trim().length === 0) {
@@ -279,7 +280,8 @@ router.post('/:roomId/round/vote', requireAuth, async (req, res, next) => {
       answerId,
       value,
       comment: typeof comment === 'string' ? comment : null,
-      weight
+      weight,
+      allocations
     });
 
     const updatedRound = getRoundSessionState(req.params.roomId) ?? round;
@@ -377,8 +379,7 @@ function isRoundPhase(value: unknown): value is RoundPhase {
   return (
     value === 'PREPARE' ||
     value === 'COLLECTING' ||
-    value === 'SHOWCASE' ||
-    value === 'VOTING' ||
+    value === 'REVIEW' ||
     value === 'SCORING' ||
     value === 'COMPLETE'
   );

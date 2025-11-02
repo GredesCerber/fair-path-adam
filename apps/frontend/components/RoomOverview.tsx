@@ -24,8 +24,7 @@ export function RoomOverview({ hostName, status, phase, timers, timeline, botEna
   const timerConfigs: Array<{ key: keyof RoomTimerState; labelKey: string; fallback: string }> = [
     { key: 'ready', labelKey: 'roomOverview.timers.ready', fallback: 'Ready' },
     { key: 'collect', labelKey: 'roomOverview.timers.collect', fallback: 'Collect' },
-    { key: 'showcase', labelKey: 'roomOverview.timers.showcase', fallback: 'Showcase' },
-    { key: 'vote', labelKey: 'roomOverview.timers.vote', fallback: 'Vote' },
+    { key: 'review', labelKey: 'roomOverview.timers.review', fallback: 'Review' },
     { key: 'break', labelKey: 'roomOverview.timers.break', fallback: 'Break' }
   ];
 

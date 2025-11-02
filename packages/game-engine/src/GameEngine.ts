@@ -109,7 +109,7 @@ export class GameEngine {
         ...baseState,
         currentCard: card,
         lifecycle: {
-          state: 'VOTING',
+          state: 'REVIEW',
           updatedAt: new Date().toISOString(),
           metadata: {
             triggeredBy: player.id,
@@ -158,7 +158,7 @@ export class GameEngine {
     this.state = {
       ...this.state,
       lifecycle: {
-        state: 'VOTING',
+        state: 'REVIEW',
         updatedAt: new Date().toISOString()
       }
     };

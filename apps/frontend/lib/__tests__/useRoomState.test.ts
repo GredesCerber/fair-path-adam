@@ -25,6 +25,7 @@ describe('normalizeRoomStatePayload', () => {
       maxPlayers: 6,
       roundLimit: 6,
       collectTimerSec: 120,
+  reviewTimerSec: 90,
       showcaseTimerSec: 30,
       voteTimerSec: 60,
       readyTimerSec: 60,

@@ -1,6 +1,11 @@
 import type {
   AdvanceRoundPhaseCommand,
   AnswerSubmittedPayload,
+  RoundAppealRequestPayload,
+  RoundAppealResolvePayload,
+  RoundAppealSubmittedPayload,
+  RoundAppealUpdatedPayload,
+  RoundAssignmentsPayload,
   RoundNextHostPayload,
   RoundPhaseChangedPayload as RoundPhaseChangedEventPayload,
   RoundResultsPayload,
@@ -74,6 +79,8 @@ export interface ClientToServerEvents {
   'round:phase:advance': (payload: AdvanceRoundPhaseCommand, ack?: SocketAck<RoundPhaseChangedEventPayload>) => void;
   'round:sync': (payload: RoundSyncRequest, ack?: SocketAck<RoundState>) => void;
   'round:timer:override': (payload: OverrideTimerCommand, ack?: SocketAck) => void;
+  'round:appeal': (payload: RoundAppealRequestPayload, ack?: SocketAck<RoundAppealSubmittedPayload>) => void;
+  'round:appeal:resolve': (payload: RoundAppealResolvePayload, ack?: SocketAck<RoundAppealUpdatedPayload>) => void;
   'sync:request': (payload: SyncRequestPayload, ack?: SocketAck<SyncBundlePayload>) => void;
   'game:submit-choice': (payload: SubmitChoiceRequest, ack?: SocketAck<GameStatePayload>) => void;
   'game:sync': (payload: GameSyncRequest, ack?: SocketAck<GameStatePayload>) => void;
@@ -105,6 +112,9 @@ export interface ServerToClientEvents {
   'round:phase-changed': (payload: RoundPhaseChangedEventPayload) => void;
   'round:answer-submitted': (payload: AnswerSubmittedPayload) => void;
   'round:votes-updated': (payload: VotesUpdatedPayload) => void;
+  'round:assignments': (payload: RoundAssignmentsPayload) => void;
+  'round:appeal-submitted': (payload: RoundAppealSubmittedPayload) => void;
+  'round:appeal-updated': (payload: RoundAppealUpdatedPayload) => void;
   'round:start': (payload: GameRoundLifecycleEventPayload) => void;
   'round:collecting': (payload: GameRoundCollectingEventPayload) => void;
   'round:review': (payload: GameRoundReviewEventPayload) => void;

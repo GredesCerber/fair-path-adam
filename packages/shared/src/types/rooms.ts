@@ -15,7 +15,8 @@ import type {
   SubmitVoteCommand,
   RoundPhase,
   RoundState,
-  RoundAutomationSnapshot
+  RoundAutomationSnapshot,
+  RoundAssignmentsPayload
 } from './round';
 
 export type RoomParticipantRole = 'PLAYER' | 'SPECTATOR';
@@ -167,8 +168,7 @@ export interface RoomTimerInfo {
 export interface RoomTimerState {
   ready?: RoomTimerInfo;
   collect?: RoomTimerInfo;
-  showcase?: RoomTimerInfo;
-  vote?: RoomTimerInfo;
+  review?: RoomTimerInfo;
   break?: RoomTimerInfo;
 }
 
@@ -297,6 +297,7 @@ export interface RoomConfigSnapshot {
 export interface SyncBundlePayload {
   room: RoomStatePayload;
   round?: RoundState;
+  roundAssignments?: RoundAssignmentsPayload;
   game?: GameStatePayload;
   timeline?: RoomTimelineEvent[];
   pendingTimers: RoomTimerInfo[];

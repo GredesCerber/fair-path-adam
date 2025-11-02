@@ -97,8 +97,11 @@ export interface RoomConfig {
   maxPlayers: number;
   roundLimit: number;
   collectTimerSec?: number;
+  /** @deprecated Legacy timer replaced by reviewTimerSec */
   showcaseTimerSec?: number;
+  /** @deprecated Legacy timer replaced by reviewTimerSec */
   voteTimerSec?: number;
+  reviewTimerSec?: number;
   readyTimerSec?: number;
   gracePeriodSec?: number;
   breakTimerSec?: number;

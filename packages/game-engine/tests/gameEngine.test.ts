@@ -20,8 +20,7 @@ describe('GameEngine', () => {
         maxPlayers: 6,
         roundLimit: 6,
         collectTimerSec: 120,
-        showcaseTimerSec: 60,
-        voteTimerSec: 60,
+        reviewTimerSec: 90,
         readyTimerSec: 60,
         gracePeriodSec: 0,
         breakTimerSec: 0,
@@ -97,7 +96,7 @@ describe('GameEngine', () => {
 
     engine.startGame();
     const state = engine.getState();
-    expect(state.lifecycle.state).toBe('VOTING');
+    expect(state.lifecycle.state).toBe('REVIEW');
     expect(state.currentCard).toBeDefined();
   });
 
@@ -116,7 +115,7 @@ describe('GameEngine', () => {
 
     const nextState = engine.getState();
   expect(nextState.turn.order[nextState.turn.index]).not.toBe(currentPlayerId);
-  expect(nextState.lifecycle.state).toBe('VOTING');
+  expect(nextState.lifecycle.state).toBe('REVIEW');
   expect(nextState.currentCard).toBeDefined();
   });
 });

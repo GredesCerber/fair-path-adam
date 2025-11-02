@@ -3,11 +3,22 @@ import { RoundEngine } from '@fairpath/game-engine';
 import type {
   AdvanceRoundPhaseCommand,
   AnswerSubmittedPayload,
+  RoundAppeal,
+  RoundAppealRequestPayload,
+  RoundAppealResolvePayload,
+  RoundAppealSubmittedPayload,
+  RoundAppealUpdatedPayload,
+  RoundAnswer,
+  RoundAssignmentDetails,
+  RoundAssignmentsMap,
+  RoundAssignmentsPayload,
   RoundAutomationEvent,
   RoundAutomationSnapshot,
   Room as SharedRoom,
+  RoundMetadata,
   RoundNextHostPayload,
   RoundPhaseChangedPayload,
+  RoundParticipant,
   RoundResultsPayload,
   RoundScenario,
   RoundState,
@@ -29,7 +40,7 @@ import {
 } from './botService';
 import { roomManager } from './roomManager';
 
-type RoundTimerKey = 'collect' | 'showcase' | 'vote' | 'break';
+type RoundTimerKey = 'collect' | 'review' | 'break';
 
 type RoundSession = {
   engine: RoundEngine;
@@ -48,10 +59,26 @@ type RoundCard = {
   locale: string;
   category: string;
   difficulty?: number | null;
+  impactHonesty?: number | null;
+  impactFairness?: number | null;
+  impactResponsibility?: number | null;
   payload?: Record<string, unknown> | null;
 };
 
 const sessions = new Map<string, RoundSession>();
+
+function mapRoomParticipants(room: SharedRoom): RoundParticipant[] {
+  return room.players
+    .filter((player) => player.status === 'ACTIVE')
+    .map((player, index) => ({
+      playerId: player.id,
+      displayName: player.displayName,
+      avatarUrl: player.avatarUrl ?? null,
+      isHost: player.role === 'HOST' || Boolean(player.isHost),
+      order: typeof player.position === 'number' ? player.position : index
+    }))
+    .sort((a, b) => a.order - b.order);
+}
 
 type AutoTransitionPlan = {
   timerId: RoundTimerKey;
@@ -60,12 +87,11 @@ type AutoTransitionPlan = {
 };
 
 const AUTO_TRANSITIONS: Partial<Record<RoundState['phase'], AutoTransitionPlan>> = {
-  COLLECTING: { timerId: 'collect', targetPhase: 'SHOWCASE', reason: 'auto_collect_timeout' },
-  SHOWCASE: { timerId: 'showcase', targetPhase: 'VOTING', reason: 'auto_showcase_timeout' },
-  VOTING: { timerId: 'vote', targetPhase: 'SCORING', reason: 'auto_vote_timeout' }
+  COLLECTING: { timerId: 'collect', targetPhase: 'REVIEW', reason: 'auto_collect_timeout' },
+  REVIEW: { timerId: 'review', targetPhase: 'SCORING', reason: 'auto_review_timeout' }
 };
 
-const ROUND_TIMER_KEYS: RoundTimerKey[] = ['collect', 'showcase', 'vote', 'break'];
+const ROUND_TIMER_KEYS: RoundTimerKey[] = ['collect', 'review', 'break'];
 const STALE_PHASE_GRACE_MS = 1000;
 
 type RoundPhaseAdvanceListener = (
@@ -84,6 +110,13 @@ type GetRoomByIdFn = (roomId: string) => Promise<SharedRoom | null>;
 
 let loadRoomById: GetRoomByIdFn | null = null;
 
+type PrepareRoomForNextRoundFn = (
+  roomId: string,
+  input: { nextRoundNumber: number; nextPlayerId: string | null; reason?: string | null }
+) => Promise<SharedRoom | null>;
+
+let prepareRoomForNextRoundFn: PrepareRoomForNextRoundFn | null = null;
+
 export type AnswerSubmissionResult = {
   submission: AnswerSubmittedPayload;
   automation: RoundAutomationSnapshot[];
@@ -91,6 +124,16 @@ export type AnswerSubmissionResult = {
 
 export type VoteSubmissionResult = {
   update: VotesUpdatedPayload;
+  automation: RoundAutomationSnapshot[];
+};
+
+export type AppealSubmissionResult = {
+  submission: RoundAppealSubmittedPayload;
+  automation: RoundAutomationSnapshot[];
+};
+
+export type AppealResolutionResult = {
+  update: RoundAppealUpdatedPayload;
   automation: RoundAutomationSnapshot[];
 };
 
@@ -221,6 +264,18 @@ async function resolveRoom(roomId: string): Promise<SharedRoom> {
   return room;
 }
 
+async function prepareRoomMetadataForNextRound(
+  roomId: string,
+  input: { nextRoundNumber: number; nextPlayerId: string | null; reason?: string | null }
+): Promise<SharedRoom | null> {
+  if (!prepareRoomForNextRoundFn) {
+    const roomModule = await import('./roomService');
+    prepareRoomForNextRoundFn = roomModule.prepareRoomForNextRound as PrepareRoomForNextRoundFn;
+  }
+
+  return prepareRoomForNextRoundFn(roomId, input);
+}
+
 export async function ensureRoundSession(roomId: string): Promise<RoundState> {
   const existing = sessions.get(roomId);
   if (existing) {
@@ -233,22 +288,13 @@ export async function ensureRoundSession(roomId: string): Promise<RoundState> {
 
   const room = await resolveRoom(roomId);
 
-  const participants = room.players
-    .filter((player) => player.status === 'ACTIVE')
-    .map((player, index) => ({
-      playerId: player.id,
-      displayName: player.displayName,
-      avatarUrl: undefined,
-      isHost: player.role === 'HOST',
-      order: player.position ?? index
-    }))
-    .sort((a, b) => a.order - b.order);
+  const participants = mapRoomParticipants(room);
 
   if (participants.length === 0) {
     throw Object.assign(new Error('no_active_players'), { statusCode: 409, code: 'no_active_players' });
   }
 
-  const scenario = await resolveScenario(participants.length);
+  const { scenario, metadata } = await resolveRoundBlueprint(participants);
   const roundNumber = room.currentRound ?? 1;
   const activeParticipantId = room.currentPlayerId ?? participants[0].playerId;
   const settings = resolveRoundSettings(room, participants.length);
@@ -262,7 +308,8 @@ export async function ensureRoundSession(roomId: string): Promise<RoundState> {
     scenario,
     participants,
     settings,
-    startedAt: room.updatedAt
+    startedAt: room.updatedAt,
+    metadata
   });
 
   const state = engine.startCollecting(settings.durations.collectSec);
@@ -301,6 +348,7 @@ export function submitAnswer(roomId: string, command: SubmitAnswerCommand): Answ
   triggerBotAutomation(roomId);
   const session = sessions.get(roomId);
   if (session) {
+    schedulePhaseTimer(roomId, session);
     maybeAutoAdvanceExpiredPhase(roomId, session);
   }
   const automation = drainAutomationQueue(roomId);
@@ -309,15 +357,82 @@ export function submitAnswer(roomId: string, command: SubmitAnswerCommand): Answ
 
 export function submitVote(roomId: string, command: SubmitVoteCommand): VoteSubmissionResult {
   const engine = getEngineOrThrow(roomId);
-  ensureRound(command.roundId, engine.getState());
+  const state = engine.getState();
+  ensureRound(command.roundId, state);
   validateVoteValue(command.value);
-  const update = engine.submitVote({ ...command, weight: command.weight ?? 1 });
+
+  const assignments = state.metadata?.assignments ?? null;
+  const assignment = assignments ? assignments[command.playerId] : undefined;
+  const usesAllocations = command.allocations != null;
+  if (assignment && command.value !== 'NEUTRAL' && !usesAllocations) {
+    const requestedWeight = typeof command.weight === 'number' ? Math.max(0, Math.floor(Math.abs(command.weight))) : 1;
+    if (requestedWeight > assignment.maxScore) {
+      throw Object.assign(new Error('vote_weight_exceeds_assignment'), {
+        statusCode: 403,
+        code: 'vote_weight_exceeds_assignment'
+      });
+    }
+  }
+
+  const normalizedWeight = usesAllocations
+    ? command.weight
+    : typeof command.weight === 'number'
+      ? Math.max(0, Math.floor(command.weight))
+      : command.value === 'NEUTRAL'
+        ? 0
+        : 1;
+  const update = engine.submitVote({ ...command, weight: normalizedWeight ?? undefined });
   triggerBotAutomation(roomId);
   const session = sessions.get(roomId);
   if (session) {
+    schedulePhaseTimer(roomId, session);
     maybeAutoAdvanceExpiredPhase(roomId, session);
   }
   const automation = drainAutomationQueue(roomId);
+  return { update, automation };
+}
+
+export function submitAppeal(roomId: string, command: RoundAppealRequestPayload): AppealSubmissionResult {
+  const engine = getEngineOrThrow(roomId);
+  const state = engine.getState();
+  ensureRound(command.roundId, state);
+
+  const appeal: RoundAppeal = engine.submitAppeal(command);
+  triggerBotAutomation(roomId);
+  const session = sessions.get(roomId);
+  if (session) {
+    schedulePhaseTimer(roomId, session);
+    maybeAutoAdvanceExpiredPhase(roomId, session);
+  }
+  const automation = drainAutomationQueue(roomId);
+  const nextState = engine.getState();
+  const submission: RoundAppealSubmittedPayload = {
+    roomId,
+    roundId: nextState.roundId,
+    appeal
+  };
+  return { submission, automation };
+}
+
+export function resolveAppeal(roomId: string, command: RoundAppealResolvePayload): AppealResolutionResult {
+  const engine = getEngineOrThrow(roomId);
+  const state = engine.getState();
+  ensureRound(command.roundId, state);
+
+  const appeal: RoundAppeal = engine.resolveAppeal(command);
+  triggerBotAutomation(roomId);
+  const session = sessions.get(roomId);
+  if (session) {
+    schedulePhaseTimer(roomId, session);
+    maybeAutoAdvanceExpiredPhase(roomId, session);
+  }
+  const automation = drainAutomationQueue(roomId);
+  const nextState = engine.getState();
+  const update: RoundAppealUpdatedPayload = {
+    roomId,
+    roundId: nextState.roundId,
+    appeal
+  };
   return { update, automation };
 }
 
@@ -325,19 +440,20 @@ export function advanceRoundPhase(roomId: string, command: AdvanceRoundPhaseComm
   const engine = getEngineOrThrow(roomId);
   const session = sessions.get(roomId);
   ensureRound(command.roundId, engine.getState());
-  const state = engine.advancePhase(command);
+  let state = engine.advancePhase(command);
 
   let votes: VotesUpdatedPayload | null = null;
   let summary: RoundSummary | null = null;
   let results: RoundResultsPayload | null = null;
 
   if (state.phase === 'SCORING') {
-    votes = engine.getVotesSnapshot();
+    summary = engine.finalizeRound();
+    state = engine.getState();
   }
 
   if (state.phase === 'COMPLETE') {
     votes = engine.getVotesSnapshot();
-    summary = state.summary ?? null;
+    summary = summary ?? state.summary ?? null;
     results = engine.getResultsSnapshot();
   }
 
@@ -349,6 +465,10 @@ export function advanceRoundPhase(roomId: string, command: AdvanceRoundPhaseComm
 
   if (session) {
     schedulePhaseTimer(roomId, session);
+  }
+
+  if (updatedState.phase === 'COMPLETE') {
+    void scheduleNextRound(roomId, updatedState);
   }
 
   return {
@@ -496,7 +616,7 @@ function autoSubmitBotVote(session: RoundSession): VotesUpdatedPayload | null {
   }
 
   const state = session.engine.getState();
-  if (state.phase !== 'VOTING') {
+  if (state.phase !== 'REVIEW') {
     return null;
   }
 
@@ -505,7 +625,18 @@ function autoSubmitBotVote(session: RoundSession): VotesUpdatedPayload | null {
     return null;
   }
 
-  const candidate = state.answers.find((answer) => answer.authorId !== bot.playerId);
+  const assignments = getAssignmentsFromState(state);
+  let candidate: RoundAnswer | undefined;
+
+  if (assignments && assignments[bot.playerId]) {
+    const targetId = assignments[bot.playerId].targetPlayerId;
+    candidate = state.answers.find((answer: RoundAnswer) => answer.authorId === targetId);
+  }
+
+  if (!candidate) {
+    candidate = state.answers.find((answer: RoundAnswer) => answer.authorId !== bot.playerId);
+  }
+
   if (!candidate) {
     return null;
   }
@@ -559,6 +690,144 @@ export function resolveNextHost(state: RoundState): RoundNextHostPayload {
   };
 }
 
+async function scheduleNextRound(roomId: string, completedState: RoundState): Promise<void> {
+  const session = sessions.get(roomId);
+  if (!session || !session.autoAdvance) {
+    return;
+  }
+
+  try {
+    const room = await resolveRoom(roomId);
+    const currentRoundNumber = Math.max(room.currentRound ?? 0, completedState.roundNumber);
+    const roundLimit = room.roundLimit ?? room.config?.roundLimit ?? currentRoundNumber;
+    if (currentRoundNumber >= roundLimit) {
+      return;
+    }
+
+    const nextRoundNumber = currentRoundNumber + 1;
+    const reason = 'auto_next_round';
+
+    const triggerNextRound = async () => {
+      const result = await startNextRound(roomId, completedState, nextRoundNumber, reason);
+      if (result && phaseAdvanceListener) {
+        await phaseAdvanceListener(roomId, result, reason);
+      }
+    };
+
+    const breakSeconds = completedState.settings?.durations?.breakSec ?? 0;
+
+    if (breakSeconds > 0) {
+      roomManager.scheduleTimer(roomId, 'break', breakSeconds * 1000, () => {
+        const latest = sessions.get(roomId)?.engine.getState();
+        if (!latest || latest.roundId !== completedState.roundId || latest.phase !== 'COMPLETE') {
+          return;
+        }
+        void triggerNextRound();
+      });
+    } else {
+      await triggerNextRound();
+    }
+  } catch (error) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.error('[roundSessionService] failed to schedule next round', error);
+    }
+  }
+}
+
+async function startNextRound(
+  roomId: string,
+  previousState: RoundState,
+  nextRoundNumber: number,
+  reason: string
+): Promise<AdvanceRoundPhaseResult | null> {
+  const session = sessions.get(roomId);
+  if (!session) {
+    return null;
+  }
+
+  try {
+    const nextHost = resolveNextHost(previousState);
+    const preparedRoom = await prepareRoomMetadataForNextRound(roomId, {
+      nextRoundNumber,
+      nextPlayerId: nextHost.nextHostId ?? null,
+      reason
+    });
+
+    if (!preparedRoom) {
+      return null;
+    }
+
+    const participants = mapRoomParticipants(preparedRoom);
+    if (participants.length === 0) {
+      return null;
+    }
+
+    const activePlayerId = participants.some((participant) => participant.playerId === nextHost.nextHostId)
+      ? nextHost.nextHostId
+      : participants[0].playerId;
+
+    const hostId = participants.some((participant) => participant.playerId === nextHost.nextHostId)
+      ? nextHost.nextHostId
+      : preparedRoom.hostId ?? participants[0].playerId;
+
+    const { scenario, metadata } = await resolveRoundBlueprint(participants);
+    const settings = resolveRoundSettings(preparedRoom, participants.length);
+
+    const engine = new RoundEngine({
+      roundId: randomUUID(),
+      roomId,
+      roundNumber: nextRoundNumber,
+      hostId,
+      activePlayerId,
+      scenario,
+      participants,
+      settings,
+      startedAt: new Date().toISOString(),
+      metadata
+    });
+
+    session.engine = engine;
+    session.automationQueue = [];
+    session.autoAdvance = preparedRoom.config.autoAdvance !== false;
+    const botPlayer = preparedRoom.players.find((player) => player.userId === BOT_USER_ID && player.status === 'ACTIVE');
+    session.bot = {
+      enabled: Boolean(preparedRoom.config.botEnabled),
+      playerId: botPlayer?.id ?? null
+    };
+
+    const state = engine.startCollecting(settings.durations.collectSec);
+
+    schedulePhaseTimer(roomId, session);
+    maybeAutoAdvanceExpiredPhase(roomId, session);
+    triggerBotAutomation(roomId);
+    const automation = drainAutomationQueue(roomId);
+
+    const phase: RoundPhaseChangedPayload = {
+      roomId,
+      roundId: state.roundId,
+      phase: state.phase,
+      phaseStartedAt: state.phaseStartedAt,
+      phaseEndsAt: state.phaseEndsAt ?? null,
+      reason,
+      phaseVersion: state.phaseVersion
+    };
+
+    return {
+      phase,
+      state,
+      votes: null,
+      summary: null,
+      results: null,
+      automation
+    };
+  } catch (error) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.error('[roundSessionService] failed to start next round', error);
+    }
+    return null;
+  }
+}
+
 function getEngineOrThrow(roomId: string): RoundEngine {
   const session = sessions.get(roomId);
   if (!session) {
@@ -573,36 +842,169 @@ function ensureRound(roundId: string, state: RoundState): void {
   }
 }
 
-async function resolveScenario(participants: number): Promise<RoundScenario> {
+function getAssignmentsFromState(state: RoundState): RoundAssignmentsMap | null {
+  return state.metadata?.assignments ?? null;
+}
+
+export function getRoundAssignmentsPayload(roomId: string): RoundAssignmentsPayload | null {
+  const session = sessions.get(roomId);
+  if (!session) {
+    return null;
+  }
+  return buildAssignmentsPayloadFromState(session.engine.getState());
+}
+
+export function buildAssignmentsPayloadFromState(state: RoundState): RoundAssignmentsPayload | null {
+  const assignments = getAssignmentsFromState(state);
+  if (!assignments || Object.keys(assignments).length === 0) {
+    return null;
+  }
+
+  const issuedAt = typeof state.metadata?.assignmentsIssuedAt === 'string' ? state.metadata?.assignmentsIssuedAt : state.updatedAt;
+
+  return {
+    roomId: state.roomId,
+    roundId: state.roundId,
+    phaseVersion: state.phaseVersion,
+    assignments,
+    issuedAt
+  };
+}
+
+async function resolveRoundBlueprint(
+  participants: RoundParticipant[]
+): Promise<{ scenario: RoundScenario; metadata: RoundMetadata }> {
   const cards = await listCards();
   if (!cards.length) {
     throw Object.assign(new Error('no_cards_available'), { statusCode: 500, code: 'no_cards_available' });
   }
 
-  const randomIndex = Math.floor(Math.random() * cards.length);
-  const card = cards[randomIndex] as unknown as RoundCard;
-  const category = normalizeCategory(card.category);
+  const assignments = buildRoundAssignments(participants, cards as unknown as RoundCard[]);
+  const firstParticipant = participants[0];
+  const firstAssignment = assignments[firstParticipant.playerId];
+  const issuedAt = new Date().toISOString();
 
-  return {
+  const scenario: RoundScenario = {
     id: randomUUID(),
-    cardId: card.id,
-    title: card.title,
-    prompt: card.body,
-    category,
-    difficulty: mapDifficulty(card.difficulty),
-    locale: card.locale,
+    cardId: firstAssignment.cardId,
+    title: firstAssignment.title,
+    prompt: firstAssignment.prompt,
+    category: firstAssignment.category,
+    difficulty: firstAssignment.difficulty,
+    locale: firstAssignment.locale,
     metadata: {
-      participants,
-      ...(card.payload ?? {})
+      assignmentsIssuedAt: issuedAt,
+      assignmentPreviewPlayerId: firstParticipant.playerId
     }
   };
+
+  const metadata: RoundMetadata = {
+    assignments,
+    assignmentsIssuedAt: issuedAt
+  };
+
+  return { scenario, metadata };
+}
+
+function buildRoundAssignments(participants: RoundParticipant[], cards: RoundCard[]): RoundAssignmentsMap {
+  const ordered = [...participants].sort((a, b) => a.order - b.order);
+  if (ordered.length === 0) {
+    return {};
+  }
+
+  let cardPool = shuffleArray(cards);
+  if (cardPool.length >= ordered.length) {
+    cardPool = cardPool.slice(0, ordered.length);
+  } else {
+    while (cardPool.length < ordered.length) {
+      cardPool = cardPool.concat(shuffleArray(cards));
+    }
+    cardPool = cardPool.slice(0, ordered.length);
+  }
+
+  const targetMap = buildTargetAssignmentMap(ordered.map((participant) => participant.playerId));
+
+  const assignments: RoundAssignmentsMap = {};
+
+  ordered.forEach((participant, index) => {
+    const card = cardPool[index];
+    const payload = (card.payload ?? {}) as Record<string, unknown>;
+    const guidance = typeof payload.guidance === 'string' ? payload.guidance : null;
+    const followUp = Array.isArray(payload.followUpQuestions)
+      ? (payload.followUpQuestions as unknown[]).map((item) => String(item))
+      : undefined;
+    const assignmentPayload = Object.keys(payload).length > 0 ? payload : null;
+    const impact = extractCardImpact(card);
+    const maxScore = calculateMaxScore(impact);
+
+    const details: RoundAssignmentDetails = {
+      cardId: card.id,
+      title: card.title,
+      prompt: card.body,
+      category: normalizeCategory(card.category),
+      difficulty: mapDifficulty(card.difficulty),
+      locale: card.locale,
+      targetPlayerId: targetMap[participant.playerId] ?? participant.playerId,
+      guidance,
+      followUpQuestions: followUp,
+      payload: assignmentPayload,
+      impact,
+      maxScore
+    };
+
+    assignments[participant.playerId] = details;
+  });
+
+  return assignments;
+}
+
+function buildTargetAssignmentMap(playerIds: string[]): Record<string, string> {
+  if (playerIds.length === 0) {
+    return {};
+  }
+
+  if (playerIds.length === 1) {
+    return { [playerIds[0]]: playerIds[0] };
+  }
+
+  const shuffled = shuffleArray(playerIds);
+
+  for (let index = 0; index < shuffled.length; index += 1) {
+    if (shuffled[index] === playerIds[index]) {
+      const swapIndex = (index + 1) % shuffled.length;
+      const temp = shuffled[index];
+      shuffled[index] = shuffled[swapIndex];
+      shuffled[swapIndex] = temp;
+    }
+  }
+
+  const mapping: Record<string, string> = {};
+  for (let index = 0; index < playerIds.length; index += 1) {
+    if (shuffled[index] === playerIds[index]) {
+      const swapIndex = (index + 1) % shuffled.length;
+      const temp = shuffled[index];
+      shuffled[index] = shuffled[swapIndex];
+      shuffled[swapIndex] = temp;
+    }
+    mapping[playerIds[index]] = shuffled[index];
+  }
+
+  return mapping;
+}
+
+function shuffleArray<T>(input: T[]): T[] {
+  const array = [...input];
+  for (let i = array.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [array[i], array[j]] = [array[j], array[i]];
+  }
+  return array;
 }
 
 function resolveRoundSettings(room: SharedRoom, participants: number): RoundState['settings'] {
   const config = room.config ?? ({} as Partial<SharedRoom['config']>);
   const collectSec = config.collectTimerSec ?? (config as Partial<{ turnTimerSec: number }>).turnTimerSec ?? 120;
-  const voteSec = config.voteTimerSec ?? 60;
-  const showcaseSec = config.showcaseTimerSec ?? Math.max(15, Math.round(voteSec / 2));
+  const reviewSec = config.reviewTimerSec ?? Math.max(60, Math.round(collectSec * 0.75));
   const breakSec = config.breakTimerSec ?? Math.max(30, Math.round(collectSec / 2));
   const minVotes = Math.max(1, Math.min(participants - 1, Math.ceil(participants / 2)));
   const virtueWeights: VirtueWeights = {
@@ -614,13 +1016,12 @@ function resolveRoundSettings(room: SharedRoom, participants: number): RoundStat
   return {
     durations: {
       collectSec,
-      showcaseSec,
-      voteSec,
+      reviewSec,
       breakSec
     },
     allowSelfVote: !(config.modifiers ?? []).includes('no_self_vote'),
     allowComments: true,
-    revealAuthorsOnShowcase: false,
+  revealAuthorsOnReview: false,
     scoring: {
       minimumVotesToScore: minVotes,
       allowNegativeScores: false,
@@ -666,6 +1067,26 @@ function mapDifficulty(value?: number | null): 'EASY' | 'MEDIUM' | 'HARD' {
     return 'MEDIUM';
   }
   return 'HARD';
+}
+
+function extractCardImpact(card: RoundCard): VirtueWeights {
+  return {
+    honesty: normalizeImpactValue(card.impactHonesty),
+    fairness: normalizeImpactValue(card.impactFairness),
+    responsibility: normalizeImpactValue(card.impactResponsibility)
+  };
+}
+
+function normalizeImpactValue(value?: number | null): number {
+  if (typeof value !== 'number' || Number.isNaN(value)) {
+    return 0;
+  }
+  return Math.max(0, Math.round(value));
+}
+
+function calculateMaxScore(impact: VirtueWeights): number {
+  const total = impact.honesty + impact.fairness + impact.responsibility;
+  return total > 0 ? total : 1;
 }
 
 function validateVoteValue(value: RoundVoteValue): void {

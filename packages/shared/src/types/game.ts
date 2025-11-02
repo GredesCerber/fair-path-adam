@@ -1,6 +1,6 @@
 import type { Card, PlayerState, Room, Vote } from './entities';
 
-export type GameLifecycleState = 'LOBBY' | 'RUNNING' | 'VOTING' | 'PAUSED' | 'FINISHED';
+export type GameLifecycleState = 'LOBBY' | 'RUNNING' | 'REVIEW' | 'PAUSED' | 'FINISHED';
 
 export interface Lifecycle {
   state: GameLifecycleState;

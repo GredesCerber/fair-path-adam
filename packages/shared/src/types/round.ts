@@ -1,6 +1,85 @@
 import type { VirtueCategory, VirtueWeights } from './entities';
 
-export type RoundPhase = 'SETUP' | 'PROMPT' | 'COLLECTING' | 'SHOWCASE' | 'VOTING' | 'SCORING' | 'COMPLETE';
+export type RoundVoteAllocations = Partial<Record<keyof VirtueWeights, number>>;
+
+export type RoundAppealStatus = 'PENDING' | 'RESOLVED' | 'REJECTED';
+
+export interface RoundAppeal {
+  id: string;
+  roundId: string;
+  answerId: string;
+  playerId: string;
+  reason?: string | null;
+  status: RoundAppealStatus;
+  submittedAt: string;
+  resolvedAt?: string | null;
+  resolutionNotes?: string | null;
+  resolvedBy?: string | null;
+  resolvedByDisplayName?: string | null;
+}
+
+export interface RoundAppealRequestPayload {
+  roomId: string;
+  roundId: string;
+  answerId: string;
+  playerId: string;
+  reason?: string | null;
+}
+
+export interface RoundAppealResolvePayload {
+  roomId: string;
+  roundId: string;
+  appealId: string;
+  playerId: string;
+  status: Exclude<RoundAppealStatus, 'PENDING'>;
+  notes?: string | null;
+}
+
+export interface RoundAppealSubmittedPayload {
+  roomId: string;
+  roundId: string;
+  appeal: RoundAppeal;
+}
+
+export interface RoundAppealUpdatedPayload {
+  roomId: string;
+  roundId: string;
+  appeal: RoundAppeal;
+}
+
+export interface RoundAssignmentDetails {
+  cardId: string;
+  title: string;
+  prompt: string;
+  category: VirtueCategory;
+  difficulty: 'EASY' | 'MEDIUM' | 'HARD';
+  locale: string;
+  targetPlayerId: string;
+  guidance?: string | null;
+  followUpQuestions?: string[];
+  payload?: Record<string, unknown> | null;
+  impact: VirtueWeights;
+  maxScore: number;
+}
+
+// Maps each player to their personal card and voting target for the round.
+export type RoundAssignmentsMap = Record<string, RoundAssignmentDetails>;
+
+export interface RoundMetadata {
+  assignments?: RoundAssignmentsMap;
+  assignmentsIssuedAt?: string;
+  [key: string]: unknown;
+}
+
+export interface RoundAssignmentsPayload {
+  roomId: string;
+  roundId: string;
+  phaseVersion: number;
+  assignments: RoundAssignmentsMap;
+  issuedAt: string;
+}
+
+export type RoundPhase = 'SETUP' | 'PROMPT' | 'COLLECTING' | 'REVIEW' | 'SCORING' | 'COMPLETE';
 
 export interface RoundScenario {
   id: string;
@@ -36,8 +115,7 @@ export interface RoundScoringSettings {
 
 export interface RoundDurationSettings {
   collectSec: number;
-  showcaseSec: number;
-  voteSec: number;
+  reviewSec: number;
   breakSec: number;
 }
 
@@ -45,7 +123,7 @@ export interface RoundSettings {
   durations: RoundDurationSettings;
   allowSelfVote: boolean;
   allowComments: boolean;
-  revealAuthorsOnShowcase: boolean;
+  revealAuthorsOnReview: boolean;
   scoring: RoundScoringSettings;
 }
 
@@ -70,6 +148,7 @@ export interface RoundVote {
   answerId: string;
   value: RoundVoteValue;
   weight: number;
+  allocations?: RoundVoteAllocations | null;
   comment?: string | null;
   createdAt: string;
   updatedAt: string;
@@ -118,7 +197,9 @@ export type RoundTimelineEventType =
   | 'vote_retracted'
   | 'phase_timeout'
   | 'round_completed'
-  | 'moderation_action';
+  | 'moderation_action'
+  | 'appeal_submitted'
+  | 'appeal_resolved';
 
 export interface RoundTimelineEvent<TPayload = Record<string, unknown>> {
   id: string;
@@ -131,8 +212,7 @@ export interface RoundTimelineEvent<TPayload = Record<string, unknown>> {
 export interface RoundTimerSnapshot {
   version: number;
   collect?: TimerWindow;
-  showcase?: TimerWindow;
-  vote?: TimerWindow;
+  review?: TimerWindow;
   break?: TimerWindow;
 }
 
@@ -160,10 +240,11 @@ export interface RoundState {
   votes: RoundVote[];
   timeline: RoundTimelineEvent[];
   timers: RoundTimerSnapshot;
+  appeals: RoundAppeal[];
   summary?: RoundSummary;
   createdAt: string;
   updatedAt: string;
-  metadata?: Record<string, unknown>;
+  metadata?: RoundMetadata;
 }
 
 export interface RoundBootstrap {
@@ -176,6 +257,8 @@ export interface RoundBootstrap {
   participants: RoundParticipant[];
   settings: RoundSettings;
   startedAt?: string;
+  metadata?: RoundMetadata;
+  appeals?: RoundAppeal[];
 }
 
 export interface SubmitAnswerCommand {
@@ -195,6 +278,7 @@ export interface SubmitVoteCommand {
   value: RoundVoteValue;
   comment?: string | null;
   weight?: number;
+  allocations?: RoundVoteAllocations | null;
 }
 
 export interface AdvanceRoundPhaseCommand {

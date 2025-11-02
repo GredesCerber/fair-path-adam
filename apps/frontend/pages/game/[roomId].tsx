@@ -188,6 +188,10 @@ export default function GameRoomPage() {
     isPending: false,
     error: null
   }));
+  const [flowAppealStatus, setFlowAppealStatus] = useState<{ isPending: boolean; error: string | null }>(() => ({
+    isPending: false,
+    error: null
+  }));
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -277,6 +281,7 @@ export default function GameRoomPage() {
   useEffect(() => {
     setFlowAnswerStatus({ isPending: false, error: null });
     setFlowRatingStatus({ isPending: false, error: null });
+    setFlowAppealStatus({ isPending: false, error: null });
   }, [gameFlow.state?.currentRound?.roundNumber]);
 
   const self = useMemo(() => {
@@ -559,6 +564,53 @@ export default function GameRoomPage() {
         );
       }),
     [roomId, self, resolveFlowError, t]
+  );
+
+  const handleFlowSubmitAppeal = useCallback(
+    async (input: {
+      answerId: string;
+      ratingId: string;
+      roundNumber: number;
+      justice: number;
+      responsibility: number;
+      reason?: string | null;
+    }) => {
+      if (!roomId || !self) {
+        setFlowAppealStatus({ isPending: false, error: t('gameFlow.errors.missingPlayer') });
+        return false;
+      }
+
+      setFlowAppealStatus({ isPending: true, error: null });
+
+      const success = await new Promise<boolean>((resolve) => {
+        socketClient.emit(
+          'game:appeal',
+          {
+            roomId,
+            roundNumber: input.roundNumber,
+            ratingId: input.ratingId,
+            justice: Math.max(0, Math.min(1, input.justice)),
+            responsibility: Math.max(0, Math.min(1, input.responsibility)),
+            updatedBy: self.id,
+            ...(input.reason ? { reason: input.reason } : {})
+          },
+          (ack: SocketAck<GameRoundResultsEventPayload>) => {
+            if (!ack || ack.ok) {
+              setFlowAppealStatus({ isPending: false, error: null });
+              resolve(true);
+              return;
+            }
+
+            const message = resolveFlowError(ack.error, 'game_appeal_failed');
+            setFlowAppealStatus({ isPending: false, error: message });
+            resolve(false);
+          }
+        );
+      });
+
+      return success;
+    },
+    [roomId, resolveFlowError, self, t]
   );
 
   const handleEndRoom = useCallback(async () => {
@@ -940,6 +992,8 @@ export default function GameRoomPage() {
                   answerStatus={flowAnswerStatus}
                   onSubmitRating={handleFlowSubmitRating}
                   ratingStatus={flowRatingStatus}
+                  onSubmitAppeal={handleFlowSubmitAppeal}
+                  appealStatus={flowAppealStatus}
                 />
               ) : null}
 

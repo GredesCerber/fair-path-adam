@@ -335,6 +335,8 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
 
     session.updatedAt = now;
 
+  this.autoSubmitPendingBotAnswers(session, round);
+
     const snapshot = this.toRoundSnapshot(round);
     const scoreboard = this.getScoreboardArray(session);
 
@@ -393,6 +395,8 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         updatedAtMs: now
       });
     }
+
+    this.autoSubmitPendingBotRatings(session, round);
 
     if (round.ratings.length >= round.reviewAssignments.length && round.reviewAssignments.length > 0) {
       this.finalizeRound(session);
@@ -619,6 +623,16 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       assignments: round.reviewAssignments,
       deadline: round.reviewDeadline ? toIso(round.reviewDeadline) : undefined
     });
+
+    this.autoSubmitPendingBotRatings(session, round);
+
+    if (
+      round.phase === 'review' &&
+      round.reviewAssignments.length > 0 &&
+      round.ratings.length >= round.reviewAssignments.length
+    ) {
+      this.finalizeRound(session);
+    }
   }
 
   private finalizeRound(session: GameSession) {
@@ -644,6 +658,10 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       scoreboard,
       roundScoreboard: round.scores
     });
+
+    if (round.roundNumber >= session.config.totalRounds) {
+      this.finalizeGame(session);
+    }
   }
 
   private recalculateRoundScores(session: GameSession, round: RoundInternal) {

@@ -1,4 +1,5 @@
 import { GameManager } from '../gameLogic';
+import { BOT_USER_ID } from '../../services/botService';
 import type {
   GameRoundCollectingEventPayload,
   GameRoundReviewEventPayload,
@@ -95,6 +96,11 @@ describe('GameManager submissions', () => {
   });
 
   afterEach(() => {
+    manager.removeAllListeners();
+    manager.destroy(room.id);
+  });
+
+  afterEach(() => {
     manager.destroy(room.id);
   });
 
@@ -171,5 +177,46 @@ describe('GameManager submissions', () => {
     });
 
     expect(finalizeSpy).toHaveBeenCalled();
+  });
+
+  it('auto-submits bot answers and ratings', async () => {
+    const collectingEvents: GameRoundCollectingEventPayload[] = [];
+    const reviewEvents: GameRoundReviewEventPayload[] = [];
+
+    manager.on('round:collecting', (payload) => collectingEvents.push(payload));
+    manager.on('round:review', (payload) => reviewEvents.push(payload));
+
+    const host = makePlayer('player-1', { position: 0, role: 'HOST', isHost: true, displayName: 'Host' });
+    const bot = makePlayer('player-bot', {
+      userId: BOT_USER_ID,
+      displayName: 'FairBot',
+      position: 1,
+      role: 'PLAYER',
+      isHost: false
+    });
+
+    room.players = [host, bot];
+    room.readyCount = room.players.length;
+    room.readyThreshold = room.players.length;
+    room.currentPlayerId = host.id;
+    room.config.botEnabled = true;
+
+    await manager.startRound(room);
+
+    const latestCollecting = collectingEvents.at(-1);
+    expect(latestCollecting?.round.answers.some((answer) => answer.playerId === bot.id)).toBe(true);
+
+    collectingEvents.length = 0;
+
+    manager.submitAnswer(room.id, host.id, 'Human answer');
+
+    const currentRound = manager.getState(room.id)?.currentRound;
+    expect(currentRound?.phase).toBe('review');
+
+    const botRatings = reviewEvents
+      .flatMap((event) => event.round.ratings)
+      .filter((rating) => rating.reviewerId === bot.id);
+
+    expect(botRatings.length).toBeGreaterThanOrEqual(1);
   });
 });

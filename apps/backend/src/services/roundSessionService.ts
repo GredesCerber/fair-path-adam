@@ -643,7 +643,15 @@ function autoSubmitBotVote(session: RoundSession): VotesUpdatedPayload | null {
 
   const value = pickBotVoteValue(candidate.authorId, bot.playerId);
   const comment = generateBotVoteComment(value, state.scenario);
-  const weight = generateBotVoteWeight();
+
+  const assignmentDetails = assignments?.[bot.playerId] ?? null;
+  const scoring = state.settings?.scoring;
+  const fallbackApproveWeight = scoring?.voteWeights?.approve ?? 1;
+  const baseMaxScore = assignmentDetails?.maxScore ?? fallbackApproveWeight;
+  const maxAllowedWeight = Math.max(1, Math.round(baseMaxScore));
+  const rawWeight = generateBotVoteWeight();
+  const normalizedWeight = Math.max(1, Math.round(rawWeight));
+  const weight = value === 'NEUTRAL' ? 0 : Math.min(maxAllowedWeight, normalizedWeight);
 
   try {
     const result = session.engine.submitVote({

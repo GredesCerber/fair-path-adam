@@ -16,7 +16,9 @@ import type {
   RoomTimelineEvent,
   GameStatePayload,
   RoomTimerInfo,
-  RoundAutomationSnapshot
+  RoundAutomationSnapshot,
+  GameRoundLifecycleEventPayload,
+  GameRoundResultsEventPayload
 } from '@fairpath/shared';
 import {
   createRoom,
@@ -51,6 +53,16 @@ import {
   buildAssignmentsPayloadFromState,
   getRoundAssignmentsPayload
 } from '../services/roundSessionService';
+import {
+  applyGameFlowAppeal,
+  endGameFlowRound,
+  nextGameFlowRound,
+  onGameFlowEvent,
+  startGameFlowRound,
+  submitGameFlowAnswer,
+  submitGameFlowRating,
+  syncGameFlowState
+} from '../services/gameFlowService';
 import type { AdvanceRoundPhaseResult } from '../services/roundSessionService';
 import { roomManager } from '../services/roomManager';
 import { extractAccessTokenFromHeaders, verifyAccessToken } from '../lib/jwt';
@@ -75,6 +87,30 @@ export function registerSocketServer(server: http.Server) {
       origin: process.env.FRONTEND_URL ?? 'http://localhost:3000',
       credentials: true
     }
+  });
+
+  onGameFlowEvent('game:flowState', (payload) => {
+    io.to(payload.roomId).emit('game:flowState', payload);
+  });
+
+  onGameFlowEvent('round:start', (payload) => {
+    io.to(payload.roomId).emit('round:start', payload);
+  });
+
+  onGameFlowEvent('round:collecting', (payload) => {
+    io.to(payload.roomId).emit('round:collecting', payload);
+  });
+
+  onGameFlowEvent('round:review', (payload) => {
+    io.to(payload.roomId).emit('round:review', payload);
+  });
+
+  onGameFlowEvent('round:results', (payload) => {
+    io.to(payload.roomId).emit('round:results', payload);
+  });
+
+  onGameFlowEvent('game:finalResults', (payload) => {
+    io.to(payload.roomId).emit('game:finalResults', payload);
   });
 
   async function publishRoundPhaseAdvance(
@@ -409,6 +445,94 @@ export function registerSocketServer(server: http.Server) {
         sendAck(ack, state);
       } catch (err) {
         handleSocketError(socket, ack, err, 'round_sync_failed');
+      }
+    });
+
+    socket.on('game:startRound', async (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        await assertHostUser(payload.roomId, userId);
+        const result = await startGameFlowRound(payload.roomId, payload.config);
+        sendAck(ack, result);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'game_start_round_failed');
+      }
+    });
+
+    socket.on('game:endRound', async (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        await assertHostUser(payload.roomId, userId);
+        const result = endGameFlowRound(payload.roomId);
+        const response: GameRoundResultsEventPayload = 'roundScoreboard' in result
+          ? result
+          : {
+              roomId: result.roomId,
+              round: result.round,
+              scoreboard: result.scoreboard,
+              roundScoreboard: result.round.scores ?? []
+            };
+        sendAck(ack, response);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'game_end_round_failed');
+      }
+    });
+
+    socket.on('game:nextRound', async (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        await assertHostUser(payload.roomId, userId);
+  const result = await nextGameFlowRound(payload.roomId, payload.config);
+  const typedAck = ack as SocketAck<GameRoundLifecycleEventPayload | null> | undefined;
+  sendAck(typedAck, result);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'game_next_round_failed');
+      }
+    });
+
+    socket.on('game:submitAnswer', async (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        await assertPlayerMembership(payload.roomId, userId, payload.playerId);
+        const result = submitGameFlowAnswer(payload.roomId, payload.playerId, payload.text);
+        sendAck(ack, result);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'game_submit_answer_failed');
+      }
+    });
+
+    socket.on('game:submitRating', async (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        await assertPlayerMembership(payload.roomId, userId, payload.reviewerId);
+        const result = submitGameFlowRating(payload);
+        sendAck(ack, result);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'game_submit_rating_failed');
+      }
+    });
+
+    socket.on('game:appeal', async (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        await assertHostUser(payload.roomId, userId);
+        const updatedPayload = {
+          ...payload,
+          updatedBy: payload.updatedBy ?? userId
+        };
+        const result = applyGameFlowAppeal(updatedPayload);
+        sendAck(ack, result);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'game_appeal_failed');
+      }
+    });
+
+    socket.on('game:syncFlow', async (payload, ack) => {
+      try {
+        const state = await syncGameFlowState(payload.roomId);
+        sendAck(ack, state);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'game_sync_flow_failed');
       }
     });
 

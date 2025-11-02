@@ -1,0 +1,514 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'next-i18next';
+import type {
+  GameFlowPhase,
+  GameFlowState,
+  GameRoundRating,
+  GameRoundSnapshot,
+  GameScoreboardEntry,
+  GameVirtueCard,
+  PlayerState,
+  Room
+} from '@fairpath/shared';
+import { Button, Card } from '@fairpath/ui';
+
+type ActionStatus = {
+  isPending: boolean;
+  error: string | null;
+};
+
+type SubmitRatingInput = {
+  answerId: string;
+  justice: number;
+  responsibility: number;
+};
+
+type GameFlowViewProps = {
+  room: Room | null;
+  state: GameFlowState | null;
+  phase: GameFlowPhase;
+  deadline: string | null;
+  remainingSeconds: number;
+  loading: boolean;
+  error: string | null;
+  self: PlayerState | null;
+  players: PlayerState[];
+  isHost: boolean;
+  onRefresh: () => void;
+  onStartRound: () => void;
+  startStatus: ActionStatus;
+  onEndRound: () => void;
+  endStatus: ActionStatus;
+  onNextRound: () => void;
+  nextStatus: ActionStatus;
+  onSubmitAnswer: (text: string) => Promise<void>;
+  answerStatus: ActionStatus;
+  onSubmitRating: (input: SubmitRatingInput) => Promise<void>;
+  ratingStatus: ActionStatus;
+};
+
+type TitleMap = Record<string, string>;
+
+function formatCountdown(totalSeconds: number): string {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const minutes = Math.floor(seconds / 60)
+    .toString()
+    .padStart(2, '0');
+  const rest = (seconds % 60)
+    .toString()
+    .padStart(2, '0');
+  return `${minutes}:${rest}`;
+}
+
+function resolveCard(assignments: GameRoundSnapshot['assignments'] | undefined, playerId: string | null): GameVirtueCard | null {
+  if (!assignments || !playerId) {
+    return null;
+  }
+  const record = assignments.find((item) => item.playerId === playerId);
+  return record?.card ?? null;
+}
+
+function resolveExistingAnswer(round: GameRoundSnapshot | null, playerId: string | null) {
+  if (!round || !playerId) {
+    return null;
+  }
+  return round.answers.find((answer) => answer.playerId === playerId) ?? null;
+}
+
+function resolveReviewAssignment(round: GameRoundSnapshot | null, playerId: string | null) {
+  if (!round || !playerId) {
+    return null;
+  }
+  return round.reviewAssignments.find((assignment) => assignment.reviewerId === playerId) ?? null;
+}
+
+function resolveExistingRating(round: GameRoundSnapshot | null, reviewerId: string | null, answerId: string | null): GameRoundRating | null {
+  if (!round || !reviewerId || !answerId) {
+    return null;
+  }
+  return (
+    round.ratings.find((rating) => rating.reviewerId === reviewerId && rating.answerId === answerId) ?? null
+  );
+}
+
+function ScoreboardTable({
+  scoreboard,
+  title,
+  labels
+}: {
+  scoreboard: GameScoreboardEntry[];
+  title: string;
+  labels: { player: string; points: string; justice: string; responsibility: string };
+}) {
+  if (!scoreboard || scoreboard.length === 0) {
+    return null;
+  }
+  return (
+    <Card className="bg-slate-900/60 border border-slate-700/60 text-slate-200">
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">{title}</h3>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="min-w-full text-sm">
+          <thead className="text-xs uppercase text-slate-400">
+            <tr>
+              <th className="px-3 py-2 text-left">{labels.player}</th>
+              <th className="px-3 py-2 text-right">{labels.points}</th>
+              <th className="px-3 py-2 text-right">{labels.justice}</th>
+              <th className="px-3 py-2 text-right">{labels.responsibility}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {scoreboard.map((entry) => (
+              <tr key={entry.playerId} className="border-t border-slate-800/70">
+                <td className="px-3 py-2">
+                  <div className="font-medium text-slate-100">{entry.displayName ?? entry.playerId}</div>
+                </td>
+                <td className="px-3 py-2 text-right font-semibold text-emerald-300">
+                  {entry.totalPoints.toFixed(1)}
+                </td>
+                <td className="px-3 py-2 text-right text-sky-300">{entry.justiceTotal.toFixed(1)}</td>
+                <td className="px-3 py-2 text-right text-amber-300">{entry.responsibilityTotal.toFixed(1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
+export function GameFlowView({
+  room,
+  state,
+  phase,
+  deadline,
+  remainingSeconds,
+  loading,
+  error,
+  self,
+  players,
+  isHost,
+  onRefresh,
+  onStartRound,
+  startStatus,
+  onEndRound,
+  endStatus,
+  onNextRound,
+  nextStatus,
+  onSubmitAnswer,
+  answerStatus,
+  onSubmitRating,
+  ratingStatus
+}: GameFlowViewProps) {
+  const { t } = useTranslation('common');
+
+  const currentRound = state?.currentRound ?? null;
+  const assignments = currentRound?.assignments ?? [];
+  const answersSubmitted = currentRound?.answers.length ?? 0;
+  const totalAssignments = assignments.length;
+
+  const selfId = self?.id ?? null;
+  const selfAssignment = useMemo(() => resolveCard(assignments, selfId), [assignments, selfId]);
+  const existingAnswer = useMemo(() => resolveExistingAnswer(currentRound, selfId), [currentRound, selfId]);
+  const reviewAssignment = useMemo(
+    () => resolveReviewAssignment(currentRound, selfId),
+    [currentRound, selfId]
+  );
+  const existingRating = useMemo(
+    () => resolveExistingRating(currentRound, selfId, reviewAssignment?.answerId ?? null),
+    [currentRound, reviewAssignment?.answerId, selfId]
+  );
+
+  const [answerDraft, setAnswerDraft] = useState('');
+  const [justiceValue, setJusticeValue] = useState(existingRating?.justice ?? 0.5);
+  const [responsibilityValue, setResponsibilityValue] = useState(existingRating?.responsibility ?? 0.5);
+
+  useEffect(() => {
+    setAnswerDraft(existingAnswer?.text ?? '');
+  }, [existingAnswer?.text]);
+
+  useEffect(() => {
+    setJusticeValue(existingRating?.justice ?? 0.5);
+    setResponsibilityValue(existingRating?.responsibility ?? 0.5);
+  }, [existingRating?.justice, existingRating?.responsibility]);
+
+  const titles: TitleMap = useMemo(
+    () => ({
+      'most-just': t('gameFlow.titleMostJust'),
+      'most-responsible': t('gameFlow.titleMostResponsible'),
+      'best-answer': t('gameFlow.titleBestAnswer')
+    }),
+    [t]
+  );
+
+  const scoreboardLabels = useMemo(
+    () => ({
+      player: t('gameFlow.columns.player'),
+      points: t('gameFlow.columns.points'),
+      justice: t('gameFlow.columns.justice'),
+      responsibility: t('gameFlow.columns.responsibility')
+    }),
+    [t]
+  );
+
+  const roundScores = currentRound?.scores ?? [];
+  const totalRounds = state?.config.totalRounds ?? 0;
+  const canStartNextRound = Boolean(
+    isHost &&
+      phase === 'resultsPhase' &&
+      currentRound &&
+      currentRound.roundNumber < totalRounds
+  );
+
+  const finalResults = state?.finalResults ?? null;
+
+  if (!room) {
+    return null;
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div>
+          <h2 className="text-xl font-semibold text-slate-100">
+            {room.name ?? t('gameFlow.title')} · {room.code ?? room.id}
+          </h2>
+          <p className="text-sm text-slate-400">
+            {t('gameFlow.phaseLabel', { phase: t(`gameFlow.phase.${phase}`) })}
+          </p>
+          {deadline ? (
+            <p className="text-xs text-slate-500">
+              {t('gameFlow.deadlineLabel')} · {formatCountdown(remainingSeconds)}
+            </p>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={onRefresh} disabled={loading}>
+            {t('gameFlow.refresh')}
+          </Button>
+          {isHost && phase === 'idle' ? (
+            <Button onClick={onStartRound} disabled={startStatus.isPending}>
+              {startStatus.isPending ? t('gameFlow.startRoundPending') : t('gameFlow.startRound')}
+            </Button>
+          ) : null}
+          {isHost && (phase === 'answerPhase' || phase === 'reviewPhase') ? (
+            <Button
+              variant="secondary"
+              onClick={onEndRound}
+              disabled={endStatus.isPending}
+            >
+              {endStatus.isPending ? t('gameFlow.endRoundPending') : t('gameFlow.endRound')}
+            </Button>
+          ) : null}
+          {canStartNextRound ? (
+            <Button onClick={onNextRound} disabled={nextStatus.isPending}>
+              {nextStatus.isPending ? t('gameFlow.nextRoundPending') : t('gameFlow.nextRound')}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      {error ? (
+        <Card className="border border-rose-500/40 bg-rose-500/10 text-rose-100">
+          <p>{t('gameFlow.error', { message: error })}</p>
+        </Card>
+      ) : null}
+
+      {loading && !state ? (
+        <Card className="border border-slate-700/60 bg-slate-900/60 text-slate-300">
+          <p>{t('gameFlow.loadingState')}</p>
+        </Card>
+      ) : null}
+
+      {state ? (
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div className="space-y-4 lg:col-span-2">
+            {phase === 'idle' ? (
+              <Card className="border border-slate-700/60 bg-slate-900/60 text-slate-200">
+                <h3 className="text-base font-semibold mb-2">{t('gameFlow.waitingTitle')}</h3>
+                <p className="text-sm text-slate-400">
+                  {isHost ? t('gameFlow.hostHintStart') : t('gameFlow.waitingForHost')}
+                </p>
+              </Card>
+            ) : null}
+
+            {phase === 'answerPhase' ? (
+              <Card className="border border-slate-700/60 bg-slate-900/60 text-slate-200">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h3 className="text-base font-semibold mb-1">{t('gameFlow.answerCardTitle')}</h3>
+                    {selfAssignment ? (
+                      <>
+                        <p className="text-lg font-semibold text-emerald-300">{selfAssignment.title}</p>
+                        <p className="text-sm text-slate-300 mt-2 whitespace-pre-wrap">{selfAssignment.description}</p>
+                        <div className="mt-3 flex gap-3 text-xs text-slate-400">
+                          <span>⚖ {selfAssignment.justice}</span>
+                          <span>🤝 {selfAssignment.responsibility}</span>
+                        </div>
+                      </>
+                    ) : (
+                      <p className="text-sm text-slate-400">{t('gameFlow.noAssignment')}</p>
+                    )}
+                  </div>
+                  <div className="text-xs text-slate-500">
+                    {t('gameFlow.answerCount', { count: answersSubmitted, total: totalAssignments })}
+                  </div>
+                </div>
+                <div className="mt-4 space-y-3">
+                  <textarea
+                    className="w-full rounded border border-slate-700 bg-slate-950/80 p-3 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
+                    minLength={10}
+                    rows={4}
+                    value={answerDraft}
+                    onChange={(event) => setAnswerDraft(event.target.value)}
+                    placeholder={t('gameFlow.answerPlaceholder')}
+                    disabled={answerStatus.isPending || Boolean(existingAnswer)}
+                  />
+                  <div className="flex items-center justify-between text-xs text-slate-500">
+                    {answerStatus.error ? <span className="text-rose-300">{answerStatus.error}</span> : <span />}
+                    <Button
+                      onClick={() => {
+                        void onSubmitAnswer(answerDraft.trim());
+                      }}
+                      disabled={
+                        answerStatus.isPending ||
+                        !selfAssignment ||
+                        answerDraft.trim().length < 5 ||
+                        Boolean(existingAnswer)
+                      }
+                    >
+                      {existingAnswer ? t('gameFlow.answerSubmitted') : t('gameFlow.answerSubmit')}
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            ) : null}
+
+            {phase === 'reviewPhase' ? (
+              <Card className="border border-slate-700/60 bg-slate-900/60 text-slate-200">
+                <h3 className="text-base font-semibold mb-2">{t('gameFlow.reviewTitle')}</h3>
+                <p className="text-sm text-slate-400 mb-3">{t('gameFlow.reviewPrompt')}</p>
+                {reviewAssignment ? (
+                  (() => {
+                    const targetAnswer = currentRound?.answers.find(
+                      (answer) => answer.id === reviewAssignment.answerId
+                    );
+                    return targetAnswer ? (
+                      <div className="space-y-4">
+                        <div>
+                          <p className="text-xs uppercase text-slate-500 mb-1">{t('gameFlow.reviewAnswerLabel')}</p>
+                          <p className="rounded border border-slate-800/70 bg-slate-950/70 p-3 text-sm text-slate-100 whitespace-pre-wrap">
+                            {targetAnswer.text}
+                          </p>
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <label className="flex flex-col gap-2 text-sm text-slate-200">
+                            <span>{t('gameFlow.justiceLabel')}</span>
+                            <input
+                              type="range"
+                              min={0}
+                              max={1}
+                              step={0.1}
+                              value={justiceValue}
+                              onChange={(event) => setJusticeValue(Number(event.target.value))}
+                              disabled={ratingStatus.isPending}
+                            />
+                            <span className="text-xs text-slate-400">{justiceValue.toFixed(1)}</span>
+                          </label>
+                          <label className="flex flex-col gap-2 text-sm text-slate-200">
+                            <span>{t('gameFlow.responsibilityLabel')}</span>
+                            <input
+                              type="range"
+                              min={0}
+                              max={1}
+                              step={0.1}
+                              value={responsibilityValue}
+                              onChange={(event) => setResponsibilityValue(Number(event.target.value))}
+                              disabled={ratingStatus.isPending}
+                            />
+                            <span className="text-xs text-slate-400">{responsibilityValue.toFixed(1)}</span>
+                          </label>
+                        </div>
+                        <div className="flex items-center justify-between text-xs text-slate-500">
+                          {ratingStatus.error ? (
+                            <span className="text-rose-300">{ratingStatus.error}</span>
+                          ) : (
+                            <span />
+                          )}
+                          <Button
+                            onClick={() => {
+                              void onSubmitRating({
+                                answerId: reviewAssignment.answerId,
+                                justice: justiceValue,
+                                responsibility: responsibilityValue
+                              });
+                            }}
+                            disabled={ratingStatus.isPending}
+                          >
+                            {existingRating ? t('gameFlow.ratingSaved') : t('gameFlow.ratingSubmit')}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-slate-400">{t('gameFlow.reviewPending')}</p>
+                    );
+                  })()
+                ) : (
+                  <p className="text-sm text-slate-400">{t('gameFlow.noReviewAssignment')}</p>
+                )}
+              </Card>
+            ) : null}
+
+            {phase === 'resultsPhase' && currentRound ? (
+              <Card className="border border-slate-700/60 bg-slate-900/60 text-slate-200">
+                <h3 className="text-base font-semibold mb-3">
+                  {t('gameFlow.roundScoreboardTitle', { round: currentRound.roundNumber })}
+                </h3>
+                {roundScores.length === 0 ? (
+                  <p className="text-sm text-slate-400">{t('gameFlow.noRoundScores')}</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full text-sm">
+                      <thead className="text-xs uppercase text-slate-400">
+                        <tr>
+                          <th className="px-3 py-2 text-left">{t('gameFlow.columns.player')}</th>
+                          <th className="px-3 py-2 text-left">{t('gameFlow.columns.card')}</th>
+                          <th className="px-3 py-2 text-right">{t('gameFlow.columns.justice')}</th>
+                          <th className="px-3 py-2 text-right">{t('gameFlow.columns.responsibility')}</th>
+                          <th className="px-3 py-2 text-right">{t('gameFlow.columns.points')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {roundScores.map((score) => {
+                          const player = players.find((item) => item.id === score.playerId);
+                          return (
+                            <tr key={score.playerId} className="border-t border-slate-800/70">
+                              <td className="px-3 py-2">
+                                <div className="font-medium text-slate-100">{player?.displayName ?? player?.nickname ?? score.playerId}</div>
+                              </td>
+                              <td className="px-3 py-2 text-sm text-slate-300">{score.cardId}</td>
+                              <td className="px-3 py-2 text-right text-sky-300">
+                                {(score.averageJustice * score.cardJustice).toFixed(1)}
+                              </td>
+                              <td className="px-3 py-2 text-right text-amber-300">
+                                {(score.averageResponsibility * score.cardResponsibility).toFixed(1)}
+                              </td>
+                              <td className="px-3 py-2 text-right font-semibold text-emerald-300">
+                                {score.totalPoints.toFixed(1)}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+            ) : null}
+
+            {phase === 'finalPhase' && finalResults ? (
+              <Card className="border border-emerald-500/40 bg-emerald-500/10 text-emerald-100">
+                <h3 className="text-base font-semibold mb-3">{t('gameFlow.finalResultsTitle')}</h3>
+                <ScoreboardTable
+                  scoreboard={finalResults.scoreboard}
+                  title={t('gameFlow.scoreboardTitle')}
+                  labels={scoreboardLabels}
+                />
+                {finalResults.titles.length > 0 ? (
+                  <div className="mt-4 space-y-2">
+                    <h4 className="text-sm font-semibold text-emerald-200 uppercase tracking-wide">
+                      {t('gameFlow.titlesHeading')}
+                    </h4>
+                    <ul className="space-y-1 text-sm">
+                      {finalResults.titles.map((entry, index) => {
+                        const label = titles[entry.type] ?? entry.type;
+                        const player = players.find((item) => item.id === entry.playerId);
+                        return (
+                          <li key={`${entry.type}-${entry.playerId}-${index}`} className="flex items-center justify-between gap-2">
+                            <span className="text-emerald-100">{label}</span>
+                            <span className="font-semibold text-emerald-200">
+                              {player?.displayName ?? player?.nickname ?? entry.playerId}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ) : null}
+              </Card>
+            ) : null}
+          </div>
+
+          <div className="space-y-4">
+            <ScoreboardTable
+              scoreboard={state.scoreboard}
+              title={t('gameFlow.scoreboardTitle')}
+              labels={scoreboardLabels}
+            />
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

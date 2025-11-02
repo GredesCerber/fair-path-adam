@@ -711,6 +711,8 @@ export const GameView = ({
 
 	const voteErrorForTarget = targetAnswer && voteStatus.answeringId === targetAnswer.id ? voteStatus.error : null;
 
+	const displayedRoundNumber = round?.roundNumber ?? (game ? game.turn.round : 1);
+
 	return (
 		<div className="flex flex-col gap-6">
 			<header className="flex flex-col gap-3 text-slate-100 md:flex-row md:items-start md:justify-between">
@@ -1247,7 +1249,7 @@ export const GameView = ({
 								</p>
 								<p>
 									{t('gameView.turn.round', {
-										round: game.turn.round + 1
+										round: displayedRoundNumber
 									})}
 								</p>
 							</div>

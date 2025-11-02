@@ -86,9 +86,12 @@ export interface ClientToServerEvents {
   'game:sync': (payload: GameSyncRequest, ack?: SocketAck<GameStatePayload>) => void;
   'game:startRound': (payload: GameStartRoundCommand, ack?: SocketAck<GameRoundLifecycleEventPayload>) => void;
   'game:endRound': (payload: GameEndRoundCommand, ack?: SocketAck<GameRoundResultsEventPayload>) => void;
-  'game:nextRound': (payload: GameNextRoundCommand, ack?: SocketAck<GameRoundLifecycleEventPayload>) => void;
+  'game:nextRound': (payload: GameNextRoundCommand, ack?: SocketAck<GameRoundLifecycleEventPayload | null>) => void;
   'game:submitAnswer': (payload: GameSubmitAnswerCommand, ack?: SocketAck<GameRoundLifecycleEventPayload>) => void;
-  'game:submitRating': (payload: GameSubmitRatingCommand, ack?: SocketAck<GameRoundLifecycleEventPayload>) => void;
+  'game:submitRating': (
+    payload: GameSubmitRatingCommand,
+    ack?: SocketAck<GameRoundLifecycleEventPayload | GameRoundResultsEventPayload>
+  ) => void;
   'game:appeal': (payload: GameRatingAppealPayload, ack?: SocketAck<GameRoundResultsEventPayload>) => void;
   'game:syncFlow': (payload: { roomId: string }, ack?: SocketAck<GameFlowStatePayload>) => void;
   'auth:refresh': (payload: AuthRefreshCommand, ack?: SocketAck) => void;

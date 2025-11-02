@@ -326,11 +326,22 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
 
     session.updatedAt = now;
 
+    const snapshot = this.toRoundSnapshot(round);
+    const scoreboard = this.getScoreboardArray(session);
+
+    this.emit('round:collecting', {
+      roomId: session.roomId,
+      round: snapshot,
+      scoreboard,
+      deadline: toIso(round.answerDeadline)
+    });
+
     if (round.answers.length >= round.assignments.length) {
       this.transitionToReview(session);
+      return this.toRoundSnapshot(round);
     }
 
-    return this.toRoundSnapshot(round);
+    return snapshot;
   }
 
   submitRating(
@@ -376,9 +387,21 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
 
     if (round.ratings.length >= round.reviewAssignments.length && round.reviewAssignments.length > 0) {
       this.finalizeRound(session);
+      return this.toRoundSnapshot(round);
     }
 
-    return this.toRoundSnapshot(round);
+    const snapshot = this.toRoundSnapshot(round);
+    const scoreboard = this.getScoreboardArray(session);
+
+    this.emit('round:review', {
+      roomId: session.roomId,
+      round: snapshot,
+      scoreboard,
+      assignments: round.reviewAssignments,
+      deadline: round.reviewDeadline ? toIso(round.reviewDeadline) : undefined
+    });
+
+    return snapshot;
   }
 
   applyAppeal(payload: GameRatingAppealPayload): GameRoundSnapshot {
@@ -533,6 +556,27 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     }, delay);
   }
 
+  private scheduleReviewDeadline(session: GameSession, round: RoundInternal) {
+    if (!round.reviewDeadline) {
+      return;
+    }
+
+    const now = this.now();
+    const delay = Math.max(0, round.reviewDeadline - now);
+    session.timer = setTimeout(() => {
+      try {
+        const current = this.ensureActiveRound(session);
+        if (current.roundNumber === round.roundNumber && current.phase === 'review') {
+          this.finalizeRound(session);
+        }
+      } catch (error) {
+        if (process.env.NODE_ENV !== 'production') {
+          console.error('[GameManager] review deadline handler failed', error);
+        }
+      }
+    }, delay);
+  }
+
   private transitionToReview(session: GameSession) {
     const round = this.ensureActiveRound(session);
     if (round.phase !== 'answer') {
@@ -546,6 +590,13 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     session.phase = 'reviewPhase';
     session.updatedAt = now;
     this.clearTimer(session);
+
+    if (round.reviewAssignments.length === 0) {
+      this.finalizeRound(session);
+      return;
+    }
+
+    this.scheduleReviewDeadline(session, round);
 
     const snapshot = this.toRoundSnapshot(round);
     const scoreboard = this.getScoreboardArray(session);

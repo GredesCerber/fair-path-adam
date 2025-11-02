@@ -15,7 +15,9 @@ import type {
   RoundAppealUpdatedPayload,
   RoundVoteAllocations,
   RoundVoteValue,
-  VotesUpdatedPayload
+  VotesUpdatedPayload,
+  GameRoundLifecycleEventPayload,
+  GameRoundResultsEventPayload
 } from '@fairpath/shared';
 import { Lobby } from '../../components/Lobby';
 import { RoomOverview } from '../../components/RoomOverview';
@@ -25,6 +27,8 @@ import { RoomSettingsModal, type RoomSettingsValues } from '../../components/Roo
 import { useRoomState } from '../../lib/useRoomState';
 import { useRoundState } from '../../lib/useRoundState';
 import { useGameSession } from '../../lib/useGameSession';
+import { useGameFlow } from '../../hooks/useGameFlow';
+import { GameFlowView } from '../../components/GameFlowView';
 import { socketClient, syncSocketUserId, getSocketUserId } from '../../lib/socket';
 
 const BACKEND_BASE = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
@@ -120,6 +124,7 @@ export default function GameRoomPage() {
     loading: gameLoading,
     error: gameError
   } = useGameSession(roomId);
+  const gameFlow = useGameFlow(roomId);
 
   const players = useMemo<PlayerState[]>(() => room?.players ?? [], [room]);
   const spectators = useMemo<PlayerState[]>(() => room?.spectators ?? [], [room]);
@@ -162,6 +167,26 @@ export default function GameRoomPage() {
     error: null,
     answerId: null,
     appealId: null
+  }));
+  const [flowStartStatus, setFlowStartStatus] = useState<{ isPending: boolean; error: string | null }>(() => ({
+    isPending: false,
+    error: null
+  }));
+  const [flowEndStatus, setFlowEndStatus] = useState<{ isPending: boolean; error: string | null }>(() => ({
+    isPending: false,
+    error: null
+  }));
+  const [flowNextStatus, setFlowNextStatus] = useState<{ isPending: boolean; error: string | null }>(() => ({
+    isPending: false,
+    error: null
+  }));
+  const [flowAnswerStatus, setFlowAnswerStatus] = useState<{ isPending: boolean; error: string | null }>(() => ({
+    isPending: false,
+    error: null
+  }));
+  const [flowRatingStatus, setFlowRatingStatus] = useState<{ isPending: boolean; error: string | null }>(() => ({
+    isPending: false,
+    error: null
   }));
 
   useEffect(() => {
@@ -248,6 +273,11 @@ export default function GameRoomPage() {
     setVoteStatus({ isPending: false, error: null, answeringId: null });
     setAppealStatus({ isPending: false, error: null, answerId: null, appealId: null });
   }, [roundState?.roundId]);
+
+  useEffect(() => {
+    setFlowAnswerStatus({ isPending: false, error: null });
+    setFlowRatingStatus({ isPending: false, error: null });
+  }, [gameFlow.state?.currentRound?.roundNumber]);
 
   const self = useMemo(() => {
     if (!resolvedUserId) {
@@ -396,6 +426,140 @@ export default function GameRoomPage() {
 
     void handleConfigUpdate({ botEnabled: !room.config?.botEnabled });
   }, [handleConfigUpdate, room]);
+
+  const resolveFlowError = useCallback(
+    (payload: { code?: string; message?: string } | undefined, fallbackCode: string) => {
+      const base = payload?.message ?? payload?.code ?? fallbackCode;
+      return t('gameFlow.errors.generic', { message: base });
+    },
+    [t]
+  );
+
+  const handleFlowStartRound = useCallback(() => {
+    if (!roomId || flowStartStatus.isPending) {
+      return;
+    }
+
+    setFlowStartStatus({ isPending: true, error: null });
+    socketClient.emit('game:startRound', { roomId }, (ack: SocketAck<GameRoundLifecycleEventPayload>) => {
+      if (!ack || ack.ok) {
+        setFlowStartStatus({ isPending: false, error: null });
+        return;
+      }
+      setFlowStartStatus({ isPending: false, error: resolveFlowError(ack.error, 'game_start_round_failed') });
+    });
+  }, [roomId, flowStartStatus.isPending, resolveFlowError]);
+
+  const handleFlowEndRound = useCallback(() => {
+    if (!roomId || flowEndStatus.isPending) {
+      return;
+    }
+
+    setFlowEndStatus({ isPending: true, error: null });
+    socketClient.emit('game:endRound', { roomId }, (ack: SocketAck<GameRoundResultsEventPayload>) => {
+      if (!ack || ack.ok) {
+        setFlowEndStatus({ isPending: false, error: null });
+        return;
+      }
+      setFlowEndStatus({ isPending: false, error: resolveFlowError(ack.error, 'game_end_round_failed') });
+    });
+  }, [roomId, flowEndStatus.isPending, resolveFlowError]);
+
+  const handleFlowNextRound = useCallback(() => {
+    if (!roomId || flowNextStatus.isPending) {
+      return;
+    }
+
+    setFlowNextStatus({ isPending: true, error: null });
+    socketClient.emit('game:nextRound', { roomId }, (ack: SocketAck<GameRoundLifecycleEventPayload | null>) => {
+      if (!ack || ack.ok) {
+        setFlowNextStatus({ isPending: false, error: null });
+        return;
+      }
+      setFlowNextStatus({ isPending: false, error: resolveFlowError(ack.error, 'game_next_round_failed') });
+    });
+  }, [roomId, flowNextStatus.isPending, resolveFlowError]);
+
+  const handleFlowSubmitAnswer = useCallback(
+    (text: string) =>
+      new Promise<void>((resolve) => {
+        if (!roomId || !self) {
+          setFlowAnswerStatus({ isPending: false, error: t('gameFlow.errors.missingPlayer') });
+          resolve();
+          return;
+        }
+
+        const trimmed = text.trim();
+        if (trimmed.length < 5) {
+          setFlowAnswerStatus({ isPending: false, error: t('gameFlow.errors.answerTooShort') });
+          resolve();
+          return;
+        }
+
+        setFlowAnswerStatus({ isPending: true, error: null });
+        socketClient.emit(
+          'game:submitAnswer',
+          {
+            roomId,
+            playerId: self.id,
+            text: trimmed
+          },
+          (ack: SocketAck<GameRoundLifecycleEventPayload>) => {
+            if (!ack || ack.ok) {
+              setFlowAnswerStatus({ isPending: false, error: null });
+            } else {
+              setFlowAnswerStatus({
+                isPending: false,
+                error: resolveFlowError(ack.error, 'game_submit_answer_failed')
+              });
+            }
+            resolve();
+          }
+        );
+      }),
+    [roomId, self, resolveFlowError, t]
+  );
+
+  const handleFlowSubmitRating = useCallback(
+    (input: { answerId: string; justice: number; responsibility: number }) =>
+      new Promise<void>((resolve) => {
+        if (!roomId || !self) {
+          setFlowRatingStatus({ isPending: false, error: t('gameFlow.errors.missingPlayer') });
+          resolve();
+          return;
+        }
+
+        if (!input.answerId) {
+          setFlowRatingStatus({ isPending: false, error: t('gameFlow.errors.missingAssignment') });
+          resolve();
+          return;
+        }
+
+        setFlowRatingStatus({ isPending: true, error: null });
+        socketClient.emit(
+          'game:submitRating',
+          {
+            roomId,
+            reviewerId: self.id,
+            answerId: input.answerId,
+            justice: Math.max(0, Math.min(1, input.justice)),
+            responsibility: Math.max(0, Math.min(1, input.responsibility))
+          },
+          (ack: SocketAck<GameRoundLifecycleEventPayload | GameRoundResultsEventPayload>) => {
+            if (!ack || ack.ok) {
+              setFlowRatingStatus({ isPending: false, error: null });
+            } else {
+              setFlowRatingStatus({
+                isPending: false,
+                error: resolveFlowError(ack.error, 'game_submit_rating_failed')
+              });
+            }
+            resolve();
+          }
+        );
+      }),
+    [roomId, self, resolveFlowError, t]
+  );
 
   const handleEndRoom = useCallback(async () => {
     if (!roomId || !isHost || endPending) {
@@ -647,9 +811,13 @@ export default function GameRoomPage() {
 
   const hostName = hostPlayer?.displayName ?? null;
   const timelineEvents = reversedTimeline ?? [];
-  const timelineLoading = loading || roundLoading || gameLoading;
+  const timelineLoading = loading || roundLoading || gameLoading || gameFlow.loading;
+  const isGameFlowReady = Boolean(gameFlow.state);
+  const showGameFlowView = isGameFlowReady || (gameFlow.loading && !gameFlow.error);
+  const renderGameFlowView = Boolean(room && room.status !== 'LOBBY' && showGameFlowView);
+  const renderLegacyGameView = Boolean(room && room.status !== 'LOBBY' && !showGameFlowView);
 
-  const alertMessages = [readyError, startError, deleteError, roundError, gameError, endError]
+  const alertMessages = [readyError, startError, deleteError, roundError, gameError, gameFlow.error, endError]
     .filter(Boolean) as string[];
   const showEmptyState = !room && !loading && !deleted;
 
@@ -748,30 +916,60 @@ export default function GameRoomPage() {
               />
             </section>
           ) : (
-            <GameView
-              room={room}
-              round={roundState}
-              assignments={roundAssignments ?? null}
-              game={gameState}
-              players={players}
-              spectators={spectators}
-              self={self ?? null}
-              timeline={timelineEvents}
-              timelineLoading={timelineLoading}
-              answerStatus={answerStatus}
-              voteStatus={voteStatus}
-              appealStatus={appealStatus}
-              onSubmitAnswer={handleSubmitAnswer}
-              onSubmitVote={handleSubmitVote}
-              onSubmitAppeal={handleSubmitAppeal}
-              onResolveAppeal={isHost ? handleResolveAppeal : undefined}
-              isHost={isHost}
-              onEndRoom={canEndRoom ? handleEndRoom : undefined}
-              endStatus={{ isPending: endPending, error: endError }}
-              onDeleteRoom={isHost ? handleDeleteRoom : undefined}
-              deletePending={deletePending}
-              deleteDisabled={deletePending || endPending}
-            />
+            <section className="space-y-6">
+              {renderGameFlowView ? (
+                <GameFlowView
+                  room={room}
+                  state={gameFlow.state}
+                  phase={gameFlow.phase}
+                  deadline={gameFlow.deadline}
+                  remainingSeconds={gameFlow.remainingSeconds}
+                  loading={gameFlow.loading}
+                  error={gameFlow.error}
+                  self={self ?? null}
+                  players={players}
+                  isHost={isHost}
+                  onRefresh={gameFlow.refresh}
+                  onStartRound={handleFlowStartRound}
+                  startStatus={flowStartStatus}
+                  onEndRound={handleFlowEndRound}
+                  endStatus={flowEndStatus}
+                  onNextRound={handleFlowNextRound}
+                  nextStatus={flowNextStatus}
+                  onSubmitAnswer={handleFlowSubmitAnswer}
+                  answerStatus={flowAnswerStatus}
+                  onSubmitRating={handleFlowSubmitRating}
+                  ratingStatus={flowRatingStatus}
+                />
+              ) : null}
+
+              {renderLegacyGameView ? (
+                <GameView
+                  room={room}
+                  round={roundState}
+                  assignments={roundAssignments ?? null}
+                  game={gameState}
+                  players={players}
+                  spectators={spectators}
+                  self={self ?? null}
+                  timeline={timelineEvents}
+                  timelineLoading={timelineLoading}
+                  answerStatus={answerStatus}
+                  voteStatus={voteStatus}
+                  appealStatus={appealStatus}
+                  onSubmitAnswer={handleSubmitAnswer}
+                  onSubmitVote={handleSubmitVote}
+                  onSubmitAppeal={handleSubmitAppeal}
+                  onResolveAppeal={isHost ? handleResolveAppeal : undefined}
+                  isHost={isHost}
+                  onEndRoom={canEndRoom ? handleEndRoom : undefined}
+                  endStatus={{ isPending: endPending, error: endError }}
+                  onDeleteRoom={isHost ? handleDeleteRoom : undefined}
+                  deletePending={deletePending}
+                  deleteDisabled={deletePending || endPending}
+                />
+              ) : null}
+            </section>
           )
         ) : null}
       </main>

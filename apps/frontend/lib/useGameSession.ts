@@ -38,10 +38,18 @@ export function useGameSession(roomId?: string | null) {
     };
 
     const handleError = (payload: { code: string; message?: string }) => {
-      if (payload.code.startsWith('game_')) {
-        setError(payload.message ?? payload.code);
-        setLoading(false);
+      if (!payload.code.startsWith('game_')) {
+        return;
       }
+
+      if (payload.code === 'game_not_started') {
+        setError(null);
+        setLoading(false);
+        return;
+      }
+
+      setError(payload.message ?? payload.code);
+      setLoading(false);
     };
 
     socketClient.on('game:state', handleGameState);
@@ -53,7 +61,12 @@ export function useGameSession(roomId?: string | null) {
         return;
       }
       if (ack?.error) {
-        setError(ack.error.message ?? ack.error.code);
+        if (ack.error.code === 'game_not_started') {
+          setError(null);
+          setState(null);
+        } else {
+          setError(ack.error.message ?? ack.error.code);
+        }
       }
       setLoading(false);
     });

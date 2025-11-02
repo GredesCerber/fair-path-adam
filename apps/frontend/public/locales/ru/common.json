@@ -491,6 +491,66 @@
       "round": "Раунд {{round}}"
     }
   },
+  "gameFlow": {
+    "title": "Путь Адал Азамата",
+    "phaseLabel": "Фаза: {{phase}}",
+    "phase": {
+      "idle": "Ожидание",
+      "answerPhase": "Ответы",
+      "reviewPhase": "Оценка",
+      "resultsPhase": "Результаты",
+      "finalPhase": "Финал"
+    },
+    "deadlineLabel": "Осталось",
+    "refresh": "Обновить состояние",
+    "startRound": "Начать раунд",
+    "startRoundPending": "Запускаем...",
+    "endRound": "Завершить раунд",
+    "endRoundPending": "Завершаем...",
+    "nextRound": "Следующий раунд",
+    "nextRoundPending": "Готовим...",
+    "error": "Ошибка: {{message}}",
+    "loadingState": "Загружаем состояние игры...",
+    "waitingTitle": "Ждём начала раунда",
+    "hostHintStart": "Хост может запустить первый раунд.",
+    "waitingForHost": "Ожидаем решения хоста.",
+    "answerCardTitle": "Ваша карточка",
+    "noAssignment": "Персональное задание ещё не назначено.",
+    "answerCount": "Ответы: {{count}} / {{total}}",
+    "answerPlaceholder": "Опишите ваш ответ...",
+    "answerSubmitted": "Ответ отправлен",
+    "answerSubmit": "Отправить ответ",
+    "reviewTitle": "Оцените ответ",
+    "reviewPrompt": "Вы оцениваете ответ по шкалам справедливости и ответственности (0–1).",
+    "reviewAnswerLabel": "Ответ",
+    "justiceLabel": "Справедливость",
+    "responsibilityLabel": "Ответственность",
+    "ratingSaved": "Оценка обновлена",
+    "ratingSubmit": "Отправить оценку",
+    "reviewPending": "Ждём, когда назначенный игрок отправит ответ.",
+    "noReviewAssignment": "Для вас пока нет ответа для проверки.",
+    "roundScoreboardTitle": "Очки раунда {{round}}",
+    "noRoundScores": "Очки ещё не начислены.",
+    "columns": {
+      "player": "Игрок",
+      "card": "Карточка",
+      "justice": "⚖ Справедливость",
+      "responsibility": "🤝 Ответственность",
+      "points": "Очки"
+    },
+    "finalResultsTitle": "Финальные результаты",
+    "scoreboardTitle": "Общая таблица",
+    "titlesHeading": "Титулы",
+    "titleMostJust": "Самый справедливый",
+    "titleMostResponsible": "Самый ответственный",
+    "titleBestAnswer": "Лучший ответ",
+    "errors": {
+      "generic": "Ошибка: {{message}}",
+      "missingPlayer": "Не удалось определить вашего игрока.",
+      "answerTooShort": "Ответ должен содержать не менее 5 символов.",
+      "missingAssignment": "Не удалось найти назначенный ответ."
+    }
+  },
   "admin": {
     "cards": {
       "title": "Менеджер карточек",

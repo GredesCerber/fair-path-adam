@@ -1,0 +1,175 @@
+import { GameManager } from '../gameLogic';
+import type {
+  GameRoundCollectingEventPayload,
+  GameRoundReviewEventPayload,
+  PlayerState,
+  Room
+} from '@fairpath/shared';
+
+describe('GameManager submissions', () => {
+  let fixedNow = Date.UTC(2025, 0, 1, 0, 0, 0);
+  const now = () => fixedNow;
+  let manager: GameManager;
+  let room: Room;
+
+  const makePlayer = (id: string, overrides: Partial<PlayerState> = {}): PlayerState => ({
+    id,
+    userId: `${id}-user`,
+    displayName: `Player ${id}`,
+    nickname: null,
+    avatarUrl: null,
+    position: overrides.position ?? 0,
+    honestyPoints: 0,
+    fairnessPoints: 0,
+    responsibilityPoints: 0,
+    reputationPoints: 0,
+    status: 'ACTIVE',
+    role: id === 'player-1' ? 'HOST' : 'PLAYER',
+    isReady: true,
+    isHost: id === 'player-1',
+    ...overrides
+  });
+
+  beforeEach(() => {
+    fixedNow = Date.UTC(2025, 0, 1, 0, 0, 0);
+
+    manager = new GameManager({
+      now,
+      cardProvider: async ({ playerCount }) =>
+        Array.from({ length: playerCount }, (_, index) => ({
+          id: `card-${index + 1}`,
+          title: `Card ${index + 1}`,
+          description: 'Be fair',
+          justice: 1,
+          responsibility: 1,
+          category: 'ethics',
+          locale: 'ru'
+        }))
+    });
+
+    const players: PlayerState[] = [
+      makePlayer('player-1', { position: 0 }),
+      makePlayer('player-2', { position: 1, role: 'PLAYER', isHost: false })
+    ];
+
+    room = {
+      id: 'room-1',
+      code: 'ABCD',
+      name: 'Test Room',
+      hostId: 'player-1',
+      status: 'LOBBY',
+      phase: 'LOBBY',
+      createdAt: new Date(fixedNow).toISOString(),
+      updatedAt: new Date(fixedNow).toISOString(),
+      currentRound: 0,
+      roundLimit: 3,
+      currentPlayerId: 'player-1',
+      config: {
+        minPlayers: 2,
+        maxPlayers: 2,
+        roundLimit: 3,
+        collectTimerSec: 60,
+        reviewTimerSec: 45,
+        readyTimerSec: 30,
+        gracePeriodSec: 0,
+        breakTimerSec: 0,
+        privacy: 'PUBLIC',
+        allowSpectators: true,
+        cardPackIds: ['ru'],
+        virtueWeights: { honesty: 1, fairness: 1, responsibility: 1 },
+        modifiers: [],
+        autoAdvance: true,
+        botEnabled: false,
+        turnTimerSec: 60,
+        voteTimerSec: 45,
+        showcaseTimerSec: 45
+      },
+      players,
+      spectators: [],
+      readyCount: players.length,
+      readyThreshold: 2,
+      isPrivate: false,
+      allowSpectators: true,
+      autoAdvance: true
+    };
+  });
+
+  afterEach(() => {
+    manager.destroy(room.id);
+  });
+
+  it('emits round:collecting updates when answers are submitted', async () => {
+    const collectingEvents: GameRoundCollectingEventPayload[] = [];
+    manager.on('round:collecting', (payload) => collectingEvents.push(payload));
+
+    await manager.startRound(room);
+    collectingEvents.length = 0; // ignore initial event from startRound
+
+    const roundAfterFirst = manager.submitAnswer(room.id, 'player-1', 'First answer');
+
+    expect(roundAfterFirst.answers).toHaveLength(1);
+    expect(collectingEvents).toHaveLength(1);
+    expect(collectingEvents[0].round.answers).toHaveLength(1);
+    expect(collectingEvents[0].round.answers[0].playerId).toBe('player-1');
+
+    collectingEvents.length = 0;
+    const roundAfterSecond = manager.submitAnswer(room.id, 'player-2', 'Second answer');
+
+    expect(roundAfterSecond.answers).toHaveLength(2);
+    expect(collectingEvents).toHaveLength(1);
+    expect(collectingEvents[0].round.answers).toHaveLength(2);
+  });
+
+  it('emits round:review updates while collecting ratings', async () => {
+    const reviewEvents: GameRoundReviewEventPayload[] = [];
+
+    manager.on('round:review', (payload) => reviewEvents.push(payload));
+
+    await manager.startRound(room);
+
+    manager.submitAnswer(room.id, 'player-1', 'First answer');
+    manager.submitAnswer(room.id, 'player-2', 'Second answer');
+
+    expect(reviewEvents.at(-1)?.round.phase).toBe('review');
+    reviewEvents.length = 0;
+
+    const currentRound = manager.getState(room.id)?.currentRound;
+    if (!currentRound) {
+      throw new Error('Expected current round to be active');
+    }
+
+    const assignment = currentRound.reviewAssignments.find((item) => item.reviewerId === 'player-1');
+    if (!assignment) {
+      throw new Error('Expected review assignment for player-1');
+    }
+
+    const updatedRound = manager.submitRating(room.id, {
+      reviewerId: assignment.reviewerId,
+      answerId: assignment.answerId,
+      justice: 0.7,
+      responsibility: 0.6
+    });
+
+    expect(updatedRound.ratings).toHaveLength(1);
+    expect(reviewEvents).toHaveLength(1);
+    expect(reviewEvents[0].round.ratings).toHaveLength(1);
+
+    // complete remaining rating to ensure finalization emits results
+    const otherAssignment = currentRound.reviewAssignments.find((item) => item.reviewerId === 'player-2');
+    if (!otherAssignment) {
+      throw new Error('Expected review assignment for player-2');
+    }
+
+    const finalizeSpy = jest.fn();
+    manager.once('round:results', finalizeSpy);
+
+    manager.submitRating(room.id, {
+      reviewerId: otherAssignment.reviewerId,
+      answerId: otherAssignment.answerId,
+      justice: 0.8,
+      responsibility: 0.9
+    });
+
+    expect(finalizeSpy).toHaveBeenCalled();
+  });
+});

@@ -45,6 +45,66 @@
   "layout": {
     "footer": "FairPathAdam © {{year}}. Барлық құқықтар қорғалған."
   },
+  "gameFlow": {
+    "title": "Адал Азамат жолы",
+    "phaseLabel": "Фаза: {{phase}}",
+    "phase": {
+      "idle": "Күту",
+      "answerPhase": "Жауаптар",
+      "reviewPhase": "Бағалау",
+      "resultsPhase": "Нәтижелер",
+      "finalPhase": "Финал"
+    },
+    "deadlineLabel": "Қалған уақыт",
+    "refresh": "Күйді жаңарту",
+    "startRound": "Раунд бастау",
+    "startRoundPending": "Басталуда...",
+    "endRound": "Раундты аяқтау",
+    "endRoundPending": "Аяқталуда...",
+    "nextRound": "Келесі раунд",
+    "nextRoundPending": "Дайындалуда...",
+    "error": "Қате: {{message}}",
+    "loadingState": "Ойын күйі жүктелуде...",
+    "waitingTitle": "Раунд басталуын күтеміз",
+    "hostHintStart": "Хост бірінші раундты бастай алады.",
+    "waitingForHost": "Хост шешімін күтеміз.",
+    "answerCardTitle": "Сіздің карточкаңыз",
+    "noAssignment": "Жеке тапсырма әлі берілмеді.",
+    "answerCount": "Жауаптар: {{count}} / {{total}}",
+    "answerPlaceholder": "Жауабыңызды жазыңыз...",
+    "answerSubmitted": "Жауап жіберілді",
+    "answerSubmit": "Жауапты жіберу",
+    "reviewTitle": "Жауапты бағалаңыз",
+    "reviewPrompt": "Сіз жауапты әділдік пен жауапкершілік шкалалары бойынша (0–1) бағалайсыз.",
+    "reviewAnswerLabel": "Жауап",
+    "justiceLabel": "Әділдік",
+    "responsibilityLabel": "Жауапкершілік",
+    "ratingSaved": "Баға жаңартылды",
+    "ratingSubmit": "Бағаны жіберу",
+    "reviewPending": "Тағайындалған ойыншының жауабын күтеміз.",
+    "noReviewAssignment": "Сізге әзірге тексеретін жауап жоқ.",
+    "roundScoreboardTitle": "Раунд ұпайы {{round}}",
+    "noRoundScores": "Ұпай әлі есептелген жоқ.",
+    "columns": {
+      "player": "Ойыншы",
+      "card": "Карточка",
+      "justice": "⚖ Әділдік",
+      "responsibility": "🤝 Жауапкершілік",
+      "points": "Ұпай"
+    },
+    "finalResultsTitle": "Қорытынды нәтижелер",
+    "scoreboardTitle": "Жалпы кесте",
+    "titlesHeading": "Титулдар",
+    "titleMostJust": "Ең әділ",
+    "titleMostResponsible": "Ең жауапты",
+    "titleBestAnswer": "Үздік жауап",
+    "errors": {
+      "generic": "Қате: {{message}}",
+      "missingPlayer": "Сіздің ойыншыңызды анықтау мүмкін болмады.",
+      "answerTooShort": "Жауап кемінде 5 таңба болуы керек.",
+      "missingAssignment": "Тағайындалған жауап табылмады."
+    }
+  },
   "auth": {
     "login": {
       "title": "Кіру",

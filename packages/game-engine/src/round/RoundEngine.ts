@@ -370,7 +370,7 @@ export class RoundEngine {
   }
 
   submitAppeal(command: RoundAppealRequestPayload): RoundAppeal {
-    this.ensurePhase(['REVIEW', 'SCORING', 'COMPLETE']);
+    this.ensurePhase(['SCORING', 'COMPLETE']);
     this.ensureParticipant(command.playerId);
 
     const answer = this.state.answers.find((item) => item.id === command.answerId);
@@ -412,7 +412,7 @@ export class RoundEngine {
   }
 
   resolveAppeal(command: RoundAppealResolvePayload): RoundAppeal {
-    this.ensurePhase(['REVIEW', 'SCORING', 'COMPLETE']);
+    this.ensurePhase(['SCORING', 'COMPLETE']);
     const resolver = this.ensureParticipant(command.playerId);
 
     const appeals = [...this.state.appeals];

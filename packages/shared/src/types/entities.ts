@@ -108,6 +108,7 @@ export interface RoomConfig {
   privacy: RoomPrivacy;
   allowSpectators: boolean;
   cardPackIds: string[];
+  locale?: string;
   virtueWeights: VirtueWeights;
   modifiers: RoomModifier[];
   autoAdvance: boolean;

@@ -79,7 +79,7 @@ function resolveConfig(room: Room, override?: Partial<GameConfig>): GameConfig {
   const roundLimit = override?.totalRounds ?? room.config?.roundLimit ?? 3;
   const answerDurationSec = override?.answerDurationSec ?? room.config?.collectTimerSec ?? 60;
   const reviewDurationSec = override?.reviewDurationSec ?? room.config?.voteTimerSec ?? 45;
-  const locale = override?.locale ?? room.config?.cardPackIds?.[0] ?? 'ru';
+  const locale = override?.locale ?? room.config?.locale ?? room.config?.cardPackIds?.[0] ?? 'ru';
 
   return {
     totalRounds: roundLimit,

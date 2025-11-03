@@ -45,6 +45,7 @@ const DEFAULT_CONFIG: RoomConfig = {
   privacy: 'PUBLIC',
   allowSpectators: false,
   cardPackIds: [],
+  locale: 'ru',
   virtueWeights: DEFAULT_VIRTUE_WEIGHTS,
   modifiers: [],
   autoAdvance: true,
@@ -1354,7 +1355,8 @@ async function ensureSpectatorEntry(
 
 function buildConfigOverrides(config: RoomConfig): Record<string, unknown> {
   return {
-    botEnabled: Boolean(config.botEnabled)
+    botEnabled: Boolean(config.botEnabled),
+    locale: config.locale ?? undefined
   };
 }
 
@@ -1509,6 +1511,7 @@ function buildRoomConfig(room: PrismaRoomRecord): RoomConfig {
     privacy: room.isPrivate ? 'PRIVATE' : 'PUBLIC',
     allowSpectators: room.allowSpectators,
     cardPackIds,
+    locale: undefined,
     virtueWeights: parsedVirtueWeights,
     modifiers,
     autoAdvance: room.autoAdvance ?? DEFAULT_CONFIG.autoAdvance,

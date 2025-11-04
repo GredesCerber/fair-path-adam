@@ -4,6 +4,7 @@ import { useTranslation } from 'next-i18next';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { syncSocketAuthToken, syncSocketUserId } from '../lib/socket';
+import { enableSkipRoomLeave, disableSkipRoomLeave } from '../lib/sessionFlags';
 
 export const Nav = () => {
   const { t } = useTranslation('common');
@@ -63,10 +64,14 @@ export const Nav = () => {
     try {
       setIsSwitchingLocale(true);
       if (typeof window !== 'undefined') {
-        localStorage.setItem('preferredLocale', nextLocale);
+        try {
+          localStorage.setItem('preferredLocale', nextLocale);
+        } catch {}
       }
+      enableSkipRoomLeave();
       await router.replace({ pathname, query }, asPath, { locale: nextLocale, scroll: false });
     } finally {
+      disableSkipRoomLeave();
       setIsSwitchingLocale(false);
       setStoredLocaleApplied(true);
     }

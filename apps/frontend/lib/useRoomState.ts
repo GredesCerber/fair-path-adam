@@ -8,6 +8,7 @@ import type {
   SyncBundlePayload
 } from '@fairpath/shared';
 import socketClient from './socket';
+import { disableSkipRoomLeave, isSkipRoomLeaveEnabled } from './sessionFlags';
 
 type SocketAckSuccess<T> = { ok: true; data: T };
 type SocketAckError = { ok: false; error: { code: string; message?: string } };
@@ -35,10 +36,11 @@ export function useRoomState(roomId?: string | null) {
       return () => {};
     }
 
-    activeRoomId.current = roomId;
+  activeRoomId.current = roomId;
     setLoading(true);
     setError(null);
     setDeletion(null);
+  disableSkipRoomLeave();
 
     const resolveJoinErrorMessage = (error?: { code?: string; message?: string }) => {
       if (!error) {
@@ -142,7 +144,9 @@ export function useRoomState(roomId?: string | null) {
       socketClient.off('room:deleted', handleDeleted);
       socketClient.off('error', handleError);
       socketClient.off('connect', attemptJoin);
-      socketClient.emit('room:leave', { roomId }, () => {});
+      if (!isSkipRoomLeaveEnabled()) {
+        socketClient.emit('room:leave', { roomId }, () => {});
+      }
     };
   }, [roomId, t]);
 

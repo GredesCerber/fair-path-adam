@@ -21,7 +21,8 @@ async function runCleanupCycle() {
     });
 
     if (deleted > 0 && process.env.NODE_ENV !== 'production') {
-      console.info('[roomCleanup] purged inactive rooms', { inspected, deleted });
+      const summary = JSON.stringify({ inspected, deleted });
+      process.stdout.write(`[roomCleanup] purged inactive rooms ${summary}\n`);
     }
   } catch (error) {
     if (process.env.NODE_ENV !== 'production') {

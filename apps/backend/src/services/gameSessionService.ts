@@ -1,10 +1,20 @@
 import { GameEngine } from '@fairpath/game-engine';
 import { defaultPlugins } from '@fairpath/plugins';
-import type { Card as SharedCard, GameState, ChoiceOutcome } from '@fairpath/shared';
+import type {
+  Card as SharedCard,
+  CardTranslation,
+  Choice,
+  ChoiceOutcome,
+  GameState
+} from '@fairpath/shared';
 import { listCards } from './cardService';
 import { getRoomById } from './roomService';
 
 const MAX_CARDS_PER_SESSION = Number(process.env.GAME_SESSION_CARD_LIMIT ?? 24);
+
+type EngineCard = SharedCard & {
+  choices: Choice[];
+};
 
 type GameEngineSession = {
   engine: GameEngine;
@@ -64,34 +74,52 @@ export function disposeGameSession(roomId: string): void {
   sessions.delete(roomId);
 }
 
-type CardRecord = {
-  id: string;
-  title: string;
-  body: string;
-  locale: string;
-  pluginKey?: string | null;
-  tags?: string | null;
-  impactHonesty?: number | null;
-  impactFairness?: number | null;
-  impactResponsibility?: number | null;
+type CardRecord = Omit<SharedCard, 'payload' | 'translations' | 'createdAt' | 'updatedAt'> & {
   payload?: Record<string, unknown> | null;
+  translations: Array<
+    Pick<CardTranslation, 'id' | 'cardId' | 'locale' | 'title' | 'body'> & {
+      createdAt?: string | Date;
+      updatedAt?: string | Date;
+    }
+  >;
+  createdAt: string | Date;
+  updatedAt: string | Date;
 };
 
-async function resolveDeck(): Promise<SharedCard[]> {
+async function resolveDeck(): Promise<EngineCard[]> {
   const rawCards = (await listCards()) as CardRecord[];
   const shuffled = shuffle(rawCards).slice(0, MAX_CARDS_PER_SESSION);
   return shuffled.map(toSharedCard);
 }
 
-function toSharedCard(card: CardRecord): SharedCard {
-  const tags = typeof card.tags === 'string' && card.tags.trim().length > 0 ? card.tags.split(',').map((tag) => tag.trim()) : [];
-  const payload = (card.payload ?? {}) as Record<string, unknown>;
-  const guidance = typeof payload.guidance === 'string' ? payload.guidance : card.body;
-  const fallbackSkip = card.locale.startsWith('ru') ? 'Пропустить ситуацию без действий' : 'Skip without action';
+function toSharedCard(card: CardRecord): EngineCard {
+  const tags = Array.isArray(card.tags) ? card.tags : [];
+  const payload =
+    card && typeof card.payload === 'object' && card.payload !== null
+      ? (card.payload as Record<string, unknown>)
+      : ({} as Record<string, unknown>);
 
-  const impactHonesty = card.impactHonesty ?? 0;
-  const impactFairness = card.impactFairness ?? 0;
-  const impactResponsibility = card.impactResponsibility ?? 0;
+  const translations = Array.isArray(card.translations) ? card.translations : [];
+  const preferredTranslation = translations.find((item) => item.locale?.startsWith('ru')) ?? translations[0];
+
+  const safeLocale = typeof preferredTranslation?.locale === 'string' ? preferredTranslation.locale : 'ru';
+  const title = preferredTranslation?.title?.trim() ? preferredTranslation.title : card.key;
+  const body = preferredTranslation?.body?.trim() ? preferredTranslation.body : card.key;
+
+  const rawGuidance =
+    typeof (payload as { guidance?: unknown }).guidance === 'string'
+      ? (payload as { guidance: string }).guidance
+      : undefined;
+  const guidance = rawGuidance ?? body;
+
+  const fallbackSkip = safeLocale.startsWith('ru')
+    ? 'Пропустить ситуацию без действий'
+    : 'Skip without action';
+
+  const impactHonesty = typeof card.impactHonesty === 'number' ? card.impactHonesty : 0;
+  const impactFairness = typeof card.impactFairness === 'number' ? card.impactFairness : 0;
+  const impactResponsibility =
+    typeof card.impactResponsibility === 'number' ? card.impactResponsibility : 0;
   const reputationSwing = Math.round((impactFairness + impactResponsibility) / 2);
 
   const positiveOutcome: ChoiceOutcome = {
@@ -110,14 +138,58 @@ function toSharedCard(card: CardRecord): SharedCard {
     description: fallbackSkip
   };
 
-  const positiveLabel = card.locale.startsWith('ru') ? 'Реагировать' : 'Respond';
-  const negativeLabel = card.locale.startsWith('ru') ? 'Пропустить' : 'Skip';
+  const positiveLabel = safeLocale.startsWith('ru') ? 'Реагировать' : 'Respond';
+  const negativeLabel = safeLocale.startsWith('ru') ? 'Пропустить' : 'Skip';
+
+  const safeTranslations: CardTranslation[] =
+    translations.length > 0
+      ? translations.map((translation) => ({
+          id: translation.id,
+          cardId: translation.cardId,
+          locale: typeof translation.locale === 'string' ? translation.locale : safeLocale,
+          title: translation.title?.trim() ? translation.title : title,
+          body: translation.body?.trim() ? translation.body : body,
+          createdAt:
+            translation.createdAt instanceof Date
+              ? translation.createdAt.toISOString()
+              : translation.createdAt ?? new Date().toISOString(),
+          updatedAt:
+            translation.updatedAt instanceof Date
+              ? translation.updatedAt.toISOString()
+              : translation.updatedAt ?? new Date().toISOString()
+        }))
+      : [
+          {
+            id: `${card.id}-fallback`,
+            cardId: card.id,
+            locale: safeLocale,
+            title,
+            body,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          }
+        ];
+
+  const createdAt =
+    card.createdAt instanceof Date ? card.createdAt.toISOString() : (card.createdAt as string);
+  const updatedAt =
+    card.updatedAt instanceof Date ? card.updatedAt.toISOString() : (card.updatedAt as string);
 
   return {
     id: card.id,
-    title: card.title,
-    body: card.body,
+    key: card.key,
+    category: card.category,
+    difficulty: typeof card.difficulty === 'number' ? card.difficulty : 1,
     pluginKey: card.pluginKey ?? undefined,
+    tags,
+    impactHonesty,
+    impactFairness,
+    impactResponsibility,
+    imageUrl: card.imageUrl ?? undefined,
+    payload,
+    createdAt,
+    updatedAt,
+    translations: safeTranslations,
     choices: [
       {
         id: `${card.id}:engage`,
@@ -131,9 +203,7 @@ function toSharedCard(card: CardRecord): SharedCard {
         explanation: fallbackSkip,
         outcome: negativeOutcome
       }
-    ],
-    tags,
-    locale: card.locale
+    ]
   };
 }
 

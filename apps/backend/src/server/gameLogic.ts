@@ -144,19 +144,24 @@ function toIso(timestamp: number): string {
   return new Date(timestamp).toISOString();
 }
 
-type CardSource = {
-  id: string;
+type CardTranslationSource = {
+  locale: string;
   title: string;
   body: string;
-  locale: string;
+};
+
+type CardSource = {
+  id: string;
   category?: string | null;
+  impactHonesty?: number | null;
   impactFairness?: number | null;
   impactResponsibility?: number | null;
+  translations?: CardTranslationSource[];
 };
 
 async function defaultCardProvider({ room, playerCount, locale }: Parameters<CardProvider>[0]): Promise<GameVirtueCard[]> {
-  const resolvedLocale = locale ?? 'ru';
-  const rawCards = await listCards({ locale: resolvedLocale });
+  const resolvedLocale = (locale ?? 'ru').toLowerCase();
+  const rawCards = await listCards();
   const cards = (Array.isArray(rawCards) ? rawCards : []) as unknown as CardSource[];
   const shuffled = shuffle(cards);
   const mapped: GameVirtueCard[] = [];
@@ -165,16 +170,27 @@ async function defaultCardProvider({ room, playerCount, locale }: Parameters<Car
     if (mapped.length >= playerCount) {
       break;
     }
+    const translations = Array.isArray(card.translations) ? card.translations : [];
+    const translation =
+      translations.find((item) => item.locale.toLowerCase() === resolvedLocale) ??
+      translations.find((item) => item.locale.toLowerCase().startsWith(resolvedLocale.slice(0, 2))) ??
+      translations[0];
+
+    if (!translation) {
+      continue;
+    }
+
     const justice = resolveCardValue(card.impactFairness ?? 3, 3);
     const responsibility = resolveCardValue(card.impactResponsibility ?? 3, 3);
+
     mapped.push({
       id: card.id,
-      title: card.title,
-      description: card.body,
+      title: translation.title,
+      description: translation.body,
       justice,
       responsibility,
       category: card.category ?? undefined,
-      locale: card.locale
+      locale: translation.locale
     });
   }
 

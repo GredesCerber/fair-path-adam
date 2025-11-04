@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import { useTranslation } from 'next-i18next';
-import { useRouter } from 'next/router';
 
 const BACKEND_BASE = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
 
@@ -48,11 +47,10 @@ type CardFormData = {
 
 export default function AdminCards() {
   const { t } = useTranslation('common');
-  const router = useRouter();
   const [cards, setCards] = useState<Card[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [showForm, setShowForm] = useState(false);
+  const [isModalOpen, setModalOpen] = useState(false);
   const [editingCard, setEditingCard] = useState<Card | null>(null);
   const [filterCategory, setFilterCategory] = useState<string>('');
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -75,6 +73,21 @@ export default function AdminCards() {
 
   const [formData, setFormData] = useState<CardFormData>(() => createInitialFormData());
 
+  function resetFormState() {
+    setFormData(createInitialFormData());
+    setEditingCard(null);
+  }
+
+  function closeModal() {
+    resetFormState();
+    setModalOpen(false);
+  }
+
+  function openCreateModal() {
+    resetFormState();
+    setModalOpen(true);
+  }
+
   useEffect(() => {
     loadCards();
   }, []);
@@ -92,7 +105,23 @@ export default function AdminCards() {
       }
 
       const data = await res.json();
-      setCards(data.cards || []);
+      // Normalize server response so UI always renders DB-backed values in consistent shapes.
+      const normalizedCards: Card[] = (data.cards || []).map((raw: Partial<Card>) => {
+        const rawTags = raw?.tags as unknown;
+        const tags: string[] = Array.isArray(rawTags)
+          ? rawTags.filter((tag): tag is string => typeof tag === 'string')
+          : typeof rawTags === 'string'
+            ? rawTags.split(',').map((tag) => tag.trim()).filter(Boolean)
+            : [];
+
+        return {
+          ...raw,
+          tags,
+          payload: (raw?.payload as Record<string, unknown> | undefined) ?? {},
+          translations: Array.isArray(raw?.translations) ? raw.translations : [],
+        } as Card;
+      });
+      setCards(normalizedCards);
     } catch (err) {
       console.error('Failed to load cards:', err);
       setError(err instanceof Error ? err.message : String(err));
@@ -168,7 +197,7 @@ export default function AdminCards() {
 
       setSuccessMessage(successMsg);
       await loadCards();
-      resetForm();
+      closeModal();
 
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (err) {
@@ -222,12 +251,17 @@ export default function AdminCards() {
       key: card.key,
       category: card.category,
       difficulty: card.difficulty,
-      tags: Array.isArray(card.tags) ? card.tags.join(', ') : card.tags?.toString() || '',
+      tags: Array.isArray(card.tags)
+        ? card.tags.join(', ')
+        : typeof card.tags === 'string'
+          ? card.tags
+          : '',
       pluginKey: card.pluginKey,
       impactHonesty: card.impactHonesty,
       impactFairness: card.impactFairness,
       impactResponsibility: card.impactResponsibility,
       imageUrl: card.imageUrl,
+      payload: card.payload,
       translations: {
         ru: {
           title: ruTranslation?.title || '',
@@ -239,24 +273,8 @@ export default function AdminCards() {
         },
       },
     });
-    setShowForm(true);
+    setModalOpen(true);
   }
-
-  function resetForm() {
-    setFormData(createInitialFormData());
-    setEditingCard(null);
-    setShowForm(false);
-  }
-
-  const handleToggleForm = () => {
-    if (showForm) {
-      resetForm();
-      return;
-    }
-    setEditingCard(null);
-    setFormData(createInitialFormData());
-    setShowForm(true);
-  };
 
   const filteredCards = cards.filter((card) => {
     if (filterCategory && card.category !== filterCategory) return false;
@@ -304,8 +322,8 @@ export default function AdminCards() {
             <p className={subtleText}>{t('admin.cards.subtitle')}</p>
           </div>
           <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center sm:justify-end">
-            <button onClick={handleToggleForm} className={primaryButton}>
-              {showForm ? t('admin.cards.form.cancel') : t('admin.cards.actions.create')}
+            <button onClick={openCreateModal} className={primaryButton}>
+              {t('admin.cards.actions.create')}
             </button>
             <select
               value={filterCategory}
@@ -326,245 +344,272 @@ export default function AdminCards() {
         {error ? <div className={errorBanner}>{error}</div> : null}
       </section>
 
-      {showForm ? (
-        <section className={`${panelClass} space-y-6`}>
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-semibold text-white">
-              {editingCard ? t('admin.cards.form.update') : t('admin.cards.form.submit')}
-            </h2>
-            {editingCard ? (
-              <span className="text-xs uppercase tracking-wide text-slate-400">
-                ID: {editingCard.id}
-              </span>
-            ) : null}
+      {isModalOpen ? (
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/70 px-4 py-8 backdrop-blur-sm"
+          onClick={closeModal}
+        >
+          <div
+            className="relative max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-white/10 bg-slate-950/95 p-6 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={closeModal}
+              className="absolute right-4 top-4 rounded-full border border-white/10 bg-slate-900/80 p-2 text-sm font-semibold text-slate-300 transition hover:border-sky-400 hover:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+              aria-label={t('admin.cards.form.cancel')}
+            >
+              ×
+            </button>
+            <div className="space-y-6">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="text-xl font-semibold text-white">
+                    {editingCard ? t('admin.cards.form.update') : t('admin.cards.form.submit')}
+                  </h2>
+                </div>
+                {editingCard ? (
+                  <span className="text-xs uppercase tracking-wide text-slate-500">
+                    ID: {editingCard.id}
+                  </span>
+                ) : null}
+              </div>
+
+              <form onSubmit={handleSubmit} className="space-y-5">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-slate-200">
+                      Card Key * <span className="text-xs text-slate-400">(unique identifier)</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={formData.key}
+                      onChange={(event) => setFormData({ ...formData, key: event.target.value })}
+                      className={inputClass}
+                      placeholder="e.g. honesty-example-1"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-slate-200">
+                      {t('admin.cards.form.category')}
+                    </label>
+                    <select
+                      value={formData.category}
+                      onChange={(event) => setFormData({ ...formData, category: event.target.value })}
+                      className={selectClass}
+                    >
+                      <option value="HONESTY">{t('admin.cards.categories.HONESTY')}</option>
+                      <option value="FAIRNESS">{t('admin.cards.categories.FAIRNESS')}</option>
+                      <option value="RESPONSIBILITY">
+                        {t('admin.cards.categories.RESPONSIBILITY')}
+                      </option>
+                    </select>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-slate-200">
+                      {t('admin.cards.form.difficulty')}
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="5"
+                      value={formData.difficulty}
+                      onChange={(event) =>
+                        setFormData({ ...formData, difficulty: parseInt(event.target.value, 10) })
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+
+                {/* Russian Translation */}
+                <div className="space-y-3 rounded-xl border border-sky-500/30 bg-sky-500/5 p-4">
+                  <h3 className="text-sm font-semibold text-sky-300 uppercase tracking-wide">
+                    🇷🇺 Русский (Russian)
+                  </h3>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-slate-200">
+                      {t('admin.cards.form.title')}
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.translations.ru.title}
+                      onChange={(event) =>
+                        setFormData({
+                          ...formData,
+                          translations: {
+                            ...formData.translations,
+                            ru: { ...formData.translations.ru, title: event.target.value },
+                          },
+                        })
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-slate-200">
+                      {t('admin.cards.form.prompt')}
+                    </label>
+                    <textarea
+                      rows={5}
+                      value={formData.translations.ru.body}
+                      onChange={(event) =>
+                        setFormData({
+                          ...formData,
+                          translations: {
+                            ...formData.translations,
+                            ru: { ...formData.translations.ru, body: event.target.value },
+                          },
+                        })
+                      }
+                      className={`${inputClass} min-h-[120px]`}
+                    />
+                  </div>
+                </div>
+
+                {/* Kazakh Translation */}
+                <div className="space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4">
+                  <h3 className="text-sm font-semibold text-emerald-300 uppercase tracking-wide">
+                    🇰🇿 Қазақша (Kazakh)
+                  </h3>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-slate-200">
+                      {t('admin.cards.form.title')}
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.translations.kz.title}
+                      onChange={(event) =>
+                        setFormData({
+                          ...formData,
+                          translations: {
+                            ...formData.translations,
+                            kz: { ...formData.translations.kz, title: event.target.value },
+                          },
+                        })
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-slate-200">
+                      {t('admin.cards.form.prompt')}
+                    </label>
+                    <textarea
+                      rows={5}
+                      value={formData.translations.kz.body}
+                      onChange={(event) =>
+                        setFormData({
+                          ...formData,
+                          translations: {
+                            ...formData.translations,
+                            kz: { ...formData.translations.kz, body: event.target.value },
+                          },
+                        })
+                      }
+                      className={`${inputClass} min-h-[120px]`}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-slate-200">
+                    {t('admin.cards.form.imageUrl')}
+                  </label>
+                  <input
+                    type="url"
+                    value={formData.imageUrl ?? ''}
+                    onChange={(event) =>
+                      setFormData({ ...formData, imageUrl: event.target.value || null })
+                    }
+                    placeholder={t('admin.cards.form.imageUrlPlaceholder')}
+                    className={inputClass}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-slate-200">
+                    {t('admin.cards.form.tags')}
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.tags}
+                    onChange={(event) => setFormData({ ...formData, tags: event.target.value })}
+                    className={inputClass}
+                    placeholder="e.g. school, teamwork"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-slate-200">
+                      {t('admin.cards.form.impact.honesty')}
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="10"
+                      value={formData.impactHonesty}
+                      onChange={(event) =>
+                        setFormData({
+                          ...formData,
+                          impactHonesty: parseInt(event.target.value, 10),
+                        })
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-slate-200">
+                      {t('admin.cards.form.impact.fairness')}
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="10"
+                      value={formData.impactFairness}
+                      onChange={(event) =>
+                        setFormData({
+                          ...formData,
+                          impactFairness: parseInt(event.target.value, 10),
+                        })
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-slate-200">
+                      {t('admin.cards.form.impact.responsibility')}
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="10"
+                      value={formData.impactResponsibility}
+                      onChange={(event) =>
+                        setFormData({
+                          ...formData,
+                          impactResponsibility: parseInt(event.target.value, 10),
+                        })
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-3">
+                  <button type="submit" className={primaryButton}>
+                    {editingCard ? t('admin.cards.form.update') : t('admin.cards.form.submit')}
+                  </button>
+                  <button type="button" onClick={closeModal} className={secondaryButton}>
+                    {t('admin.cards.form.cancel')}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-200">
-                  Card Key * <span className="text-xs text-slate-400">(unique identifier)</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.key}
-                  onChange={(event) => setFormData({ ...formData, key: event.target.value })}
-                  className={inputClass}
-                  placeholder="e.g. honesty-example-1"
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-200">
-                  {t('admin.cards.form.category')}
-                </label>
-                <select
-                  value={formData.category}
-                  onChange={(event) => setFormData({ ...formData, category: event.target.value })}
-                  className={selectClass}
-                >
-                  <option value="HONESTY">{t('admin.cards.categories.HONESTY')}</option>
-                  <option value="FAIRNESS">{t('admin.cards.categories.FAIRNESS')}</option>
-                  <option value="RESPONSIBILITY">
-                    {t('admin.cards.categories.RESPONSIBILITY')}
-                  </option>
-                </select>
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-200">
-                  {t('admin.cards.form.difficulty')}
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="5"
-                  value={formData.difficulty}
-                  onChange={(event) =>
-                    setFormData({ ...formData, difficulty: parseInt(event.target.value, 10) })
-                  }
-                  className={inputClass}
-                />
-              </div>
-            </div>
-
-            {/* Russian Translation */}
-            <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-4 space-y-3">
-              <h3 className="text-sm font-semibold text-sky-300 uppercase tracking-wide">
-                🇷🇺 Русский (Russian)
-              </h3>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-200">
-                  {t('admin.cards.form.title')}
-                </label>
-                <input
-                  type="text"
-                  value={formData.translations.ru.title}
-                  onChange={(event) =>
-                    setFormData({
-                      ...formData,
-                      translations: {
-                        ...formData.translations,
-                        ru: { ...formData.translations.ru, title: event.target.value },
-                      },
-                    })
-                  }
-                  className={inputClass}
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-200">
-                  {t('admin.cards.form.prompt')}
-                </label>
-                <textarea
-                  rows={5}
-                  value={formData.translations.ru.body}
-                  onChange={(event) =>
-                    setFormData({
-                      ...formData,
-                      translations: {
-                        ...formData.translations,
-                        ru: { ...formData.translations.ru, body: event.target.value },
-                      },
-                    })
-                  }
-                  className={`${inputClass} min-h-[120px]`}
-                />
-              </div>
-            </div>
-
-            {/* Kazakh Translation */}
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-3">
-              <h3 className="text-sm font-semibold text-emerald-300 uppercase tracking-wide">
-                🇰🇿 Қазақша (Kazakh)
-              </h3>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-200">
-                  {t('admin.cards.form.title')}
-                </label>
-                <input
-                  type="text"
-                  value={formData.translations.kz.title}
-                  onChange={(event) =>
-                    setFormData({
-                      ...formData,
-                      translations: {
-                        ...formData.translations,
-                        kz: { ...formData.translations.kz, title: event.target.value },
-                      },
-                    })
-                  }
-                  className={inputClass}
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-200">
-                  {t('admin.cards.form.prompt')}
-                </label>
-                <textarea
-                  rows={5}
-                  value={formData.translations.kz.body}
-                  onChange={(event) =>
-                    setFormData({
-                      ...formData,
-                      translations: {
-                        ...formData.translations,
-                        kz: { ...formData.translations.kz, body: event.target.value },
-                      },
-                    })
-                  }
-                  className={`${inputClass} min-h-[120px]`}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-200">
-                {t('admin.cards.form.imageUrl')}
-              </label>
-              <input
-                type="url"
-                value={formData.imageUrl ?? ''}
-                onChange={(event) =>
-                  setFormData({ ...formData, imageUrl: event.target.value || null })
-                }
-                placeholder={t('admin.cards.form.imageUrlPlaceholder')}
-                className={inputClass}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-200">
-                {t('admin.cards.form.tags')}
-              </label>
-              <input
-                type="text"
-                value={formData.tags}
-                onChange={(event) => setFormData({ ...formData, tags: event.target.value })}
-                className={inputClass}
-                placeholder="e.g. school, teamwork"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-200">
-                  {t('admin.cards.form.impact.honesty')}
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max="10"
-                  value={formData.impactHonesty}
-                  onChange={(event) =>
-                    setFormData({ ...formData, impactHonesty: parseInt(event.target.value, 10) })
-                  }
-                  className={inputClass}
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-200">
-                  {t('admin.cards.form.impact.fairness')}
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max="10"
-                  value={formData.impactFairness}
-                  onChange={(event) =>
-                    setFormData({ ...formData, impactFairness: parseInt(event.target.value, 10) })
-                  }
-                  className={inputClass}
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-200">
-                  {t('admin.cards.form.impact.responsibility')}
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max="10"
-                  value={formData.impactResponsibility}
-                  onChange={(event) =>
-                    setFormData({
-                      ...formData,
-                      impactResponsibility: parseInt(event.target.value, 10),
-                    })
-                  }
-                  className={inputClass}
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-3">
-              <button type="submit" className={primaryButton}>
-                {editingCard ? t('admin.cards.form.update') : t('admin.cards.form.submit')}
-              </button>
-              <button type="button" onClick={resetForm} className={secondaryButton}>
-                {t('admin.cards.form.cancel')}
-              </button>
-            </div>
-          </form>
-        </section>
+        </div>
       ) : null}
 
       <section className={panelClass}>

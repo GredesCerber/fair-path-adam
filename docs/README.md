@@ -1,28 +1,29 @@
 # FairPathAdam Documentation
 
-Use this index to navigate the living documentation for the project. Each section is intentionally concise and links back to the shared type definitions in `packages/shared`.
+Этот индекс помогает быстро найти нужную информацию — как разработчикам, так и ИИ-агентам.
 
-## Architecture
+## Быстрый старт
+- [`SETUP.md`](SETUP.md) — как поднять проект локально (env, миграции, сидирование).
+- [`next_steps.md`](next_steps.md) — единый бэклог задач с пометками `[TODO]/[IN-PROGRESS]/[DONE]`.
+- [`next_steps.snapshot.json`](next_steps.snapshot.json) — машинно-читаемая версия трекера для автоматизации.
 
-- [`architecture/rooms_and_rounds.md`](architecture/rooms_and_rounds.md) — single source for room lifecycle, round phases, timers, and storage strategy.
-- [`architecture/ui_guidelines.md`](architecture/ui_guidelines.md) — дружественный UX-каркас для Landing, Lobby и Room без перегруза.
+## Архитектура и игровой поток
+- [`architecture/rooms_and_rounds.md`](architecture/rooms_and_rounds.md) — жизненный цикл комнат и раундов, таймеры, распределение карточек.
+- [`architecture/ui_guidelines.md`](architecture/ui_guidelines.md) — каркас UI для лендинга, лобби и игрового экрана.
+- [`concept/`](concept/) — черновики идей и сценариев, когда прорабатываем новые гипотезы.
 
-## API Surface
+## Контракты и интеграции
+- [`api/rest.md`](api/rest.md) — REST API по доменам с примерами payload/ошибок.
+- [`api/socket.md`](api/socket.md) — Socket.IO события, ack-протокол и структура данных.
+- Общие типы: см. пакет `packages/shared` (экспортируется в `@fairpath/shared`).
 
-- [`api/rest.md`](api/rest.md) — REST endpoints grouped by domain (auth, profile, rooms, rounds, cards). Includes payload examples and error codes.
-- [`api/socket.md`](api/socket.md) — Socket.IO contract, handshake rules, event catalog, and ack/error formats.
+## Фичи и доменные описания
+- [`CARD_MANAGER.md`](CARD_MANAGER.md) и [`CARD_MANAGER_UI.md`](CARD_MANAGER_UI.md) — документация администратора карточек.
+- [`CARD_MANAGER_SUMMARY.md`](CARD_MANAGER_SUMMARY.md) — краткая выжимка по менеджеру карточек.
+- Дополнительные материалы лежат в подпапках `backlog/` и `ai_tasks/`.
 
-## Process & Tracking
+## История и архив
+- Устаревшие отчёты и хронология перенесены в [`history/`](history/).
+- Файлы вида `*-session-*.md` в корне содержат только ссылки на архив ради совместимости.
 
-- [`next_steps.md`](next_steps.md) — current task tracker with status tags.
-- [`next_steps.snapshot.json`](next_steps.snapshot.json) — machine-readable snapshot of the tracker.
-- [`changelog-session-2025-10-30.md`](changelog-session-2025-10-30.md) — latest audit session summary.
-- Historical notes: [`repo_audit_2025-10-27.md`](repo_audit_2025-10-27.md).
-- Concept parking lot: [`concept/`](concept/) — черновики идей и сценариев, когда появятся новые гипотезы.
-
-## Backlog & Auxiliary Docs
-
-- Domain backlog lives under [`backlog/`](backlog/).
-- AI agent instructions remain under [`ai_tasks/`](ai_tasks/).
-
-> When adding new documentation, prefer extending these folders instead of creating new root-level files. Keep docs aligned with types exported from `@fairpath/shared` and update this index when structure changes.
+> Добавляя новую документацию, держите её рядом с соответствующим доменом: архитектура → `architecture/`, API → `api/`, процессы → `next_steps.md`. Если документ перестал быть актуальным, перемещайте его в `history/` или заменяйте заметкой, чтобы ссылки не ломались.

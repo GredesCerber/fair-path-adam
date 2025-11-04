@@ -52,7 +52,9 @@ describe('GameEngine', () => {
         reputationPoints: 0,
         status: 'ACTIVE',
         isHost: true,
-        role: 'HOST'
+        role: 'HOST',
+        fairnessPoints: 0,
+        responsibilityPoints: 0
       },
       {
         id: 'player-2',
@@ -63,23 +65,52 @@ describe('GameEngine', () => {
         reputationPoints: 0,
         status: 'ACTIVE',
         isHost: false,
-        role: 'PLAYER'
+        role: 'PLAYER',
+        fairnessPoints: 0,
+        responsibilityPoints: 0
       }
     ];
 
-    const cards: Card[] = [
+    const timestamp = new Date().toISOString();
+
+    const cards: (Card & { choices: NonNullable<Card['choices']> })[] = [
       {
         id: 'card-1',
-        title: 'Test Card',
-        body: 'Test scenario',
+        key: 'test-card',
+        category: 'HONESTY',
+        difficulty: 1,
+        pluginKey: null,
         tags: ['ethics'],
-        locale: 'ru',
+        impactHonesty: 2,
+        impactFairness: 1,
+        impactResponsibility: 1,
+        imageUrl: null,
+        payload: {},
+        createdAt: timestamp,
+        updatedAt: timestamp,
+        translations: [
+          {
+            id: 'card-1-ru',
+            cardId: 'card-1',
+            locale: 'ru',
+            title: 'Test Card',
+            body: 'Test scenario',
+            createdAt: timestamp,
+            updatedAt: timestamp
+          }
+        ],
         choices: [
           {
             id: 'choice-1',
             label: 'Honest answer',
             explanation: 'Stay honest',
-            outcome: { honestyDelta: 2, reputationDelta: 1, description: 'Honesty rewarded' }
+            outcome: {
+              honestyDelta: 2,
+              reputationDelta: 1,
+              fairnessDelta: 1,
+              responsibilityDelta: 0,
+              description: 'Honesty rewarded'
+            }
           }
         ]
       }
@@ -106,7 +137,7 @@ describe('GameEngine', () => {
 
     const initialState = engine.getState();
     const currentPlayerId = initialState.turn.order[initialState.turn.index];
-    const choiceId = initialState.currentCard?.choices[0]?.id;
+  const choiceId = initialState.currentCard?.choices?.[0]?.id;
 
     expect(choiceId).toBeDefined();
 
@@ -114,8 +145,8 @@ describe('GameEngine', () => {
     engine.evaluateVote();
 
     const nextState = engine.getState();
-  expect(nextState.turn.order[nextState.turn.index]).not.toBe(currentPlayerId);
-  expect(nextState.lifecycle.state).toBe('REVIEW');
-  expect(nextState.currentCard).toBeDefined();
+    expect(nextState.turn.order[nextState.turn.index]).not.toBe(currentPlayerId);
+    expect(nextState.lifecycle.state).toBe('REVIEW');
+    expect(nextState.currentCard).toBeDefined();
   });
 });

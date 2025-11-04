@@ -85,6 +85,7 @@ export interface Card {
   createdAt: string;
   updatedAt: string;
   translations?: CardTranslation[];
+  choices?: Choice[];
 }
 
 export interface CardWithTranslation extends Omit<Card, 'translations'> {

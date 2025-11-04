@@ -417,6 +417,23 @@ describe('roundSessionService bot simulation', () => {
         force: true
       });
 
+      // Submit votes to complete review phase
+      submitVote(roomId, {
+        roomId,
+        roundId: initialState.roundId,
+        playerId: 'player-human',
+        answerId: botAnswer.submission.answer.id,
+        value: 'APPROVE'
+      });
+
+      // Advance to SCORING phase where appeals are allowed
+      advanceRoundPhase(roomId, {
+        roomId,
+        roundId: initialState.roundId,
+        targetPhase: 'SCORING',
+        force: true
+      });
+
       const appealResult = submitAppeal(roomId, {
         roomId,
         roundId: initialState.roundId,

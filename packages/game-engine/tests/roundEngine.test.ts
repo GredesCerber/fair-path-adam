@@ -132,6 +132,43 @@ describe('RoundEngine', () => {
         }
         engine.startReview();
       },
+      advanceToScoring: () => {
+        const state = engine.getState();
+        engine.startCollecting();
+        for (const participant of state.participants) {
+          engine.submitAnswer({
+            roomId: state.roomId,
+            roundId: state.roundId,
+            playerId: participant.playerId,
+            text: `Answer from ${participant.playerId}`
+          });
+        }
+        engine.startReview();
+        // Submit all votes
+        for (const participant of state.participants) {
+          const targetPlayerId = assignments[participant.playerId]?.targetPlayerId;
+          if (targetPlayerId) {
+            const targetAnswer = state.answers.find((a) => a.authorId === targetPlayerId) || 
+              engine.getState().answers.find((a) => a.authorId === targetPlayerId);
+            if (targetAnswer) {
+              engine.submitVote({
+                roomId: state.roomId,
+                roundId: state.roundId,
+                playerId: participant.playerId,
+                answerId: targetAnswer.id,
+                value: 'APPROVE'
+              });
+            }
+          }
+        }
+        // Advance to SCORING phase
+        engine.advancePhase({
+          roomId: state.roomId,
+          roundId: state.roundId,
+          targetPhase: 'SCORING',
+          force: true
+        });
+      },
       assignments
     };
   }
@@ -322,24 +359,24 @@ describe('RoundEngine', () => {
   });
 
   it('allows hosts to resolve pending appeals and records resolver metadata', () => {
-    const { engine, advanceToReview } = createRoundEngine();
-    advanceToReview();
+    const { engine, advanceToScoring } = createRoundEngine();
+    advanceToScoring();
 
-    const reviewState = engine.getState();
-    const targetAnswer = reviewState.answers.find((answer) => answer.authorId === 'player-2');
+    const scoringState = engine.getState();
+    const targetAnswer = scoringState.answers.find((answer) => answer.authorId === 'player-2');
     expect(targetAnswer).toBeDefined();
 
     const appeal = engine.submitAppeal({
-      roomId: reviewState.roomId,
-      roundId: reviewState.roundId,
+      roomId: scoringState.roomId,
+      roundId: scoringState.roundId,
       answerId: targetAnswer!.id,
       playerId: 'player-2',
       reason: 'please reconsider'
     });
 
     const resolved = engine.resolveAppeal({
-      roomId: reviewState.roomId,
-      roundId: reviewState.roundId,
+      roomId: scoringState.roomId,
+      roundId: scoringState.roundId,
       appealId: appeal.id,
       playerId: 'player-1',
       status: 'RESOLVED',

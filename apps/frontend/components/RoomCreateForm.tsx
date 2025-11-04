@@ -34,7 +34,7 @@ export function RoomCreateForm({
   showCancel = true,
   className
 }: RoomCreateFormProps) {
-  const { t } = useTranslation('common');
+  const { t, i18n } = useTranslation('common');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [privacy, setPrivacy] = useState<RoomPrivacy>(DEFAULT_CONFIG.privacy);
@@ -136,6 +136,7 @@ export function RoomCreateForm({
         configPatch.privacy = privacy;
       }
       configPatch.botEnabled = botEnabled;
+      configPatch.locale = i18n.language || 'ru';
 
       const payload: Record<string, unknown> = { name: resolvedName };
       if (Object.keys(configPatch).length > 0) {

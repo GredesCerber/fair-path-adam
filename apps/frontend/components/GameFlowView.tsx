@@ -277,7 +277,7 @@ export function GameFlowView({
       return false;
     }
     return (
-      (currentRoundPhase === 'review' || currentRoundPhase === 'results' || currentRoundPhase === 'complete') &&
+      (currentRoundPhase === 'results' || currentRoundPhase === 'complete') &&
       Boolean(appealRating)
     );
   }, [appealRating, currentRoundPhase]);

@@ -1,14 +1,30 @@
 import type { GameEnginePlugin } from '@fairpath/game-engine';
-import type { Card } from '@fairpath/shared';
+import type { Card, Choice } from '@fairpath/shared';
 
-const extraCards: Card[] = [
+// Legacy card format for GameEngine plugin
+type LegacyCard = Card & {
+  title: string;
+  body: string;
+  locale: string;
+  choices: Choice[];
+};
+
+const extraCards: LegacyCard[] = [
   {
     id: 'plugin-card-1',
+    key: 'extra-honesty-wallet',
     title: 'Дополнительная честность',
     body: 'Ты нашел кошелек с деньгами. Что сделаешь?',
     locale: 'ru',
+    category: 'HONESTY',
+    difficulty: 1,
     tags: ['honesty', 'money'],
+    impactHonesty: 3,
+    impactFairness: 0,
+    impactResponsibility: 1,
     pluginKey: 'extra-cards',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
     choices: [
       {
         id: 'plugin-card-1-choice-1',
@@ -17,8 +33,8 @@ const extraCards: Card[] = [
         outcome: {
           honestyDelta: 3,
           reputationDelta: 2,
-          description: 'Общественное признание'
-        }
+          description: 'Общественное признание',
+        },
       },
       {
         id: 'plugin-card-1-choice-2',
@@ -27,11 +43,11 @@ const extraCards: Card[] = [
         outcome: {
           honestyDelta: -3,
           reputationDelta: -2,
-          description: 'Потеря доверия'
-        }
-      }
-    ]
-  }
+          description: 'Потеря доверия',
+        },
+      },
+    ],
+  },
 ];
 
 export const extraCardsPlugin: GameEnginePlugin = {

@@ -1,7 +1,10 @@
-import type { Card } from '@prisma/client';
+import type { Card, CardTranslation } from '@prisma/client';
 import { prisma } from '../lib/prisma';
+import type { Locale } from '@fairpath/shared';
 
-export type CreateCardInput = Pick<Card, 'title' | 'body' | 'locale' | 'category'> & {
+export type CreateCardInput = {
+  key: string;
+  category: string;
   difficulty?: number;
   tags?: string;
   pluginKey?: string | null;
@@ -10,17 +13,39 @@ export type CreateCardInput = Pick<Card, 'title' | 'body' | 'locale' | 'category
   impactResponsibility?: number;
   imageUrl?: string | null;
   payload?: Record<string, unknown>;
+  translations: Array<{
+    locale: Locale;
+    title: string;
+    body: string;
+  }>;
 };
 
-export type UpdateCardInput = Partial<CreateCardInput> & {
+export type UpdateCardInput = {
   id: string;
+  key?: string;
+  category?: string;
+  difficulty?: number;
+  tags?: string;
+  pluginKey?: string | null;
+  impactHonesty?: number;
+  impactFairness?: number;
+  impactResponsibility?: number;
+  imageUrl?: string | null;
+  payload?: Record<string, unknown>;
+  translations?: Array<{
+    locale: Locale;
+    title: string;
+    body: string;
+  }>;
+};
+
+export type CardWithTranslations = Card & {
+  translations: CardTranslation[];
 };
 
 const cardSelect = {
   id: true,
-  title: true,
-  body: true,
-  locale: true,
+  key: true,
   category: true,
   difficulty: true,
   impactHonesty: true,
@@ -31,14 +56,34 @@ const cardSelect = {
   imageUrl: true,
   payload: true,
   createdAt: true,
+  updatedAt: true,
+  translations: {
+    select: {
+      id: true,
+      cardId: true,
+      locale: true,
+      title: true,
+      body: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  },
 } as const;
 
 export async function listCards(filters: { locale?: string; category?: string } = {}) {
   const { locale, category } = filters;
   const cards = await prisma.card.findMany({
     where: {
-      locale: locale ? locale.toLowerCase() : undefined,
       category: category ? category.toUpperCase() : undefined,
+      ...(locale
+        ? {
+            translations: {
+              some: {
+                locale: locale.toLowerCase(),
+              },
+            },
+          }
+        : {}),
     },
     orderBy: { createdAt: 'asc' },
     select: cardSelect,
@@ -48,15 +93,24 @@ export async function listCards(filters: { locale?: string; category?: string } 
 }
 
 export async function getCardById(cardId: string) {
-  const card = await prisma.card.findUnique({ where: { id: cardId }, select: cardSelect });
+  const card = await prisma.card.findUnique({
+    where: { id: cardId },
+    select: cardSelect,
+  });
+  return card ? deserializeCard(card) : null;
+}
+
+export async function getCardByKey(key: string) {
+  const card = await prisma.card.findUnique({
+    where: { key },
+    select: cardSelect,
+  });
   return card ? deserializeCard(card) : null;
 }
 
 export async function createCard(input: CreateCardInput) {
   const {
-    title,
-    body,
-    locale,
+    key,
     category,
     difficulty,
     tags,
@@ -66,15 +120,14 @@ export async function createCard(input: CreateCardInput) {
     impactResponsibility,
     imageUrl,
     payload,
+    translations,
   } = input;
 
   const normalizedCategory = (category as string).toUpperCase();
 
   const created = await prisma.card.create({
     data: {
-      title,
-      body,
-      locale: locale.toLowerCase(),
+      key,
       category: normalizedCategory,
       difficulty: difficulty ?? 1,
       tags: tags ?? '',
@@ -84,6 +137,13 @@ export async function createCard(input: CreateCardInput) {
       impactResponsibility: impactResponsibility ?? 0,
       imageUrl: imageUrl ?? null,
       payload: JSON.stringify(payload ?? {}),
+      translations: {
+        create: translations.map((t) => ({
+          locale: t.locale.toLowerCase(),
+          title: t.title,
+          body: t.body,
+        })),
+      },
     },
     select: cardSelect,
   });
@@ -92,22 +152,38 @@ export async function createCard(input: CreateCardInput) {
 }
 
 export async function updateCard(input: UpdateCardInput) {
-  const { id, ...updateData } = input;
+  const { id, translations, ...updateData } = input;
 
   const data: Record<string, unknown> = {};
-  
-  if (updateData.title !== undefined) data.title = updateData.title;
-  if (updateData.body !== undefined) data.body = updateData.body;
-  if (updateData.locale !== undefined) data.locale = updateData.locale.toLowerCase();
+
+  if (updateData.key !== undefined) data.key = updateData.key;
   if (updateData.category !== undefined) data.category = updateData.category.toUpperCase();
   if (updateData.difficulty !== undefined) data.difficulty = updateData.difficulty;
   if (updateData.tags !== undefined) data.tags = updateData.tags;
   if (updateData.pluginKey !== undefined) data.pluginKey = updateData.pluginKey;
   if (updateData.impactHonesty !== undefined) data.impactHonesty = updateData.impactHonesty;
   if (updateData.impactFairness !== undefined) data.impactFairness = updateData.impactFairness;
-  if (updateData.impactResponsibility !== undefined) data.impactResponsibility = updateData.impactResponsibility;
+  if (updateData.impactResponsibility !== undefined)
+    data.impactResponsibility = updateData.impactResponsibility;
   if (updateData.imageUrl !== undefined) data.imageUrl = updateData.imageUrl;
   if (updateData.payload !== undefined) data.payload = JSON.stringify(updateData.payload);
+
+  // Handle translations separately
+  if (translations && translations.length > 0) {
+    // Delete existing translations and create new ones
+    await prisma.cardTranslation.deleteMany({
+      where: { cardId: id },
+    });
+
+    await prisma.cardTranslation.createMany({
+      data: translations.map((t) => ({
+        cardId: id,
+        locale: t.locale.toLowerCase(),
+        title: t.title,
+        body: t.body,
+      })),
+    });
+  }
 
   const updated = await prisma.card.update({
     where: { id },
@@ -119,6 +195,7 @@ export async function updateCard(input: UpdateCardInput) {
 }
 
 export async function deleteCard(cardId: string) {
+  // Translations will be cascade deleted due to schema constraint
   await prisma.card.delete({
     where: { id: cardId },
   });
@@ -127,6 +204,10 @@ export async function deleteCard(cardId: string) {
 function deserializeCard(card: { payload: string | null } & Record<string, unknown>) {
   return {
     ...card,
-    payload: typeof card.payload === 'string' && card.payload.trim().length > 0 ? JSON.parse(card.payload) : {},
+    payload:
+      typeof card.payload === 'string' && card.payload.trim().length > 0
+        ? JSON.parse(card.payload)
+        : {},
+    tags: typeof card.tags === 'string' ? card.tags.split(',').filter(Boolean) : [],
   };
 }

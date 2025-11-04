@@ -1,10 +1,18 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth';
 import { requireAdmin } from '../middleware/requireAdmin';
-import { createCard, deleteCard, getCardById, listCards, updateCard } from '../services/cardService';
+import {
+  createCard,
+  deleteCard,
+  getCardById,
+  getCardByKey,
+  listCards,
+  updateCard,
+} from '../services/cardService';
 
 const router = Router();
 const allowedCategories = new Set(['HONESTY', 'FAIRNESS', 'RESPONSIBILITY']);
+const allowedLocales = new Set(['ru', 'kz']);
 
 router.get('/', async (req, res, next) => {
   try {
@@ -14,8 +22,13 @@ router.get('/', async (req, res, next) => {
       return res.status(400).json({ error: 'invalid_category' });
     }
 
+    const localeFilter = typeof locale === 'string' ? locale.toLowerCase() : undefined;
+    if (localeFilter && !allowedLocales.has(localeFilter)) {
+      return res.status(400).json({ error: 'invalid_locale' });
+    }
+
     const cards = await listCards({
-      locale: typeof locale === 'string' ? locale : undefined,
+      locale: localeFilter,
       category: categoryFilter,
     });
 
@@ -37,12 +50,55 @@ router.get('/:cardId', async (req, res, next) => {
   }
 });
 
+router.get('/by-key/:key', async (req, res, next) => {
+  try {
+    const card = await getCardByKey(req.params.key);
+    if (!card) {
+      return res.status(404).json({ error: 'card_not_found' });
+    }
+    res.json({ card });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
   try {
-    const { title, body, locale, category, difficulty, tags, pluginKey, impactHonesty, impactFairness, impactResponsibility, imageUrl, payload } = req.body as Record<string, unknown>;
+    const {
+      key,
+      category,
+      difficulty,
+      tags,
+      pluginKey,
+      impactHonesty,
+      impactFairness,
+      impactResponsibility,
+      imageUrl,
+      payload,
+      translations,
+    } = req.body as Record<string, unknown>;
 
-    if (typeof title !== 'string' || typeof body !== 'string' || typeof locale !== 'string' || typeof category !== 'string') {
+    if (typeof key !== 'string' || typeof category !== 'string') {
       return res.status(400).json({ error: 'missing_required_fields' });
+    }
+
+    if (!Array.isArray(translations) || translations.length === 0) {
+      return res.status(400).json({ error: 'translations_required' });
+    }
+
+    // Validate translations
+    for (const t of translations) {
+      if (
+        typeof t !== 'object' ||
+        typeof t.locale !== 'string' ||
+        typeof t.title !== 'string' ||
+        typeof t.body !== 'string'
+      ) {
+        return res.status(400).json({ error: 'invalid_translation_format' });
+      }
+      if (!allowedLocales.has(t.locale)) {
+        return res.status(400).json({ error: 'invalid_locale' });
+      }
     }
 
     const normalizedCategory = category.toUpperCase();
@@ -51,18 +107,21 @@ router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
     }
 
     const card = await createCard({
-      title,
-      body,
-      locale,
+      key,
       category: normalizedCategory,
       difficulty: typeof difficulty === 'number' ? difficulty : undefined,
       tags: typeof tags === 'string' ? tags : undefined,
       pluginKey: typeof pluginKey === 'string' ? pluginKey : null,
       impactHonesty: typeof impactHonesty === 'number' ? impactHonesty : undefined,
       impactFairness: typeof impactFairness === 'number' ? impactFairness : undefined,
-      impactResponsibility: typeof impactResponsibility === 'number' ? impactResponsibility : undefined,
+      impactResponsibility:
+        typeof impactResponsibility === 'number' ? impactResponsibility : undefined,
       imageUrl: typeof imageUrl === 'string' ? imageUrl : null,
-      payload: typeof payload === 'object' && payload !== null ? (payload as Record<string, unknown>) : undefined,
+      payload:
+        typeof payload === 'object' && payload !== null
+          ? (payload as Record<string, unknown>)
+          : undefined,
+      translations: translations as Array<{ locale: 'ru' | 'kz'; title: string; body: string }>,
     });
 
     res.status(201).json({ card });
@@ -73,13 +132,23 @@ router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
 
 router.put('/:cardId', requireAuth, requireAdmin, async (req, res, next) => {
   try {
-    const { title, body, locale, category, difficulty, tags, pluginKey, impactHonesty, impactFairness, impactResponsibility, imageUrl, payload } = req.body as Record<string, unknown>;
+    const {
+      key,
+      category,
+      difficulty,
+      tags,
+      pluginKey,
+      impactHonesty,
+      impactFairness,
+      impactResponsibility,
+      imageUrl,
+      payload,
+      translations,
+    } = req.body as Record<string, unknown>;
 
     const updateData: Record<string, unknown> = { id: req.params.cardId };
 
-    if (typeof title === 'string') updateData.title = title;
-    if (typeof body === 'string') updateData.body = body;
-    if (typeof locale === 'string') updateData.locale = locale;
+    if (typeof key === 'string') updateData.key = key;
     if (typeof category === 'string') {
       const normalizedCategory = category.toUpperCase();
       if (!allowedCategories.has(normalizedCategory)) {
@@ -92,9 +161,33 @@ router.put('/:cardId', requireAuth, requireAdmin, async (req, res, next) => {
     if (typeof pluginKey === 'string' || pluginKey === null) updateData.pluginKey = pluginKey;
     if (typeof impactHonesty === 'number') updateData.impactHonesty = impactHonesty;
     if (typeof impactFairness === 'number') updateData.impactFairness = impactFairness;
-    if (typeof impactResponsibility === 'number') updateData.impactResponsibility = impactResponsibility;
+    if (typeof impactResponsibility === 'number')
+      updateData.impactResponsibility = impactResponsibility;
     if (typeof imageUrl === 'string' || imageUrl === null) updateData.imageUrl = imageUrl;
-    if (typeof payload === 'object' && payload !== null) updateData.payload = payload as Record<string, unknown>;
+    if (typeof payload === 'object' && payload !== null)
+      updateData.payload = payload as Record<string, unknown>;
+
+    if (Array.isArray(translations)) {
+      // Validate translations
+      for (const t of translations) {
+        if (
+          typeof t !== 'object' ||
+          typeof t.locale !== 'string' ||
+          typeof t.title !== 'string' ||
+          typeof t.body !== 'string'
+        ) {
+          return res.status(400).json({ error: 'invalid_translation_format' });
+        }
+        if (!allowedLocales.has(t.locale)) {
+          return res.status(400).json({ error: 'invalid_locale' });
+        }
+      }
+      updateData.translations = translations as Array<{
+        locale: 'ru' | 'kz';
+        title: string;
+        body: string;
+      }>;
+    }
 
     const card = await updateCard(updateData as { id: string });
 

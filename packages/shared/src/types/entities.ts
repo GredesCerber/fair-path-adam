@@ -58,14 +58,39 @@ export interface Choice {
   outcome: ChoiceOutcome;
 }
 
-export interface Card {
+export type Locale = 'ru' | 'kz';
+
+export interface CardTranslation {
   id: string;
+  cardId: string;
+  locale: Locale;
   title: string;
   body: string;
-  pluginKey?: string;
-  choices: Choice[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Card {
+  id: string;
+  key: string;
+  category: VirtueCategory;
+  difficulty: number;
+  pluginKey?: string | null;
   tags: string[];
-  locale: string;
+  impactHonesty: number;
+  impactFairness: number;
+  impactResponsibility: number;
+  imageUrl?: string | null;
+  payload?: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+  translations?: CardTranslation[];
+}
+
+export interface CardWithTranslation extends Omit<Card, 'translations'> {
+  title: string;
+  body: string;
+  locale: Locale;
 }
 
 export type PlayerStatus = 'ACTIVE' | 'DISCONNECTED' | 'LEFT';

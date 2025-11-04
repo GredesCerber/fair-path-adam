@@ -1,6 +1,6 @@
 import type {
   BoardTile,
-  Card,
+  Card as SharedCard,
   Choice,
   GameState,
   Lifecycle,
@@ -12,6 +12,11 @@ import { Board } from './board/Board';
 import { TurnManager } from './turn/TurnManager';
 import { VoteManager } from './vote/VoteManager';
 import type { GameEnginePlugin, PluginHookContext } from './plugins/types';
+
+// Legacy Card type for GameEngine - includes choices array
+type Card = SharedCard & {
+  choices: Choice[];
+};
 
 export interface GameEngineConfig {
   room: Room;
@@ -288,7 +293,7 @@ export class GameEngine {
     if (!this.state.currentCard) {
       throw new Error('No active card to answer');
     }
-    return this.state.currentCard;
+    return this.state.currentCard as Card;
   }
 
   private runContextHook(hook: 'onMove' | 'onAnswer' | 'onVote', context: PluginHookContext): PluginHookContext {

@@ -294,7 +294,8 @@ export async function ensureRoundSession(roomId: string): Promise<RoundState> {
     throw Object.assign(new Error('no_active_players'), { statusCode: 409, code: 'no_active_players' });
   }
 
-  const { scenario, metadata } = await resolveRoundBlueprint(participants);
+  const roomLocale = room.config?.locale ?? 'ru';
+  const { scenario, metadata } = await resolveRoundBlueprint(participants, roomLocale);
   const roundNumber = room.currentRound ?? 1;
   const activeParticipantId = room.currentPlayerId ?? participants[0].playerId;
   const settings = resolveRoundSettings(room, participants.length);
@@ -778,7 +779,8 @@ async function startNextRound(
       ? nextHost.nextHostId
       : preparedRoom.hostId ?? participants[0].playerId;
 
-    const { scenario, metadata } = await resolveRoundBlueprint(participants);
+    const roomLocale = preparedRoom.config?.locale ?? 'ru';
+    const { scenario, metadata } = await resolveRoundBlueprint(participants, roomLocale);
     const settings = resolveRoundSettings(preparedRoom, participants.length);
 
     const engine = new RoundEngine({
@@ -880,14 +882,52 @@ export function buildAssignmentsPayloadFromState(state: RoundState): RoundAssign
 }
 
 async function resolveRoundBlueprint(
-  participants: RoundParticipant[]
+  participants: RoundParticipant[],
+  locale?: string
 ): Promise<{ scenario: RoundScenario; metadata: RoundMetadata }> {
+  const preferredLocale = locale ?? 'ru'; // Default to 'ru' if not specified
   const cards = await listCards();
   if (!cards.length) {
-    throw Object.assign(new Error('no_cards_available'), { statusCode: 500, code: 'no_cards_available' });
+    throw Object.assign(new Error('no_cards_available'), {
+      statusCode: 500,
+      code: 'no_cards_available',
+    });
   }
 
-  const assignments = buildRoundAssignments(participants, cards as unknown as RoundCard[]);
+  // Transform cards with translations to flat structure with selected locale
+  const cardsWithLocale: RoundCard[] = cards
+    .map((card) => {
+      // Find translation for preferred locale, fallback to first available
+      const translation =
+        card.translations?.find((t) => t.locale === preferredLocale) ?? card.translations?.[0];
+
+      if (!translation) {
+        return null; // Skip cards without translations
+      }
+
+      return {
+        id: card.id,
+        title: translation.title,
+        body: translation.body,
+        locale: translation.locale,
+        category: card.category,
+        difficulty: card.difficulty ?? 1,
+        impactHonesty: card.impactHonesty ?? 0,
+        impactFairness: card.impactFairness ?? 0,
+        impactResponsibility: card.impactResponsibility ?? 0,
+        payload: card.payload ?? {},
+      };
+    })
+    .filter((card): card is RoundCard => card !== null);
+
+  if (cardsWithLocale.length === 0) {
+    throw Object.assign(new Error('no_cards_with_translations'), {
+      statusCode: 500,
+      code: 'no_cards_with_translations',
+    });
+  }
+
+  const assignments = buildRoundAssignments(participants, cardsWithLocale);
   const firstParticipant = participants[0];
   const firstAssignment = assignments[firstParticipant.playerId];
   const issuedAt = new Date().toISOString();
@@ -902,13 +942,13 @@ async function resolveRoundBlueprint(
     locale: firstAssignment.locale,
     metadata: {
       assignmentsIssuedAt: issuedAt,
-      assignmentPreviewPlayerId: firstParticipant.playerId
-    }
+      assignmentPreviewPlayerId: firstParticipant.playerId,
+    },
   };
 
   const metadata: RoundMetadata = {
     assignments,
-    assignmentsIssuedAt: issuedAt
+    assignmentsIssuedAt: issuedAt,
   };
 
   return { scenario, metadata };

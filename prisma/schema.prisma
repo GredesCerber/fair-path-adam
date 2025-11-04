@@ -95,24 +95,38 @@ model Player {
 }
 
 model Card {
-	id                   String         @id @default(cuid())
-	title                String
-	body                 String
-	locale               String         @default("ru")
-		category             String         @default("HONESTY")
-	difficulty           Int            @default(1)
+	id                   String            @id @default(cuid())
+	key                  String            @unique
+	category             String            @default("HONESTY")
+	difficulty           Int               @default(1)
 	pluginKey            String?
-	tags                 String         @default("")
-	impactHonesty        Int            @default(0)
-	impactFairness       Int            @default(0)
-	impactResponsibility Int            @default(0)
+	tags                 String            @default("")
+	impactHonesty        Int               @default(0)
+	impactFairness       Int               @default(0)
+	impactResponsibility Int               @default(0)
 	imageUrl             String?
-	payload              String         @default("{}")
-	createdAt            DateTime       @default(now())
+	payload              String            @default("{}")
+	createdAt            DateTime          @default(now())
+	updatedAt            DateTime          @updatedAt
+	translations         CardTranslation[]
 	choices              Choice[]
 
-	@@unique([title, locale])
 	@@index([category])
+	@@index([key])
+}
+
+model CardTranslation {
+	id        String   @id @default(cuid())
+	cardId    String
+	locale    String
+	title     String
+	body      String
+	createdAt DateTime @default(now())
+	updatedAt DateTime @updatedAt
+	card      Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+	@@unique([cardId, locale])
+	@@index([locale])
 }
 
 model Vote {

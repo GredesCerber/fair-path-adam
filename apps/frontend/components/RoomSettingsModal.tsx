@@ -98,11 +98,11 @@ export const RoomSettingsModal = ({ open, initialValues, saving = false, error, 
     event.preventDefault();
 
     if (!derivedValues) {
-    setValidationError(t('rooms.settingsForm.validation.requiredFields'));
+      setValidationError(t('rooms.settingsForm.validation.requiredFields'));
       return;
     }
 
-  const errorMessage = validateValues(derivedValues, t('rooms.settingsForm.validation.invalidLimits'));
+    const errorMessage = validateValues(derivedValues, t('rooms.settingsForm.validation.invalidLimits'));
     if (errorMessage) {
       setValidationError(errorMessage);
       return;
@@ -336,7 +336,7 @@ function mapInitialToForm(values: RoomSettingsValues): FormState {
     roundLimit: values.roundLimit.toString(),
     collectTimerSec: values.collectTimerSec.toString(),
     turnTimerSec: values.turnTimerSec.toString(),
-  reviewTimerSec: values.reviewTimerSec.toString(),
+    reviewTimerSec: values.reviewTimerSec.toString(),
     readyTimerSec: values.readyTimerSec.toString(),
     privacy: values.privacy,
     allowSpectators: values.allowSpectators,
@@ -351,9 +351,9 @@ function parseForm(form: FormState): RoomSettingsValues | null {
     minPlayers: Number(form.minPlayers),
     maxPlayers: Number(form.maxPlayers),
     roundLimit: Number(form.roundLimit),
-  collectTimerSec: Number(form.collectTimerSec),
+    collectTimerSec: Number(form.collectTimerSec),
     turnTimerSec: Number(form.turnTimerSec),
-  reviewTimerSec: Number(form.reviewTimerSec),
+    reviewTimerSec: Number(form.reviewTimerSec),
     readyTimerSec: Number(form.readyTimerSec),
     privacy: form.privacy,
     allowSpectators: form.allowSpectators,
@@ -367,7 +367,7 @@ function parseForm(form: FormState): RoomSettingsValues | null {
     parsed.roundLimit,
     parsed.collectTimerSec,
     parsed.turnTimerSec,
-  parsed.reviewTimerSec,
+    parsed.reviewTimerSec,
     parsed.readyTimerSec
   ];
 

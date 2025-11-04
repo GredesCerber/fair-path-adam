@@ -32,7 +32,6 @@ import { GameFlowView } from '../../components/GameFlowView';
 import { socketClient, syncSocketUserId, getSocketUserId } from '../../lib/socket';
 
 const BACKEND_BASE = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
-
 const DEFAULT_ROOM_SETTINGS: RoomSettingsValues = {
   name: '',
   minPlayers: 1,

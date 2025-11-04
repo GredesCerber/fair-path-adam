@@ -1,0 +1,184 @@
+# FairPathAdam Setup Guide
+
+This guide covers the complete setup process for the FairPathAdam project from a fresh `git clone`.
+
+## Prerequisites
+
+- Node.js 20+ (LTS recommended)
+- npm (comes with Node.js)
+- PowerShell or compatible shell
+
+## Quick Start (Development)
+
+Run these commands from the repository root:
+
+```pwsh
+# Step 1: Prepare pnpm via Corepack and install Husky hooks
+npm install
+
+# Step 2: Install all workspace dependencies
+pnpm install
+
+# Step 3: Start both backend and frontend with one command
+pnpm run dev:all
+```
+
+The `dev:all` command will:
+1. Build all shared packages (`@fairpath/shared`, `@fairpath/game-engine`, etc.)
+2. Start the backend server on http://localhost:4000
+3. Start the frontend server on http://localhost:3000
+4. Enable TypeScript watch mode for hot reloading
+
+## What Happens Under the Hood
+
+### First-time Build
+On the first run, `pnpm run dev:all` executes:
+1. `build:packages` - Compiles all TypeScript packages in `packages/*` to emit `dist/` folders
+2. `turbo run dev --parallel` - Starts all dev servers and watchers simultaneously
+
+This ensures the backend doesn't fail with "Cannot find module" errors when importing shared packages.
+
+### Subsequent Runs
+Turbo caches the build outputs, so subsequent runs are much faster (typically < 100ms to restore from cache).
+
+## Database Setup (Optional)
+
+If you need database functionality:
+
+```pwsh
+# Create .env file with database connection
+echo "DATABASE_URL=file:./prisma/dev.db" > .env
+
+# Push schema to database
+pnpm -w prisma db push
+
+# Seed initial data
+pnpm db:seed
+```
+
+For production, update the provider in `prisma/schema.prisma` to PostgreSQL and provide the appropriate `DATABASE_URL`.
+
+## Development Commands
+
+### Run Individual Services
+
+```pwsh
+# Backend only (Express + Socket.IO on port 4000)
+pnpm --filter backend dev
+
+# Frontend only (Next.js on port 3000)
+pnpm --filter frontend dev
+
+# Both services (alternative to dev:all)
+pnpm dev
+```
+
+### Build Commands
+
+```pwsh
+# Build everything (packages + apps)
+pnpm run build
+
+# Build only shared packages
+pnpm run build:packages
+
+# Build specific package
+pnpm --filter @fairpath/shared build
+```
+
+### Quality Checks
+
+```pwsh
+# Run linters
+pnpm run lint
+
+# Run tests
+pnpm run test
+
+# Format code
+pnpm run format
+```
+
+## Project Structure
+
+```
+FairPathAdam/
+├── apps/
+│   ├── backend/          # Express + Socket.IO server
+│   └── frontend/         # Next.js 14 application
+├── packages/
+│   ├── shared/           # Shared types and utilities
+│   ├── game-engine/      # Core game logic
+│   ├── ui/               # Shared UI components
+│   └── plugins/          # Game plugins
+├── prisma/               # Database schema and migrations
+└── docs/                 # Documentation
+```
+
+## Troubleshooting
+
+### "Cannot find module" errors on backend start
+
+This happens when shared packages haven't been built yet. Solution:
+```pwsh
+pnpm run build:packages
+```
+
+Then restart the backend. The `dev:all` command handles this automatically.
+
+### Port already in use
+
+If ports 3000 or 4000 are occupied:
+```pwsh
+# Find and kill processes using the ports (PowerShell)
+Get-Process -Id (Get-NetTCPConnection -LocalPort 3000,4000).OwningProcess | Stop-Process
+
+# Or change the ports in package.json scripts:
+# frontend: "next dev -p 3001"
+# backend: modify PORT in .env or src/config/env.ts
+```
+
+### HMR / hot-update 404s in Next.js
+
+This is occasionally harmless. If it persists:
+```pwsh
+# Clear Next.js cache
+Remove-Item -Recurse -Force apps/frontend/.next
+pnpm --filter frontend dev
+```
+
+### Turbo cache issues
+
+If builds seem stale:
+```pwsh
+# Clear Turbo cache
+Remove-Item -Recurse -Force .turbo
+pnpm run build
+```
+
+## Environment Variables
+
+Create a `.env` file in the project root (see `.env.example` for reference):
+
+```env
+# Database
+DATABASE_URL=file:./prisma/dev.db
+
+# Backend
+PORT=4000
+NODE_ENV=development
+
+# Frontend (prefix with NEXT_PUBLIC_ for browser access)
+NEXT_PUBLIC_BACKEND_URL=http://localhost:4000
+```
+
+## Next Steps
+
+- Review the [Architecture Documentation](./architecture/)
+- Check the [API Documentation](./api/)
+- Read [Next Steps](./next_steps.md) for current development priorities
+- See [README.md](../README.md) for project overview
+
+## PowerShell Compatibility
+
+All commands in this guide are PowerShell-compatible. The project uses `pnpm` commands exclusively, which work identically across platforms.

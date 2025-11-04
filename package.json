@@ -4,11 +4,12 @@
   "private": true,
   "packageManager": "pnpm@9.12.0",
   "scripts": {
-    "dev:all": "turbo run dev --parallel",
+    "dev:all": "pnpm run build:packages && turbo run dev --parallel",
     "dev": "concurrently \"pnpm --filter backend dev\" \"pnpm --filter frontend dev\" -k",
     "dev:frontend": "turbo run dev --filter=frontend",
     "dev:backend": "turbo run dev --filter=backend",
     "build": "turbo run build",
+    "build:packages": "turbo run build --filter='./packages/*' --filter='./packages/plugins/*'",
     "lint": "turbo run lint",
     "test": "turbo run test",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",

@@ -5,11 +5,32 @@ import { useRouter } from 'next/router';
 
 const BACKEND_BASE = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
 
-interface Card {
-  id: string;
+interface CardTranslation {
+  id?: string;
+  locale: 'ru' | 'kz';
   title: string;
   body: string;
-  locale: string;
+}
+
+interface Card {
+  id: string;
+  key: string;
+  category: string;
+  difficulty: number;
+  tags: string[];
+  pluginKey: string | null;
+  impactHonesty: number;
+  impactFairness: number;
+  impactResponsibility: number;
+  imageUrl: string | null;
+  payload: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+  translations: CardTranslation[];
+}
+
+type CardFormData = {
+  key: string;
   category: string;
   difficulty: number;
   tags: string;
@@ -18,12 +39,11 @@ interface Card {
   impactFairness: number;
   impactResponsibility: number;
   imageUrl: string | null;
-  payload: Record<string, unknown>;
-  createdAt: string;
-}
-
-type CardFormData = Omit<Card, 'id' | 'createdAt' | 'payload'> & {
   payload?: Record<string, unknown>;
+  translations: {
+    ru: { title: string; body: string };
+    kz: { title: string; body: string };
+  };
 };
 
 export default function AdminCards() {
@@ -34,14 +54,11 @@ export default function AdminCards() {
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [editingCard, setEditingCard] = useState<Card | null>(null);
-  const [filterLocale, setFilterLocale] = useState<string>('');
   const [filterCategory, setFilterCategory] = useState<string>('');
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const createInitialFormData = (): CardFormData => ({
-    title: '',
-    body: '',
-    locale: 'ru',
+    key: '',
     category: 'HONESTY',
     difficulty: 1,
     tags: '',
@@ -50,6 +67,10 @@ export default function AdminCards() {
     impactFairness: 0,
     impactResponsibility: 0,
     imageUrl: null,
+    translations: {
+      ru: { title: '', body: '' },
+      kz: { title: '', body: '' },
+    },
   });
 
   const [formData, setFormData] = useState<CardFormData>(() => createInitialFormData());
@@ -85,6 +106,12 @@ export default function AdminCards() {
     setError(null);
     setSuccessMessage(null);
 
+    // Validate that at least one translation is provided
+    if (!formData.translations.ru.title && !formData.translations.kz.title) {
+      setError('At least one translation is required');
+      return;
+    }
+
     try {
       const url = editingCard
         ? `${BACKEND_BASE}/api/cards/${editingCard.id}`
@@ -92,11 +119,42 @@ export default function AdminCards() {
 
       const method = editingCard ? 'PUT' : 'POST';
 
+      // Convert form data to API format
+      const translations = [];
+      if (formData.translations.ru.title) {
+        translations.push({
+          locale: 'ru',
+          title: formData.translations.ru.title,
+          body: formData.translations.ru.body,
+        });
+      }
+      if (formData.translations.kz.title) {
+        translations.push({
+          locale: 'kz',
+          title: formData.translations.kz.title,
+          body: formData.translations.kz.body,
+        });
+      }
+
+      const requestBody = {
+        key: formData.key,
+        category: formData.category,
+        difficulty: formData.difficulty,
+        tags: formData.tags,
+        pluginKey: formData.pluginKey,
+        impactHonesty: formData.impactHonesty,
+        impactFairness: formData.impactFairness,
+        impactResponsibility: formData.impactResponsibility,
+        imageUrl: formData.imageUrl,
+        payload: formData.payload,
+        translations,
+      };
+
       const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify(formData),
+        body: JSON.stringify(requestBody),
       });
 
       if (!res.ok) {
@@ -156,18 +214,30 @@ export default function AdminCards() {
 
   function handleEdit(card: Card) {
     setEditingCard(card);
+    
+    const ruTranslation = card.translations?.find((t) => t.locale === 'ru');
+    const kzTranslation = card.translations?.find((t) => t.locale === 'kz');
+
     setFormData({
-      title: card.title,
-      body: card.body,
-      locale: card.locale,
+      key: card.key,
       category: card.category,
       difficulty: card.difficulty,
-      tags: card.tags,
+      tags: Array.isArray(card.tags) ? card.tags.join(', ') : card.tags?.toString() || '',
       pluginKey: card.pluginKey,
       impactHonesty: card.impactHonesty,
       impactFairness: card.impactFairness,
       impactResponsibility: card.impactResponsibility,
       imageUrl: card.imageUrl,
+      translations: {
+        ru: {
+          title: ruTranslation?.title || '',
+          body: ruTranslation?.body || '',
+        },
+        kz: {
+          title: kzTranslation?.title || '',
+          body: kzTranslation?.body || '',
+        },
+      },
     });
     setShowForm(true);
   }
@@ -189,22 +259,40 @@ export default function AdminCards() {
   };
 
   const filteredCards = cards.filter((card) => {
-    if (filterLocale && card.locale !== filterLocale) return false;
     if (filterCategory && card.category !== filterCategory) return false;
     return true;
   });
 
-  const panelClass = 'rounded-2xl border border-white/10 bg-white/5 p-6 shadow-xl backdrop-blur';
-  const inputClass = 'w-full rounded-xl border border-white/10 bg-slate-950/60 px-4 py-2 text-sm text-slate-100 placeholder-slate-400 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40';
+  // Helper to get display title
+  const getCardTitle = (card: Card, locale: 'ru' | 'kz' = 'ru') => {
+    const translation = card.translations?.find((t) => t.locale === locale);
+    return translation?.title || card.key;
+  };
+
+  const getCardBody = (card: Card, locale: 'ru' | 'kz' = 'ru') => {
+    const translation = card.translations?.find((t) => t.locale === locale);
+    return translation?.body || '';
+  };
+
+  const panelClass =
+    'rounded-2xl border border-white/10 bg-white/5 p-6 shadow-xl backdrop-blur';
+  const inputClass =
+    'w-full rounded-xl border border-white/10 bg-slate-950/60 px-4 py-2 text-sm text-slate-100 placeholder-slate-400 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40';
   const selectClass = `${inputClass} pr-10`;
-  const chipClass = 'inline-flex items-center gap-2 rounded-full border border-white/10 bg-slate-900/60 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-slate-200';
-  const primaryButton = 'inline-flex items-center justify-center rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-slate-950 transition-colors hover:bg-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40';
-  const secondaryButton = 'inline-flex items-center justify-center rounded-lg border border-white/10 bg-slate-900/60 px-4 py-2 text-sm font-semibold text-slate-200 transition-colors hover:border-sky-400 hover:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40';
-  const actionButton = 'inline-flex items-center justify-center rounded-lg px-3 py-1 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-sky-500/40';
+  const chipClass =
+    'inline-flex items-center gap-2 rounded-full border border-white/10 bg-slate-900/60 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-slate-200';
+  const primaryButton =
+    'inline-flex items-center justify-center rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-slate-950 transition-colors hover:bg-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40';
+  const secondaryButton =
+    'inline-flex items-center justify-center rounded-lg border border-white/10 bg-slate-900/60 px-4 py-2 text-sm font-semibold text-slate-200 transition-colors hover:border-sky-400 hover:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40';
+  const actionButton =
+    'inline-flex items-center justify-center rounded-lg px-3 py-1 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-sky-500/40';
   const warningButton = `${actionButton} bg-amber-500 text-slate-950 hover:bg-amber-400`;
   const dangerButton = `${actionButton} bg-rose-500 text-white hover:bg-rose-400`;
-  const successBanner = 'rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100';
-  const errorBanner = 'rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-100';
+  const successBanner =
+    'rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100';
+  const errorBanner =
+    'rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-100';
   const subtleText = 'text-sm text-slate-300';
 
   return (
@@ -219,17 +307,6 @@ export default function AdminCards() {
             <button onClick={handleToggleForm} className={primaryButton}>
               {showForm ? t('admin.cards.form.cancel') : t('admin.cards.actions.create')}
             </button>
-            <select
-              value={filterLocale}
-              onChange={(event) => setFilterLocale(event.target.value)}
-              className={`${selectClass} min-w-[160px]`}
-            >
-              <option value="">
-                {t('admin.cards.list.filter.all')} ({t('admin.cards.form.locale')})
-              </option>
-              <option value="ru">ru</option>
-              <option value="kz">kz</option>
-            </select>
             <select
               value={filterCategory}
               onChange={(event) => setFilterCategory(event.target.value)}
@@ -265,28 +342,16 @@ export default function AdminCards() {
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <label className="text-sm font-medium text-slate-200">
-                  {t('admin.cards.form.title')}
+                  Card Key * <span className="text-xs text-slate-400">(unique identifier)</span>
                 </label>
                 <input
                   type="text"
                   required
-                  value={formData.title}
-                  onChange={(event) => setFormData({ ...formData, title: event.target.value })}
+                  value={formData.key}
+                  onChange={(event) => setFormData({ ...formData, key: event.target.value })}
                   className={inputClass}
+                  placeholder="e.g. honesty-example-1"
                 />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-200">
-                  {t('admin.cards.form.locale')}
-                </label>
-                <select
-                  value={formData.locale}
-                  onChange={(event) => setFormData({ ...formData, locale: event.target.value })}
-                  className={selectClass}
-                >
-                  <option value="ru">ru</option>
-                  <option value="kz">kz</option>
-                </select>
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium text-slate-200">
@@ -299,7 +364,9 @@ export default function AdminCards() {
                 >
                   <option value="HONESTY">{t('admin.cards.categories.HONESTY')}</option>
                   <option value="FAIRNESS">{t('admin.cards.categories.FAIRNESS')}</option>
-                  <option value="RESPONSIBILITY">{t('admin.cards.categories.RESPONSIBILITY')}</option>
+                  <option value="RESPONSIBILITY">
+                    {t('admin.cards.categories.RESPONSIBILITY')}
+                  </option>
                 </select>
               </div>
               <div className="space-y-2">
@@ -319,17 +386,94 @@ export default function AdminCards() {
               </div>
             </div>
 
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-200">
-                {t('admin.cards.form.prompt')}
-              </label>
-              <textarea
-                required
-                rows={5}
-                value={formData.body}
-                onChange={(event) => setFormData({ ...formData, body: event.target.value })}
-                className={`${inputClass} min-h-[160px]`}
-              />
+            {/* Russian Translation */}
+            <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-4 space-y-3">
+              <h3 className="text-sm font-semibold text-sky-300 uppercase tracking-wide">
+                🇷🇺 Русский (Russian)
+              </h3>
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-slate-200">
+                  {t('admin.cards.form.title')}
+                </label>
+                <input
+                  type="text"
+                  value={formData.translations.ru.title}
+                  onChange={(event) =>
+                    setFormData({
+                      ...formData,
+                      translations: {
+                        ...formData.translations,
+                        ru: { ...formData.translations.ru, title: event.target.value },
+                      },
+                    })
+                  }
+                  className={inputClass}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-slate-200">
+                  {t('admin.cards.form.prompt')}
+                </label>
+                <textarea
+                  rows={5}
+                  value={formData.translations.ru.body}
+                  onChange={(event) =>
+                    setFormData({
+                      ...formData,
+                      translations: {
+                        ...formData.translations,
+                        ru: { ...formData.translations.ru, body: event.target.value },
+                      },
+                    })
+                  }
+                  className={`${inputClass} min-h-[120px]`}
+                />
+              </div>
+            </div>
+
+            {/* Kazakh Translation */}
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-3">
+              <h3 className="text-sm font-semibold text-emerald-300 uppercase tracking-wide">
+                🇰🇿 Қазақша (Kazakh)
+              </h3>
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-slate-200">
+                  {t('admin.cards.form.title')}
+                </label>
+                <input
+                  type="text"
+                  value={formData.translations.kz.title}
+                  onChange={(event) =>
+                    setFormData({
+                      ...formData,
+                      translations: {
+                        ...formData.translations,
+                        kz: { ...formData.translations.kz, title: event.target.value },
+                      },
+                    })
+                  }
+                  className={inputClass}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-slate-200">
+                  {t('admin.cards.form.prompt')}
+                </label>
+                <textarea
+                  rows={5}
+                  value={formData.translations.kz.body}
+                  onChange={(event) =>
+                    setFormData({
+                      ...formData,
+                      translations: {
+                        ...formData.translations,
+                        kz: { ...formData.translations.kz, body: event.target.value },
+                      },
+                    })
+                  }
+                  className={`${inputClass} min-h-[120px]`}
+                />
+              </div>
             </div>
 
             <div className="space-y-2">
@@ -356,6 +500,7 @@ export default function AdminCards() {
                 value={formData.tags}
                 onChange={(event) => setFormData({ ...formData, tags: event.target.value })}
                 className={inputClass}
+                placeholder="e.g. school, teamwork"
               />
             </div>
 
@@ -457,18 +602,37 @@ export default function AdminCards() {
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-lg font-semibold text-white">{card.title}</h3>
-                      <span className={chipClass}>{card.locale}</span>
-                      <span className={chipClass}>{t(`admin.cards.categories.${card.category}`)}</span>
+                      <h3 className="text-lg font-semibold text-white">
+                        {getCardTitle(card, 'ru')}
+                      </h3>
+                      <span className={chipClass}>
+                        {t(`admin.cards.categories.${card.category}`)}
+                      </span>
                       <span className={chipClass}>
                         {t('admin.cards.form.difficulty')}: {card.difficulty}
                       </span>
+                      <span className="text-xs text-slate-400">({card.key})</span>
                     </div>
-                    <p className="text-sm leading-relaxed text-slate-200">{card.body}</p>
+
+                    <div className="space-y-2">
+                      <div className="rounded-lg border border-sky-500/20 bg-sky-500/5 p-3">
+                        <p className="text-xs font-semibold text-sky-300 mb-1">🇷🇺 RU:</p>
+                        <p className="text-sm leading-relaxed text-slate-200">
+                          {getCardBody(card, 'ru')}
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3">
+                        <p className="text-xs font-semibold text-emerald-300 mb-1">🇰🇿 KZ:</p>
+                        <p className="text-sm leading-relaxed text-slate-200">
+                          {getCardBody(card, 'kz')}
+                        </p>
+                      </div>
+                    </div>
+
                     {card.imageUrl ? (
                       <img
                         src={card.imageUrl}
-                        alt={card.title}
+                        alt={getCardTitle(card)}
                         className="max-h-40 w-full max-w-sm rounded-lg border border-white/10 object-cover"
                       />
                     ) : null}
@@ -492,9 +656,10 @@ export default function AdminCards() {
                         <dd className="text-sm text-slate-100">{card.impactResponsibility}</dd>
                       </div>
                     </dl>
-                    {card.tags ? (
+                    {card.tags && card.tags.length > 0 ? (
                       <p className="text-xs uppercase tracking-wide text-slate-400">
-                        {t('admin.cards.form.tags')}: {card.tags}
+                        {t('admin.cards.form.tags')}:{' '}
+                        {Array.isArray(card.tags) ? card.tags.join(', ') : card.tags}
                       </p>
                     ) : null}
                   </div>

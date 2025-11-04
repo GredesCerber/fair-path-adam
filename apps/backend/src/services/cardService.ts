@@ -201,13 +201,20 @@ export async function deleteCard(cardId: string) {
   });
 }
 
-function deserializeCard(card: { payload: string | null } & Record<string, unknown>) {
+function deserializeCard<T extends { payload: string | null; tags?: string | string[] }>(
+  card: T
+): Omit<T, 'payload' | 'tags'> & { payload: Record<string, unknown>; tags: string[] } {
   return {
     ...card,
     payload:
       typeof card.payload === 'string' && card.payload.trim().length > 0
         ? JSON.parse(card.payload)
         : {},
-    tags: typeof card.tags === 'string' ? card.tags.split(',').filter(Boolean) : [],
-  };
+    tags:
+      typeof card.tags === 'string'
+        ? card.tags.split(',').filter(Boolean)
+        : Array.isArray(card.tags)
+          ? card.tags
+          : [],
+  } as Omit<T, 'payload' | 'tags'> & { payload: Record<string, unknown>; tags: string[] };
 }

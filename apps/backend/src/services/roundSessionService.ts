@@ -895,7 +895,7 @@ async function resolveRoundBlueprint(
   }
 
   // Transform cards with translations to flat structure with selected locale
-  const cardsWithLocale: RoundCard[] = cards
+  const cardsWithLocale = cards
     .map((card) => {
       // Find translation for preferred locale, fallback to first available
       const translation =
@@ -905,7 +905,7 @@ async function resolveRoundBlueprint(
         return null; // Skip cards without translations
       }
 
-      return {
+      const roundCard: RoundCard = {
         id: card.id,
         title: translation.title,
         body: translation.body,
@@ -917,6 +917,7 @@ async function resolveRoundBlueprint(
         impactResponsibility: card.impactResponsibility ?? 0,
         payload: card.payload ?? {},
       };
+      return roundCard;
     })
     .filter((card): card is RoundCard => card !== null);
 

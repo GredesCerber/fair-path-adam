@@ -14,15 +14,19 @@ Run these commands in PowerShell from repository root to start local development
 ```pwsh
 npm install           # prepares pnpm via Corepack and Husky hooks
 pnpm install          # installs all workspace dependencies
-pnpm run dev:all      # starts backend + frontend with Turbo in parallel
+pnpm run dev:all      # builds packages and starts backend + frontend
+```
 
-# Optional: run individual packages in separate terminals
-pnpm --filter backend dev
-pnpm --filter frontend dev
+Both servers will start automatically:
+- Backend (Express + Socket.IO): http://localhost:4000
+- Frontend (Next.js): http://localhost:3000
 
+For detailed setup instructions, see [docs/SETUP.md](./docs/SETUP.md).
+
+### Database Setup (Optional)
+
+```pwsh
 # Prepare database (SQLite dev) and seed data
 pnpm -w prisma db push
 pnpm db:seed
 ```
-
-If you see HMR / hot-update 404s from Next.js occasionally, a full reload is harmless — try clearing `.next` and restarting the frontend.

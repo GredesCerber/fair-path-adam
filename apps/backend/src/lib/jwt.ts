@@ -22,13 +22,27 @@ export function verifyAccessToken(token: string): AccessTokenClaims {
     throw unauthorizedError('invalid_token_payload');
   }
 
-  const { sub, email, sessionId } = payload as { sub?: unknown; email?: unknown; sessionId?: unknown };
-  if (typeof sub !== 'string' || sub.trim().length === 0 || typeof email !== 'string' || email.trim().length === 0) {
+  const { sub, email, sessionId } = payload as {
+    sub?: unknown;
+    email?: unknown;
+    sessionId?: unknown;
+  };
+  if (
+    typeof sub !== 'string' ||
+    sub.trim().length === 0 ||
+    typeof email !== 'string' ||
+    email.trim().length === 0
+  ) {
     throw unauthorizedError('invalid_token_claims');
   }
 
-  const displayName = typeof payload['displayName'] === 'string' ? payload['displayName'] : undefined;
-  const roles = Array.isArray(payload['roles']) ? payload['roles'].filter((value) => typeof value === 'string') : [];
+  const displayName =
+    typeof payload['displayName'] === 'string'
+      ? payload['displayName']
+      : undefined;
+  const roles = Array.isArray(payload['roles'])
+    ? payload['roles'].filter((value) => typeof value === 'string')
+    : [];
 
   return {
     userId: sub,
@@ -37,11 +51,14 @@ export function verifyAccessToken(token: string): AccessTokenClaims {
     sessionId: typeof sessionId === 'string' ? sessionId : null,
     roles,
     exp: typeof payload['exp'] === 'number' ? payload['exp'] : undefined,
-    iat: typeof payload['iat'] === 'number' ? payload['iat'] : undefined
+    iat: typeof payload['iat'] === 'number' ? payload['iat'] : undefined,
   };
 }
 
-export function extractAccessTokenFromHeaders(headers: { authorization?: string; cookie?: string }): string | null {
+export function extractAccessTokenFromHeaders(headers: {
+  authorization?: string;
+  cookie?: string;
+}): string | null {
   const bearer = extractBearerToken(headers.authorization);
   if (bearer) {
     return bearer;
@@ -49,7 +66,9 @@ export function extractAccessTokenFromHeaders(headers: { authorization?: string;
   return extractTokenFromCookies(headers.cookie);
 }
 
-export function extractBearerToken(headerValue: string | undefined): string | null {
+export function extractBearerToken(
+  headerValue: string | undefined,
+): string | null {
   if (!headerValue) {
     return null;
   }
@@ -62,7 +81,9 @@ export function extractBearerToken(headerValue: string | undefined): string | nu
   return token.trim().length > 0 ? token.trim() : null;
 }
 
-export function extractTokenFromCookies(cookieHeader: string | undefined): string | null {
+export function extractTokenFromCookies(
+  cookieHeader: string | undefined,
+): string | null {
   if (!cookieHeader || cookieHeader.trim().length === 0) {
     return null;
   }
@@ -98,6 +119,6 @@ export function extractTokenFromCookies(cookieHeader: string | undefined): strin
 function unauthorizedError(code: string): Error {
   return Object.assign(new Error('unauthorized'), {
     statusCode: 401,
-    code
+    code,
   });
 }

@@ -24,66 +24,66 @@ Server also emits `error` events with the same payload for out-of-band failures.
 
 ### Room Management
 
-| Event | Payload | Success Ack |
-| --- | --- | --- |
-| `room:create` | `CreateRoomCommand` | `RoomStatePayload` |
-| `room:join` | `JoinRoomCommand` | `RoomStatePayload` |
-| `room:leave` | `LeaveRoomCommand` | `void` |
-| `room:list` | `{ filter?: RoomListFilter }` | `RoomListPayload` |
-| `room:ready` | `ToggleReadyCommand` | `void` |
-| `room:start` | `StartRoomCommand` | `RoomStatePayload` |
-| `room:config:update` | `UpdateRoomConfigCommand` | `RoomConfigChangedPayload` |
-| `room:transfer-host` | `TransferHostCommand` | `void` |
-| `room:delete` | `DeleteRoomCommand` | `RoomDeletedPayload` |
+| Event                | Payload                       | Success Ack                |
+| -------------------- | ----------------------------- | -------------------------- |
+| `room:create`        | `CreateRoomCommand`           | `RoomStatePayload`         |
+| `room:join`          | `JoinRoomCommand`             | `RoomStatePayload`         |
+| `room:leave`         | `LeaveRoomCommand`            | `void`                     |
+| `room:list`          | `{ filter?: RoomListFilter }` | `RoomListPayload`          |
+| `room:ready`         | `ToggleReadyCommand`          | `void`                     |
+| `room:start`         | `StartRoomCommand`            | `RoomStatePayload`         |
+| `room:config:update` | `UpdateRoomConfigCommand`     | `RoomConfigChangedPayload` |
+| `room:transfer-host` | `TransferHostCommand`         | `void`                     |
+| `room:delete`        | `DeleteRoomCommand`           | `RoomDeletedPayload`       |
 
 ### Round & Voting
 
-| Event | Payload | Success Ack |
-| --- | --- | --- |
-| `round:sync` | `RoundSyncRequest` | `RoundState` |
-| `round:phase:advance` | `AdvanceRoundPhaseCommand` | `RoundPhaseChangedPayload` |
-| `round:timer:override` | `OverrideTimerCommand` | `void` |
-| `answer:submit` | `SubmitAnswerCommand` | `AnswerSubmittedPayload` |
-| `answer:retract` | `RetractAnswerCommand` | `void` |
-| `vote:submit` | `SubmitVoteCommand` | `VotesUpdatedPayload` |
+| Event                  | Payload                    | Success Ack                |
+| ---------------------- | -------------------------- | -------------------------- |
+| `round:sync`           | `RoundSyncRequest`         | `RoundState`               |
+| `round:phase:advance`  | `AdvanceRoundPhaseCommand` | `RoundPhaseChangedPayload` |
+| `round:timer:override` | `OverrideTimerCommand`     | `void`                     |
+| `answer:submit`        | `SubmitAnswerCommand`      | `AnswerSubmittedPayload`   |
+| `answer:retract`       | `RetractAnswerCommand`     | `void`                     |
+| `vote:submit`          | `SubmitVoteCommand`        | `VotesUpdatedPayload`      |
 
 ### Game Engine
 
-| Event | Payload | Success Ack |
-| --- | --- | --- |
-| `game:sync` | `GameSyncRequest` | `GameStatePayload` |
+| Event                | Payload               | Success Ack        |
+| -------------------- | --------------------- | ------------------ |
+| `game:sync`          | `GameSyncRequest`     | `GameStatePayload` |
 | `game:submit-choice` | `SubmitChoiceRequest` | `GameStatePayload` |
 
 ### Sync & Utility
 
-| Event | Payload | Success Ack |
-| --- | --- | --- |
-| `sync:request` | `SyncRequestPayload` | `SyncBundlePayload` |
-| `auth:refresh` | `AuthRefreshCommand` | `void` |
+| Event            | Payload                    | Success Ack                           |
+| ---------------- | -------------------------- | ------------------------------------- |
+| `sync:request`   | `SyncRequestPayload`       | `SyncBundlePayload`                   |
+| `auth:refresh`   | `AuthRefreshCommand`       | `void`                                |
 | `heartbeat:ping` | `{ lastEventId?: string }` | `{ now: string; latencyMs?: number }` |
 
 Common error codes: `unauthorized`, `room_not_found`, `player_not_in_room`, `room_full`, `round_not_started`, `round_transition_invalid`, `validation_failed`.
 
 ## Server → Client Events
 
-| Event | Payload | Channel |
-| --- | --- | --- |
-| `room:state` | `RoomStatePayload` | `room:<roomId>` |
-| `room:timeline` | `RoomTimelineEvent[]` | `room:<roomId>` |
-| `room:config-changed` | `RoomConfigChangedPayload` | `room:<roomId>` |
-| `room:player-joined` | `RoomPlayerEventPayload` | `room:<roomId>` |
-| `room:player-status` | `RoomPlayerStatusPayload` | `room:<roomId>` |
-| `room:deleted` | `RoomDeletedPayload` | `room:<roomId>` + host personal channel |
-| `round:state` | `RoundState` | `round:<roomId>:<roundId>` |
-| `round:phase-changed` | `RoundPhaseChangedPayload` | `room:<roomId>` |
-| `round:answer-submitted` | `AnswerSubmittedPayload` | `round:<roomId>:<roundId>` |
-| `round:votes-updated` | `VotesUpdatedPayload` | `round:<roomId>:<roundId>` |
-| `round:results` | `RoundResultsPayload` | `room:<roomId>` |
-| `round:next-host` | `RoundNextHostPayload` | `room:<roomId>` |
-| `game:state` | `GameStatePayload` | `room:<roomId>` |
-| `game:finished` | `GameFinishedPayload` | `room:<roomId>` |
-| `system:notice` | `RoomConfigSnapshot` or other notifications | `user:<userId>` |
-| `error` | `SocketErrorPayload` | Direct to socket |
+| Event                    | Payload                                     | Channel                                 |
+| ------------------------ | ------------------------------------------- | --------------------------------------- |
+| `room:state`             | `RoomStatePayload`                          | `room:<roomId>`                         |
+| `room:timeline`          | `RoomTimelineEvent[]`                       | `room:<roomId>`                         |
+| `room:config-changed`    | `RoomConfigChangedPayload`                  | `room:<roomId>`                         |
+| `room:player-joined`     | `RoomPlayerEventPayload`                    | `room:<roomId>`                         |
+| `room:player-status`     | `RoomPlayerStatusPayload`                   | `room:<roomId>`                         |
+| `room:deleted`           | `RoomDeletedPayload`                        | `room:<roomId>` + host personal channel |
+| `round:state`            | `RoundState`                                | `round:<roomId>:<roundId>`              |
+| `round:phase-changed`    | `RoundPhaseChangedPayload`                  | `room:<roomId>`                         |
+| `round:answer-submitted` | `AnswerSubmittedPayload`                    | `round:<roomId>:<roundId>`              |
+| `round:votes-updated`    | `VotesUpdatedPayload`                       | `round:<roomId>:<roundId>`              |
+| `round:results`          | `RoundResultsPayload`                       | `room:<roomId>`                         |
+| `round:next-host`        | `RoundNextHostPayload`                      | `room:<roomId>`                         |
+| `game:state`             | `GameStatePayload`                          | `room:<roomId>`                         |
+| `game:finished`          | `GameFinishedPayload`                       | `room:<roomId>`                         |
+| `system:notice`          | `RoomConfigSnapshot` or other notifications | `user:<userId>`                         |
+| `error`                  | `SocketErrorPayload`                        | Direct to socket                        |
 
 ## Sync Bundle
 
@@ -94,8 +94,8 @@ interface SyncBundlePayload {
   room: RoomStatePayload;
   round?: RoundState;
   game?: GameStatePayload;
-  timeline?: RoomTimelineEvent[];   // events after provided lastEventId
-  pendingTimers: RoomTimerInfo[];   // mirrors server timers
+  timeline?: RoomTimelineEvent[]; // events after provided lastEventId
+  pendingTimers: RoomTimerInfo[]; // mirrors server timers
   automation?: RoundAutomationSnapshot[]; // queued bot actions
 }
 ```

@@ -79,7 +79,13 @@ export interface RoundAssignmentsPayload {
   issuedAt: string;
 }
 
-export type RoundPhase = 'SETUP' | 'PROMPT' | 'COLLECTING' | 'REVIEW' | 'SCORING' | 'COMPLETE';
+export type RoundPhase =
+  | 'SETUP'
+  | 'PROMPT'
+  | 'COLLECTING'
+  | 'REVIEW'
+  | 'SCORING'
+  | 'COMPLETE';
 
 export interface RoundScenario {
   id: string;

@@ -56,6 +56,7 @@ This index helps developers and AI agents quickly find relevant information.
 ## Documentation Guidelines
 
 When adding new documentation:
+
 - Place it in the appropriate section (architecture → `architecture/`, API → `api/`, gameplay → `gameplay/`)
 - Use `snake_case.md` for filenames, `kebab-case` for directories
 - Update section README.md files when adding new documents

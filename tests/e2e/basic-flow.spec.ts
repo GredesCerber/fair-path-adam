@@ -2,7 +2,9 @@ import { test, expect } from '@playwright/test';
 
 // @todo: Implement real backend interactions once auth endpoints are ready.
 test.describe('FairPathAdam onboarding flow', () => {
-  test('registration → create room → dice → answer → vote', async ({ page }) => {
+  test('registration → create room → dice → answer → vote', async ({
+    page,
+  }) => {
     await page.goto('/');
 
     await test.step('navigate to registration', async () => {

@@ -6,7 +6,7 @@ import type {
   Lifecycle,
   PlayerState,
   Room,
-  Vote
+  Vote,
 } from '@fairpath/shared';
 import { Board } from './board/Board';
 import { TurnManager } from './turn/TurnManager';
@@ -36,7 +36,7 @@ export class GameEngine {
   constructor(config: GameEngineConfig) {
     const lifecycle: Lifecycle = {
       state: 'LOBBY',
-      updatedAt: new Date().toISOString()
+      updatedAt: new Date().toISOString(),
     };
 
     const players = config.players.map((player, index) => ({
@@ -45,14 +45,14 @@ export class GameEngine {
       honestyPoints: player.honestyPoints ?? 0,
       reputationPoints: player.reputationPoints ?? 0,
       status: player.status ?? 'ACTIVE',
-      isHost: index === 0
+      isHost: index === 0,
     }));
 
     const tiles: BoardTile[] = Array.from({ length: 20 }).map((_, index) => ({
       id: `tile-${index}`,
       index,
       type: index === 0 ? 'START' : 'EVENT',
-      label: index === 0 ? 'Start' : `Event ${index}`
+      label: index === 0 ? 'Start' : `Event ${index}`,
     }));
 
     this.board = new Board(tiles);
@@ -70,8 +70,8 @@ export class GameEngine {
       votes: [],
       pluginMeta: {
         activePluginKeys: this.plugins.map((plugin) => plugin.key),
-        context: {}
-      }
+        context: {},
+      },
     };
   }
 
@@ -84,8 +84,8 @@ export class GameEngine {
       ...this.state,
       lifecycle: {
         state: 'RUNNING',
-        updatedAt: new Date().toISOString()
-      }
+        updatedAt: new Date().toISOString(),
+      },
     };
 
     for (const plugin of this.plugins) {
@@ -104,7 +104,7 @@ export class GameEngine {
     const context = this.runContextHook('onMove', {
       state: this.state,
       player,
-      card: this.state.currentCard ?? undefined
+      card: this.state.currentCard ?? undefined,
     });
 
     if (tile.type === 'EVENT') {
@@ -119,9 +119,9 @@ export class GameEngine {
           metadata: {
             triggeredBy: player.id,
             steps,
-            tile: tile.id
-          }
-        }
+            tile: tile.id,
+          },
+        },
       };
 
       this.state = scenarioState;
@@ -129,7 +129,7 @@ export class GameEngine {
       const answerContext = this.runContextHook('onAnswer', {
         state: scenarioState,
         player,
-        card
+        card,
       });
 
       this.state = answerContext.state ?? scenarioState;
@@ -155,7 +155,7 @@ export class GameEngine {
       state: this.state,
       player,
       choice,
-      card
+      card,
     });
 
     this.state = context.state ?? this.state;
@@ -164,8 +164,8 @@ export class GameEngine {
       ...this.state,
       lifecycle: {
         state: 'REVIEW',
-        updatedAt: new Date().toISOString()
-      }
+        updatedAt: new Date().toISOString(),
+      },
     };
 
     return this.state;
@@ -176,7 +176,7 @@ export class GameEngine {
 
     const context = this.runContextHook('onVote', {
       state: this.state,
-      votes: this.voteManager.getVotes()
+      votes: this.voteManager.getVotes(),
     });
 
     this.state = context.state ?? this.state;
@@ -188,9 +188,9 @@ export class GameEngine {
       votes: [],
       lifecycle: {
         state: 'RUNNING',
-        updatedAt: new Date().toISOString()
+        updatedAt: new Date().toISOString(),
       },
-      currentCard: undefined
+      currentCard: undefined,
     };
 
     this.advanceTurn();
@@ -203,7 +203,7 @@ export class GameEngine {
     const updatedVotes = this.voteManager.submitVote(vote);
     this.state = {
       ...this.state,
-      votes: updatedVotes
+      votes: updatedVotes,
     };
     return updatedVotes;
   }
@@ -211,7 +211,7 @@ export class GameEngine {
   pause(): GameState {
     this.state = {
       ...this.state,
-      lifecycle: { state: 'PAUSED', updatedAt: new Date().toISOString() }
+      lifecycle: { state: 'PAUSED', updatedAt: new Date().toISOString() },
     };
     return this.state;
   }
@@ -221,7 +221,7 @@ export class GameEngine {
 
     this.state = {
       ...this.state,
-      lifecycle: { state: 'FINISHED', updatedAt: new Date().toISOString() }
+      lifecycle: { state: 'FINISHED', updatedAt: new Date().toISOString() },
     };
     return this.state;
   }
@@ -231,9 +231,12 @@ export class GameEngine {
     const updatedPlayer: PlayerState = {
       ...player,
       honestyPoints: player.honestyPoints + (outcome.honestyDelta ?? 0),
-      fairnessPoints: (player.fairnessPoints ?? 0) + (outcome.fairnessDelta ?? 0),
-      responsibilityPoints: (player.responsibilityPoints ?? 0) + (outcome.responsibilityDelta ?? 0),
-      reputationPoints: player.reputationPoints + (outcome.reputationDelta ?? 0)
+      fairnessPoints:
+        (player.fairnessPoints ?? 0) + (outcome.fairnessDelta ?? 0),
+      responsibilityPoints:
+        (player.responsibilityPoints ?? 0) + (outcome.responsibilityDelta ?? 0),
+      reputationPoints:
+        player.reputationPoints + (outcome.reputationDelta ?? 0),
     };
 
     this.applyUpdatedPlayer(updatedPlayer);
@@ -260,7 +263,9 @@ export class GameEngine {
   private applyUpdatedPlayer(player: PlayerState): void {
     this.state = {
       ...this.state,
-      players: this.state.players.map((existing) => (existing.id === player.id ? player : existing))
+      players: this.state.players.map((existing) =>
+        existing.id === player.id ? player : existing,
+      ),
     };
   }
 
@@ -271,8 +276,8 @@ export class GameEngine {
       turn: state,
       lifecycle: {
         state: 'RUNNING',
-        updatedAt: new Date().toISOString()
-      }
+        updatedAt: new Date().toISOString(),
+      },
     };
   }
 
@@ -296,7 +301,10 @@ export class GameEngine {
     return this.state.currentCard as Card;
   }
 
-  private runContextHook(hook: 'onMove' | 'onAnswer' | 'onVote', context: PluginHookContext): PluginHookContext {
+  private runContextHook(
+    hook: 'onMove' | 'onAnswer' | 'onVote',
+    context: PluginHookContext,
+  ): PluginHookContext {
     let nextContext: PluginHookContext = context;
 
     for (const plugin of this.plugins) {
@@ -307,7 +315,7 @@ export class GameEngine {
           nextContext = {
             ...nextContext,
             ...result,
-            state: result.state ?? nextContext.state
+            state: result.state ?? nextContext.state,
           };
         }
       }

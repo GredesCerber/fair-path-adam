@@ -11,7 +11,7 @@ import type {
   GameRoundSnapshot,
   GameRoundReviewEventPayload,
   PlayerState,
-  Room
+  Room,
 } from '@fairpath/shared';
 import { GameManager, type GameManagerEventMap } from '../server/gameLogic';
 import { getRoomById } from './roomService';
@@ -63,33 +63,42 @@ manager.on('game:finalResults', (payload) => {
 
 export function onGameFlowEvent<K extends keyof GameFlowEvents>(
   event: K,
-  listener: (...args: GameFlowEvents[K]) => void
+  listener: (...args: GameFlowEvents[K]) => void,
 ) {
   eventBus.on(event as any, listener as any);
 }
 
 export function offGameFlowEvent<K extends keyof GameFlowEvents>(
   event: K,
-  listener: (...args: GameFlowEvents[K]) => void
+  listener: (...args: GameFlowEvents[K]) => void,
 ) {
   eventBus.off(event as any, listener as any);
 }
 
 function resolveConfig(room: Room, override?: Partial<GameConfig>): GameConfig {
   const roundLimit = override?.totalRounds ?? room.config?.roundLimit ?? 3;
-  const answerDurationSec = override?.answerDurationSec ?? room.config?.collectTimerSec ?? 60;
-  const reviewDurationSec = override?.reviewDurationSec ?? room.config?.voteTimerSec ?? 45;
-  const locale = override?.locale ?? room.config?.locale ?? room.config?.cardPackIds?.[0] ?? 'ru';
+  const answerDurationSec =
+    override?.answerDurationSec ?? room.config?.collectTimerSec ?? 60;
+  const reviewDurationSec =
+    override?.reviewDurationSec ?? room.config?.voteTimerSec ?? 45;
+  const locale =
+    override?.locale ??
+    room.config?.locale ??
+    room.config?.cardPackIds?.[0] ??
+    'ru';
 
   return {
     totalRounds: roundLimit,
     answerDurationSec,
     reviewDurationSec,
-    locale
+    locale,
   };
 }
 
-function toInitialState(room: Room, override?: Partial<GameConfig>): GameFlowState {
+function toInitialState(
+  room: Room,
+  override?: Partial<GameConfig>,
+): GameFlowState {
   const config = resolveConfig(room, override);
   const scoreboard = room.players.map((player) => ({
     playerId: player.id,
@@ -98,7 +107,7 @@ function toInitialState(room: Room, override?: Partial<GameConfig>): GameFlowSta
     totalPoints: 0,
     justiceTotal: 0,
     responsibilityTotal: 0,
-    rounds: []
+    rounds: [],
   }));
 
   return {
@@ -111,21 +120,27 @@ function toInitialState(room: Room, override?: Partial<GameConfig>): GameFlowSta
     scoreboard,
     finalResults: null,
     startedAt: room.updatedAt,
-    updatedAt: room.updatedAt
+    updatedAt: room.updatedAt,
   };
 }
 
-function buildLifecyclePayload(roomId: string, round: GameRoundSnapshot): GameRoundLifecycleEventPayload {
+function buildLifecyclePayload(
+  roomId: string,
+  round: GameRoundSnapshot,
+): GameRoundLifecycleEventPayload {
   const state = manager.getState(roomId);
   const scoreboard = state?.scoreboard ?? [];
   return {
     roomId,
     round,
-    scoreboard
+    scoreboard,
   };
 }
 
-function buildResultsPayload(roomId: string, round: GameRoundSnapshot): GameRoundResultsEventPayload {
+function buildResultsPayload(
+  roomId: string,
+  round: GameRoundSnapshot,
+): GameRoundResultsEventPayload {
   const state = manager.getState(roomId);
   const scoreboard = state?.scoreboard ?? [];
   const roundScoreboard = round.scores ?? [];
@@ -133,24 +148,28 @@ function buildResultsPayload(roomId: string, round: GameRoundSnapshot): GameRoun
     roomId,
     round,
     scoreboard,
-    roundScoreboard
+    roundScoreboard,
   };
 }
 
 export async function startGameFlowRound(
   roomId: string,
-  config?: Partial<GameConfig>
+  config?: Partial<GameConfig>,
 ): Promise<GameRoundLifecycleEventPayload> {
   const room = await getRoomOrThrow(roomId);
   await manager.startRound(room, resolveConfig(room, config));
   const round = manager.getState(roomId)?.currentRound;
   if (!round) {
-    throw Object.assign(new Error('round_not_initialized'), { code: 'round_not_initialized' });
+    throw Object.assign(new Error('round_not_initialized'), {
+      code: 'round_not_initialized',
+    });
   }
   return buildLifecyclePayload(roomId, round);
 }
 
-export function endGameFlowRound(roomId: string): GameRoundLifecycleEventPayload | GameRoundResultsEventPayload {
+export function endGameFlowRound(
+  roomId: string,
+): GameRoundLifecycleEventPayload | GameRoundResultsEventPayload {
   const round = manager.endRound(roomId);
   if (round.phase === 'review') {
     return buildLifecyclePayload(roomId, round);
@@ -160,7 +179,7 @@ export function endGameFlowRound(roomId: string): GameRoundLifecycleEventPayload
 
 export async function nextGameFlowRound(
   roomId: string,
-  config?: Partial<GameConfig>
+  config?: Partial<GameConfig>,
 ): Promise<GameRoundLifecycleEventPayload | null> {
   const room = await getRoomOrThrow(roomId);
   const nextRound = await manager.nextRound(room, resolveConfig(room, config));
@@ -173,7 +192,7 @@ export async function nextGameFlowRound(
 export function submitGameFlowAnswer(
   roomId: string,
   playerId: string,
-  text: string
+  text: string,
 ): GameRoundLifecycleEventPayload {
   const round = manager.submitAnswer(roomId, playerId, text);
   return buildLifecyclePayload(roomId, round);
@@ -190,7 +209,7 @@ export function submitGameFlowRating(payload: {
     reviewerId: payload.reviewerId,
     answerId: payload.answerId,
     justice: payload.justice,
-    responsibility: payload.responsibility
+    responsibility: payload.responsibility,
   });
 
   if (round.phase === 'results' || round.phase === 'complete') {
@@ -200,12 +219,16 @@ export function submitGameFlowRating(payload: {
   return buildLifecyclePayload(payload.roomId, round);
 }
 
-export function applyGameFlowAppeal(payload: GameRatingAppealPayload): GameRoundResultsEventPayload {
+export function applyGameFlowAppeal(
+  payload: GameRatingAppealPayload,
+): GameRoundResultsEventPayload {
   const round = manager.applyAppeal(payload);
   return buildResultsPayload(payload.roomId, round);
 }
 
-export async function syncGameFlowState(roomId: string): Promise<GameFlowStatePayload> {
+export async function syncGameFlowState(
+  roomId: string,
+): Promise<GameFlowStatePayload> {
   const existing = manager.getState(roomId);
   if (existing) {
     return { roomId, state: existing };
@@ -222,7 +245,10 @@ export function disposeGameFlow(roomId: string): void {
 async function getRoomOrThrow(roomId: string): Promise<Room> {
   const room = await getRoomById(roomId);
   if (!room) {
-    throw Object.assign(new Error('room_not_found'), { statusCode: 404, code: 'room_not_found' });
+    throw Object.assign(new Error('room_not_found'), {
+      statusCode: 404,
+      code: 'room_not_found',
+    });
   }
   return room;
 }

@@ -23,7 +23,7 @@ import type {
   SubmitAnswerCommand,
   SubmitVoteCommand,
   TimerWindow,
-  VotesUpdatedPayload
+  VotesUpdatedPayload,
 } from '@fairpath/shared';
 
 interface RoundEngineOptions extends RoundBootstrap {
@@ -38,7 +38,11 @@ type TimelinePayload = Record<string, unknown>;
 type TimerSlot = 'collect' | 'review' | 'break';
 
 const EARLY_COMPLETION_BUFFER_MS = 5_000;
-const VIRTUE_KEYS: Array<keyof RoundAssignmentDetails['impact']> = ['honesty', 'fairness', 'responsibility'];
+const VIRTUE_KEYS: Array<keyof RoundAssignmentDetails['impact']> = [
+  'honesty',
+  'fairness',
+  'responsibility',
+];
 
 export class RoundEngine {
   private state: RoundState;
@@ -48,10 +52,15 @@ export class RoundEngine {
 
   constructor(config: RoundEngineOptions) {
     this.clock = config.clock ?? (() => new Date());
-    this.idFactory = config.idFactory ?? (() => Math.random().toString(36).slice(2, 10));
+    this.idFactory =
+      config.idFactory ?? (() => Math.random().toString(36).slice(2, 10));
 
-    const participants = [...config.participants].sort((a, b) => a.order - b.order);
-    this.participants = new Map(participants.map((participant) => [participant.playerId, participant]));
+    const participants = [...config.participants].sort(
+      (a, b) => a.order - b.order,
+    );
+    this.participants = new Map(
+      participants.map((participant) => [participant.playerId, participant]),
+    );
 
     const createdAt = config.startedAt ?? this.nowIso();
 
@@ -70,16 +79,20 @@ export class RoundEngine {
       settings: config.settings,
       answers: [],
       votes: [],
-    timeline: [],
-    timers: { version: 0 },
-    appeals: config.appeals ? [...config.appeals] : [],
+      timeline: [],
+      timers: { version: 0 },
+      appeals: config.appeals ? [...config.appeals] : [],
       summary: undefined,
       createdAt,
       updatedAt: createdAt,
-      metadata: config.metadata ? { ...config.metadata } : undefined
+      metadata: config.metadata ? { ...config.metadata } : undefined,
     };
 
-    this.appendTimeline('phase_changed', { from: null, to: 'SETUP', phaseVersion: this.state.phaseVersion });
+    this.appendTimeline('phase_changed', {
+      from: null,
+      to: 'SETUP',
+      phaseVersion: this.state.phaseVersion,
+    });
   }
 
   getState(): RoundState {
@@ -91,7 +104,10 @@ export class RoundEngine {
 
     const now = this.clock();
     const timestamp = now.toISOString();
-    const collectDeadline = this.computeDeadlineFrom(now, durationSec ?? this.state.settings.durations.collectSec);
+    const collectDeadline = this.computeDeadlineFrom(
+      now,
+      durationSec ?? this.state.settings.durations.collectSec,
+    );
 
     this.transitionTo('COLLECTING', { expiresAt: collectDeadline }, timestamp);
     const collectTimer = this.createTimerWindow(timestamp, collectDeadline);
@@ -100,10 +116,10 @@ export class RoundEngine {
         timers: this.mergeTimers(timestamp, {
           collect: collectTimer,
           review: null,
-          break: null
-        })
+          break: null,
+        }),
       },
-      timestamp
+      timestamp,
     );
 
     return this.state;
@@ -119,11 +135,16 @@ export class RoundEngine {
     }
 
     const timestamp = this.nowIso();
-    const hadAllAnswersBefore = this.hasAllParticipantsAnswered(this.state.answers);
+    const hadAllAnswersBefore = this.hasAllParticipantsAnswered(
+      this.state.answers,
+    );
     const answers = [...this.state.answers];
-    const existingIndex = answers.findIndex((answer) => answer.authorId === command.playerId);
+    const existingIndex = answers.findIndex(
+      (answer) => answer.authorId === command.playerId,
+    );
 
-    const baseAnswer: RoundAnswer | undefined = existingIndex >= 0 ? answers[existingIndex] : undefined;
+    const baseAnswer: RoundAnswer | undefined =
+      existingIndex >= 0 ? answers[existingIndex] : undefined;
     const answerId = baseAnswer?.id ?? this.nextId('ans');
 
     const answer: RoundAnswer = {
@@ -135,7 +156,7 @@ export class RoundEngine {
       updatedAt: timestamp,
       isAnonymous: true,
       revision: baseAnswer ? (baseAnswer.revision ?? 0) + 1 : 0,
-      revealedAt: baseAnswer?.revealedAt ?? null
+      revealedAt: baseAnswer?.revealedAt ?? null,
     };
 
     if (existingIndex >= 0) {
@@ -155,17 +176,17 @@ export class RoundEngine {
       {
         answerId,
         playerId: participant.playerId,
-        attachments: answer.attachments?.length ?? 0
+        attachments: answer.attachments?.length ?? 0,
       },
       participant.playerId,
-      timestamp
+      timestamp,
     );
 
     return {
       roomId: this.state.roomId,
       roundId: this.state.roundId,
       answer,
-      totalAnswers: answers.length
+      totalAnswers: answers.length,
     };
   }
 
@@ -174,16 +195,19 @@ export class RoundEngine {
 
     const now = this.clock();
     const timestamp = now.toISOString();
-    const reviewDeadline = this.computeDeadlineFrom(now, durationSec ?? this.state.settings.durations.reviewSec);
+    const reviewDeadline = this.computeDeadlineFrom(
+      now,
+      durationSec ?? this.state.settings.durations.reviewSec,
+    );
 
     this.revealAnswers(timestamp);
     this.appendTimeline(
       'answer_revealed',
       {
-        answerIds: this.state.answers.map((answer) => answer.id)
+        answerIds: this.state.answers.map((answer) => answer.id),
       },
       undefined,
-      timestamp
+      timestamp,
     );
 
     this.transitionTo('REVIEW', { expiresAt: reviewDeadline }, timestamp);
@@ -193,10 +217,10 @@ export class RoundEngine {
         timers: this.mergeTimers(timestamp, {
           collect: null,
           review: reviewTimer,
-          break: null
-        })
+          break: null,
+        }),
       },
-      timestamp
+      timestamp,
     );
 
     return this.state;
@@ -204,7 +228,7 @@ export class RoundEngine {
 
   revealAnswers(timestamp: string): void {
     const answers = this.state.answers.map((answer) =>
-      answer.revealedAt ? answer : { ...answer, revealedAt: timestamp }
+      answer.revealedAt ? answer : { ...answer, revealedAt: timestamp },
     );
     this.updateState({ answers }, timestamp);
   }
@@ -215,25 +239,35 @@ export class RoundEngine {
 
     const assignment = this.getAssignmentFor(command.playerId);
 
-    const answer = this.state.answers.find((item) => item.id === command.answerId);
+    const answer = this.state.answers.find(
+      (item) => item.id === command.answerId,
+    );
     if (!answer) {
       throw new Error('Answer not found');
     }
 
-    if (!this.state.settings.allowSelfVote && answer.authorId === command.playerId) {
+    if (
+      !this.state.settings.allowSelfVote &&
+      answer.authorId === command.playerId
+    ) {
       throw new Error('Self voting is disabled for this round');
     }
 
     if (assignment) {
-      const targetAnswer = this.state.answers.find((item) => item.authorId === assignment.targetPlayerId);
+      const targetAnswer = this.state.answers.find(
+        (item) => item.authorId === assignment.targetPlayerId,
+      );
       if (!targetAnswer) {
-        throw Object.assign(new Error('target_answer_missing'), { statusCode: 409, code: 'target_answer_missing' });
+        throw Object.assign(new Error('target_answer_missing'), {
+          statusCode: 409,
+          code: 'target_answer_missing',
+        });
       }
 
       if (targetAnswer.id !== command.answerId) {
         throw Object.assign(new Error('vote_assignment_mismatch'), {
           statusCode: 403,
-          code: 'vote_assignment_mismatch'
+          code: 'vote_assignment_mismatch',
         });
       }
     }
@@ -249,7 +283,11 @@ export class RoundEngine {
 
     const usingAllocations = command.allocations != null;
     const normalizedAllocations = usingAllocations
-      ? this.normalizeAllocations(command.allocations ?? null, virtueLimits, allowNegative)
+      ? this.normalizeAllocations(
+          command.allocations ?? null,
+          virtueLimits,
+          allowNegative,
+        )
       : null;
 
     let voteValue: RoundVoteValue = command.value;
@@ -257,12 +295,14 @@ export class RoundEngine {
     let allocationsSnapshot: RoundVoteAllocations | null = null;
 
     if (normalizedAllocations) {
-      let { positive, negative, total } = this.computeAllocationTotals(normalizedAllocations);
+      let { positive, negative, total } = this.computeAllocationTotals(
+        normalizedAllocations,
+      );
 
       if (positive > maxScore) {
         throw Object.assign(new Error('vote_weight_exceeds_assignment'), {
           statusCode: 403,
-          code: 'vote_weight_exceeds_assignment'
+          code: 'vote_weight_exceeds_assignment',
         });
       }
 
@@ -272,11 +312,13 @@ export class RoundEngine {
             normalizedAllocations[key] = 0;
           }
         }
-        ({ positive, negative, total } = this.computeAllocationTotals(normalizedAllocations));
+        ({ positive, negative, total } = this.computeAllocationTotals(
+          normalizedAllocations,
+        ));
       } else if (allowNegative && negative < minScore) {
         throw Object.assign(new Error('vote_weight_exceeds_assignment'), {
           statusCode: 403,
-          code: 'vote_weight_exceeds_assignment'
+          code: 'vote_weight_exceeds_assignment',
         });
       }
 
@@ -295,30 +337,40 @@ export class RoundEngine {
 
       allocationsSnapshot = this.cloneAllocations(normalizedAllocations);
     } else {
-      const normalizedWeight = typeof command.weight === 'number' ? Math.floor(command.weight) : null;
-      const requestedWeight = normalizedWeight !== null ? Math.max(0, normalizedWeight) : null;
-      const tentativeWeight = requestedWeight === null ? (command.value === 'NEUTRAL' ? 0 : 1) : requestedWeight;
+      const normalizedWeight =
+        typeof command.weight === 'number' ? Math.floor(command.weight) : null;
+      const requestedWeight =
+        normalizedWeight !== null ? Math.max(0, normalizedWeight) : null;
+      const tentativeWeight =
+        requestedWeight === null
+          ? command.value === 'NEUTRAL'
+            ? 0
+            : 1
+          : requestedWeight;
 
       if (command.value !== 'NEUTRAL' && tentativeWeight > maxScore) {
         throw Object.assign(new Error('vote_weight_exceeds_assignment'), {
           statusCode: 403,
-          code: 'vote_weight_exceeds_assignment'
+          code: 'vote_weight_exceeds_assignment',
         });
       }
 
-      voteWeight = requestedWeight === null
-        ? command.value === 'NEUTRAL'
-          ? 0
-          : 1
-        : requestedWeight === 0 && command.value !== 'NEUTRAL'
-          ? 1
-          : requestedWeight;
+      voteWeight =
+        requestedWeight === null
+          ? command.value === 'NEUTRAL'
+            ? 0
+            : 1
+          : requestedWeight === 0 && command.value !== 'NEUTRAL'
+            ? 1
+            : requestedWeight;
       allocationsSnapshot = null;
     }
     const timestamp = this.nowIso();
 
     const votes = [...this.state.votes];
-    const existingIndex = votes.findIndex((vote) => vote.voterId === command.playerId);
+    const existingIndex = votes.findIndex(
+      (vote) => vote.voterId === command.playerId,
+    );
     const baseVote = existingIndex >= 0 ? votes[existingIndex] : undefined;
 
     const vote: RoundVote = baseVote
@@ -329,7 +381,7 @@ export class RoundEngine {
           weight: voteWeight,
           allocations: allocationsSnapshot,
           comment: command.comment ?? baseVote.comment ?? null,
-          updatedAt: timestamp
+          updatedAt: timestamp,
         }
       : {
           id: this.nextId('vote'),
@@ -340,7 +392,7 @@ export class RoundEngine {
           allocations: allocationsSnapshot,
           comment: command.comment ?? null,
           createdAt: timestamp,
-          updatedAt: timestamp
+          updatedAt: timestamp,
         };
 
     if (existingIndex >= 0) {
@@ -360,10 +412,10 @@ export class RoundEngine {
         playerId: command.playerId,
         answerId: command.answerId,
         value: voteValue,
-        weight: voteWeight
+        weight: voteWeight,
       },
       command.playerId,
-      timestamp
+      timestamp,
     );
 
     return this.getVotesSnapshot();
@@ -373,13 +425,21 @@ export class RoundEngine {
     this.ensurePhase(['SCORING', 'COMPLETE']);
     this.ensureParticipant(command.playerId);
 
-    const answer = this.state.answers.find((item) => item.id === command.answerId);
+    const answer = this.state.answers.find(
+      (item) => item.id === command.answerId,
+    );
     if (!answer) {
-      throw Object.assign(new Error('answer_not_found'), { statusCode: 404, code: 'answer_not_found' });
+      throw Object.assign(new Error('answer_not_found'), {
+        statusCode: 404,
+        code: 'answer_not_found',
+      });
     }
 
     const existing = this.state.appeals.find(
-      (appeal) => appeal.playerId === command.playerId && appeal.answerId === command.answerId && appeal.status === 'PENDING'
+      (appeal) =>
+        appeal.playerId === command.playerId &&
+        appeal.answerId === command.answerId &&
+        appeal.status === 'PENDING',
     );
     if (existing) {
       return existing;
@@ -393,7 +453,7 @@ export class RoundEngine {
       playerId: command.playerId,
       reason: command.reason ?? null,
       status: 'PENDING',
-      submittedAt: timestamp
+      submittedAt: timestamp,
     };
 
     const appeals = [...this.state.appeals, appeal];
@@ -402,10 +462,10 @@ export class RoundEngine {
       'appeal_submitted',
       {
         appealId: appeal.id,
-        answerId: command.answerId
+        answerId: command.answerId,
       },
       command.playerId,
-      timestamp
+      timestamp,
     );
 
     return appeal;
@@ -418,7 +478,10 @@ export class RoundEngine {
     const appeals = [...this.state.appeals];
     const index = appeals.findIndex((item) => item.id === command.appealId);
     if (index < 0) {
-      throw Object.assign(new Error('appeal_not_found'), { statusCode: 404, code: 'appeal_not_found' });
+      throw Object.assign(new Error('appeal_not_found'), {
+        statusCode: 404,
+        code: 'appeal_not_found',
+      });
     }
 
     const existing = appeals[index];
@@ -433,7 +496,7 @@ export class RoundEngine {
       resolvedAt: timestamp,
       resolutionNotes: command.notes ?? null,
       resolvedBy: resolver.playerId,
-      resolvedByDisplayName: resolver.displayName ?? null
+      resolvedByDisplayName: resolver.displayName ?? null,
     };
 
     appeals[index] = updated;
@@ -443,10 +506,10 @@ export class RoundEngine {
       {
         appealId: updated.id,
         answerId: updated.answerId,
-        status: updated.status
+        status: updated.status,
       },
       resolver.playerId,
-      timestamp
+      timestamp,
     );
 
     return updated;
@@ -456,16 +519,20 @@ export class RoundEngine {
     this.ensurePhase('REVIEW');
 
     const timestamp = this.nowIso();
-    this.transitionTo('SCORING', { reason: reason ?? null, expiresAt: null }, timestamp);
+    this.transitionTo(
+      'SCORING',
+      { reason: reason ?? null, expiresAt: null },
+      timestamp,
+    );
     this.updateState(
       {
         timers: this.mergeTimers(timestamp, {
           collect: null,
           review: null,
-          break: null
-        })
+          break: null,
+        }),
       },
-      timestamp
+      timestamp,
     );
 
     return this.state;
@@ -474,7 +541,11 @@ export class RoundEngine {
   advancePhase(command: AdvanceRoundPhaseCommand): RoundState {
     if (command.force) {
       const timestamp = this.nowIso();
-      this.transitionTo(command.targetPhase, { reason: command.reason ?? 'forced', expiresAt: null }, timestamp);
+      this.transitionTo(
+        command.targetPhase,
+        { reason: command.reason ?? 'forced', expiresAt: null },
+        timestamp,
+      );
       return this.state;
     }
 
@@ -489,7 +560,9 @@ export class RoundEngine {
         this.finalizeRound();
         return this.state;
       default:
-        throw new Error(`Unsupported phase transition to ${command.targetPhase}`);
+        throw new Error(
+          `Unsupported phase transition to ${command.targetPhase}`,
+        );
     }
   }
 
@@ -506,7 +579,8 @@ export class RoundEngine {
     const answerScores: AnswerScore[] = this.state.answers.map((answer) => {
       const raw = breakdownMap.get(answer.id);
       const breakdown = this.cloneBreakdown(raw);
-      const votesCount = breakdown.approve + breakdown.neutral + breakdown.reject;
+      const votesCount =
+        breakdown.approve + breakdown.neutral + breakdown.reject;
       const minimumVotes = this.state.settings.scoring.minimumVotesToScore;
       const totalScore = votesCount >= minimumVotes ? breakdown.totalWeight : 0;
 
@@ -514,7 +588,7 @@ export class RoundEngine {
         answerId: answer.id,
         authorId: answer.authorId,
         breakdown,
-        totalScore: this.roundTo(totalScore)
+        totalScore: this.roundTo(totalScore),
       };
     });
 
@@ -527,7 +601,7 @@ export class RoundEngine {
       completedAt: timestamp,
       answerScores,
       topAnswerId,
-      scores
+      scores,
     };
 
     this.updateState(
@@ -536,25 +610,36 @@ export class RoundEngine {
         timers: this.mergeTimers(timestamp, {
           collect: null,
           review: null,
-          break: null
-        })
+          break: null,
+        }),
       },
-      timestamp
+      timestamp,
     );
 
-    this.transitionTo('COMPLETE', { reason: 'finalized', expiresAt: null }, timestamp);
-    this.appendTimeline('round_completed', { topAnswerId }, undefined, timestamp);
+    this.transitionTo(
+      'COMPLETE',
+      { reason: 'finalized', expiresAt: null },
+      timestamp,
+    );
+    this.appendTimeline(
+      'round_completed',
+      { topAnswerId },
+      undefined,
+      timestamp,
+    );
 
     return summary;
   }
 
   getVotesSnapshot(): VotesUpdatedPayload {
-    const breakdownEntries = [...this.computeVoteBreakdownMap().entries()].map(([answerId, data]) => [answerId, this.cloneBreakdown(data)] as const);
+    const breakdownEntries = [...this.computeVoteBreakdownMap().entries()].map(
+      ([answerId, data]) => [answerId, this.cloneBreakdown(data)] as const,
+    );
     return {
       roomId: this.state.roomId,
       roundId: this.state.roundId,
       votes: this.state.votes,
-      breakdown: Object.fromEntries(breakdownEntries)
+      breakdown: Object.fromEntries(breakdownEntries),
     };
   }
 
@@ -567,14 +652,16 @@ export class RoundEngine {
       roomId: this.state.roomId,
       roundId: this.state.roundId,
       summary: this.state.summary,
-      answers: this.state.answers
+      answers: this.state.answers,
     };
   }
 
   private ensurePhase(expected: RoundPhase | RoundPhase[]): void {
     const allowed = Array.isArray(expected) ? expected : [expected];
     if (!allowed.includes(this.state.phase)) {
-      throw new Error(`Invalid phase transition. Expected ${allowed.join(', ')} but current phase is ${this.state.phase}`);
+      throw new Error(
+        `Invalid phase transition. Expected ${allowed.join(', ')} but current phase is ${this.state.phase}`,
+      );
     }
   }
 
@@ -586,7 +673,9 @@ export class RoundEngine {
     return participant;
   }
 
-  private getAssignmentFor(playerId: string): RoundAssignmentDetails | undefined {
+  private getAssignmentFor(
+    playerId: string,
+  ): RoundAssignmentDetails | undefined {
     const assignments = this.getAssignments();
     return assignments ? assignments[playerId] : undefined;
   }
@@ -604,7 +693,7 @@ export class RoundEngine {
         approve: 0,
         neutral: 0,
         reject: 0,
-        totalWeight: 0
+        totalWeight: 0,
       };
 
       switch (vote.value) {
@@ -639,11 +728,12 @@ export class RoundEngine {
         fairness: 0,
         responsibility: 0,
         total: 0,
-        reason: 'votes'
+        reason: 'votes',
       });
     }
 
-    const clamp = (value: number) => (scoring.allowNegativeScores ? value : Math.max(0, value));
+    const clamp = (value: number) =>
+      scoring.allowNegativeScores ? value : Math.max(0, value);
 
     // Aggregate virtue deltas per participant, clamping negatives when configuration disallows them.
     for (const score of answerScores) {
@@ -654,12 +744,18 @@ export class RoundEngine {
 
       const honesty = clamp(score.totalScore * scoring.virtueWeights.honesty);
       const fairness = clamp(score.totalScore * scoring.virtueWeights.fairness);
-      const responsibility = clamp(score.totalScore * scoring.virtueWeights.responsibility);
+      const responsibility = clamp(
+        score.totalScore * scoring.virtueWeights.responsibility,
+      );
 
       entry.honesty = this.roundTo(entry.honesty + honesty);
       entry.fairness = this.roundTo(entry.fairness + fairness);
-      entry.responsibility = this.roundTo(entry.responsibility + responsibility);
-      entry.total = this.roundTo(entry.honesty + entry.fairness + entry.responsibility);
+      entry.responsibility = this.roundTo(
+        entry.responsibility + responsibility,
+      );
+      entry.total = this.roundTo(
+        entry.honesty + entry.fairness + entry.responsibility,
+      );
     }
 
     return [...scoreboard.values()].sort((a, b) => b.total - a.total);
@@ -669,10 +765,16 @@ export class RoundEngine {
     let winner: { id: string; score: number; createdAt: string } | null = null;
 
     for (const score of answerScores) {
-      const answer = this.state.answers.find((item) => item.id === score.answerId);
+      const answer = this.state.answers.find(
+        (item) => item.id === score.answerId,
+      );
       const createdAt = answer?.createdAt ?? '9999-12-31T23:59:59.999Z';
 
-      if (!winner || score.totalScore > winner.score || (score.totalScore === winner.score && createdAt < winner.createdAt)) {
+      if (
+        !winner ||
+        score.totalScore > winner.score ||
+        (score.totalScore === winner.score && createdAt < winner.createdAt)
+      ) {
         winner = { id: score.answerId, score: score.totalScore, createdAt };
       }
     }
@@ -680,7 +782,15 @@ export class RoundEngine {
     return winner?.id ?? null;
   }
 
-  private transitionTo(phase: RoundPhase, options: { actorId?: string; reason?: string | null; expiresAt?: string | null } = {}, timestamp = this.nowIso()): void {
+  private transitionTo(
+    phase: RoundPhase,
+    options: {
+      actorId?: string;
+      reason?: string | null;
+      expiresAt?: string | null;
+    } = {},
+    timestamp = this.nowIso(),
+  ): void {
     const previous = this.state.phase;
     const phaseVersion = (this.state.phaseVersion ?? 0) + 1;
     this.updateState(
@@ -688,9 +798,9 @@ export class RoundEngine {
         phase,
         phaseStartedAt: timestamp,
         phaseEndsAt: options.expiresAt ?? null,
-        phaseVersion
+        phaseVersion,
       },
-      timestamp
+      timestamp,
     );
 
     this.appendTimeline(
@@ -700,14 +810,19 @@ export class RoundEngine {
         to: phase,
         reason: options.reason ?? null,
         phaseEndsAt: options.expiresAt ?? null,
-        phaseVersion
+        phaseVersion,
       },
       options.actorId,
-      timestamp
+      timestamp,
     );
   }
 
-  private appendTimeline(type: RoundTimelineEventType, payload: TimelinePayload, actorId?: string, timestamp = this.nowIso()): void {
+  private appendTimeline(
+    type: RoundTimelineEventType,
+    payload: TimelinePayload,
+    actorId?: string,
+    timestamp = this.nowIso(),
+  ): void {
     this.state = {
       ...this.state,
       timeline: [
@@ -717,28 +832,34 @@ export class RoundEngine {
           type,
           at: timestamp,
           actorId,
-          payload
-        }
+          payload,
+        },
       ],
-      updatedAt: timestamp
+      updatedAt: timestamp,
     };
   }
 
-  private updateState(partial: Partial<RoundState>, timestamp = this.nowIso()): void {
+  private updateState(
+    partial: Partial<RoundState>,
+    timestamp = this.nowIso(),
+  ): void {
     this.state = {
       ...this.state,
       ...partial,
-      updatedAt: timestamp
+      updatedAt: timestamp,
     };
   }
 
-  private mergeTimers(referenceIso: string, updates: Partial<Record<TimerSlot, TimerWindow | null>>): RoundTimerSnapshot {
+  private mergeTimers(
+    referenceIso: string,
+    updates: Partial<Record<TimerSlot, TimerWindow | null>>,
+  ): RoundTimerSnapshot {
     const current = this.state.timers ?? { version: 0 };
     const result: RoundTimerSnapshot = {
       version: current.version,
       collect: current.collect ? { ...current.collect } : undefined,
       review: current.review ? { ...current.review } : undefined,
-      break: current.break ? { ...current.break } : undefined
+      break: current.break ? { ...current.break } : undefined,
     };
 
     let changed = false;
@@ -753,7 +874,8 @@ export class RoundEngine {
       changed = true;
 
       if (value === null) {
-        (result as Record<TimerSlot, TimerWindow | undefined>)[slot] = undefined;
+        (result as Record<TimerSlot, TimerWindow | undefined>)[slot] =
+          undefined;
         continue;
       }
 
@@ -761,7 +883,8 @@ export class RoundEngine {
         continue;
       }
 
-      (result as Record<TimerSlot, TimerWindow | undefined>)[slot] = this.normalizeTimerWindow(value, referenceIso);
+      (result as Record<TimerSlot, TimerWindow | undefined>)[slot] =
+        this.normalizeTimerWindow(value, referenceIso);
     }
 
     if (!changed) {
@@ -787,25 +910,30 @@ export class RoundEngine {
     return uniqueAuthors.size >= this.participants.size;
   }
 
-  private resolveVirtueLimits(assignment: RoundAssignmentDetails | null): Record<keyof RoundAssignmentDetails['impact'], number> {
-    const source = assignment?.impact ?? this.state.settings.scoring.virtueWeights;
+  private resolveVirtueLimits(
+    assignment: RoundAssignmentDetails | null,
+  ): Record<keyof RoundAssignmentDetails['impact'], number> {
+    const source =
+      assignment?.impact ?? this.state.settings.scoring.virtueWeights;
     return {
       honesty: Math.max(0, source.honesty ?? 0),
       fairness: Math.max(0, source.fairness ?? 0),
-      responsibility: Math.max(0, source.responsibility ?? 0)
+      responsibility: Math.max(0, source.responsibility ?? 0),
     };
   }
 
   private normalizeAllocations(
     raw: RoundVoteAllocations | null,
     limits: Record<keyof RoundAssignmentDetails['impact'], number>,
-    allowNegative: boolean
+    allowNegative: boolean,
   ): RoundVoteAllocations {
     const normalized: RoundVoteAllocations = {};
     for (const key of VIRTUE_KEYS) {
       const limit = Math.max(0, limits[key] ?? 0);
       const rawValue = raw?.[key] ?? 0;
-      const numeric = Number.isFinite(rawValue) ? Math.round(rawValue as number) : 0;
+      const numeric = Number.isFinite(rawValue)
+        ? Math.round(rawValue as number)
+        : 0;
       const min = allowNegative ? -limit : 0;
       const clamped = Math.max(min, Math.min(limit, numeric));
       normalized[key] = clamped;
@@ -813,7 +941,11 @@ export class RoundEngine {
     return normalized;
   }
 
-  private computeAllocationTotals(allocations: RoundVoteAllocations): { positive: number; negative: number; total: number } {
+  private computeAllocationTotals(allocations: RoundVoteAllocations): {
+    positive: number;
+    negative: number;
+    total: number;
+  } {
     let positive = 0;
     let negative = 0;
     for (const key of VIRTUE_KEYS) {
@@ -830,7 +962,9 @@ export class RoundEngine {
     return { positive, negative, total: positive + negative };
   }
 
-  private computePositiveCapacity(limits: Record<keyof RoundAssignmentDetails['impact'], number>): number {
+  private computePositiveCapacity(
+    limits: Record<keyof RoundAssignmentDetails['impact'], number>,
+  ): number {
     let total = 0;
     for (const key of VIRTUE_KEYS) {
       total += Math.max(0, limits[key] ?? 0);
@@ -838,7 +972,9 @@ export class RoundEngine {
     return total;
   }
 
-  private cloneAllocations(allocations: RoundVoteAllocations | null): RoundVoteAllocations | null {
+  private cloneAllocations(
+    allocations: RoundVoteAllocations | null,
+  ): RoundVoteAllocations | null {
     if (!allocations) {
       return null;
     }
@@ -904,7 +1040,9 @@ export class RoundEngine {
       return;
     }
 
-    const currentDeadline = this.state.phaseEndsAt ? new Date(this.state.phaseEndsAt).getTime() : null;
+    const currentDeadline = this.state.phaseEndsAt
+      ? new Date(this.state.phaseEndsAt).getTime()
+      : null;
     const timestampMs = new Date(timestamp).getTime();
     const targetDeadlineMs = timestampMs + EARLY_COMPLETION_BUFFER_MS;
 
@@ -920,11 +1058,11 @@ export class RoundEngine {
         timers: this.mergeTimers(timestamp, {
           collect: {
             startedAt: this.state.phaseStartedAt,
-            endsAt: newDeadlineIso
-          }
-        })
+            endsAt: newDeadlineIso,
+          },
+        }),
       },
-      timestamp
+      timestamp,
     );
   }
 
@@ -933,7 +1071,9 @@ export class RoundEngine {
       return;
     }
 
-    const currentDeadline = this.state.phaseEndsAt ? new Date(this.state.phaseEndsAt).getTime() : null;
+    const currentDeadline = this.state.phaseEndsAt
+      ? new Date(this.state.phaseEndsAt).getTime()
+      : null;
     const timestampMs = new Date(timestamp).getTime();
     const targetDeadlineMs = timestampMs + EARLY_COMPLETION_BUFFER_MS;
 
@@ -949,25 +1089,31 @@ export class RoundEngine {
         timers: this.mergeTimers(timestamp, {
           review: {
             startedAt: this.state.phaseStartedAt,
-            endsAt: newDeadlineIso
-          }
-        })
+            endsAt: newDeadlineIso,
+          },
+        }),
       },
-      timestamp
+      timestamp,
     );
   }
 
-  private createTimerWindow(startedAt: string, endsAt: string | null): TimerWindow | null {
+  private createTimerWindow(
+    startedAt: string,
+    endsAt: string | null,
+  ): TimerWindow | null {
     if (!endsAt) {
       return null;
     }
     return this.normalizeTimerWindow({ startedAt, endsAt }, startedAt);
   }
 
-  private normalizeTimerWindow(window: TimerWindow, referenceIso: string): TimerWindow {
+  private normalizeTimerWindow(
+    window: TimerWindow,
+    referenceIso: string,
+  ): TimerWindow {
     const normalized: TimerWindow = {
       startedAt: window.startedAt,
-      endsAt: window.endsAt
+      endsAt: window.endsAt,
     };
 
     if (window.pausedAt !== undefined) {
@@ -992,7 +1138,7 @@ export class RoundEngine {
       approve: data?.approve ?? 0,
       neutral: data?.neutral ?? 0,
       reject: data?.reject ?? 0,
-      totalWeight: this.roundTo(data?.totalWeight ?? 0)
+      totalWeight: this.roundTo(data?.totalWeight ?? 0),
     };
   }
 

@@ -8,7 +8,7 @@ import type {
   VirtueCategory,
   Vote,
   PlayerRole,
-  PlayerStatus
+  PlayerStatus,
 } from './entities';
 import type {
   SubmitAnswerCommand,
@@ -16,7 +16,7 @@ import type {
   RoundPhase,
   RoundState,
   RoundAutomationSnapshot,
-  RoundAssignmentsPayload
+  RoundAssignmentsPayload,
 } from './round';
 
 export type RoomParticipantRole = 'PLAYER' | 'SPECTATOR';
@@ -281,7 +281,9 @@ export interface SocketErrorPayload {
   retryable?: boolean;
 }
 
-export type SocketAck<T = void> = (response: { ok: true; data: T } | { ok: false; error: SocketErrorPayload }) => void;
+export type SocketAck<T = void> = (
+  response: { ok: true; data: T } | { ok: false; error: SocketErrorPayload },
+) => void;
 
 export interface RoomListPayload {
   rooms: RoomListItem[];

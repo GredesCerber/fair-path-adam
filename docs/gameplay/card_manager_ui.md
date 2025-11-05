@@ -5,6 +5,7 @@
 ### 1. Main Page (`/admin/cards`)
 
 **Header Section:**
+
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │ Менеджер карточек                                           │
@@ -13,6 +14,7 @@
 ```
 
 **Action Bar:**
+
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │ [Создать новую карточку] [Все (Локаль)▼] [Все (Категория)▼] │
@@ -112,6 +114,7 @@ When a card has an imageUrl:
 ### 5. Filter Dropdowns
 
 **Locale Filter:**
+
 ```
 [Все (Локаль) ▼]
   ├─ Все
@@ -120,6 +123,7 @@ When a card has an imageUrl:
 ```
 
 **Category Filter:**
+
 ```
 [Все (Категория) ▼]
   ├─ Все
@@ -131,6 +135,7 @@ When a card has an imageUrl:
 ### 6. Edit Mode
 
 When editing, the same form appears but with:
+
 - Pre-filled values from the existing card
 - Button text changes to "Обновить карточку"
 - Header shows "Обновить карточку" instead of "Создать карточку"
@@ -138,6 +143,7 @@ When editing, the same form appears but with:
 ### 7. Success/Error Messages
 
 **Success:**
+
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │ ✓ Карточка создана                                          │
@@ -145,6 +151,7 @@ When editing, the same form appears but with:
 ```
 
 **Error:**
+
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │ ✗ Не удалось создать карточку: missing_required_fields      │
@@ -164,6 +171,7 @@ When editing, the same form appears but with:
 ## Color Scheme
 
 The interface uses Tailwind CSS with the following colors:
+
 - **Primary Actions:** Blue (bg-blue-600, hover:bg-blue-700)
 - **Edit Button:** Yellow (bg-yellow-500, hover:bg-yellow-600)
 - **Delete Button:** Red (bg-red-500, hover:bg-red-600)
@@ -177,6 +185,7 @@ The interface uses Tailwind CSS with the following colors:
 ## Responsive Design
 
 The interface is responsive:
+
 - **Desktop:** Two-column grid for form fields
 - **Mobile:** Single column layout
 - **Cards:** Stack vertically on all screen sizes
@@ -185,6 +194,7 @@ The interface is responsive:
 ## User Flow
 
 ### Creating a Card
+
 1. Click "Создать новую карточку"
 2. Fill in required fields (title, body, locale, category)
 3. Optionally add image URL, tags, impact scores
@@ -193,6 +203,7 @@ The interface is responsive:
 6. Card appears in the list
 
 ### Editing a Card
+
 1. Find card in list
 2. Click "Редактировать" button
 3. Form appears with pre-filled data
@@ -202,6 +213,7 @@ The interface is responsive:
 7. Card updates in the list
 
 ### Deleting a Card
+
 1. Find card in list
 2. Click "Удалить" button
 3. Confirm in dialog
@@ -209,6 +221,7 @@ The interface is responsive:
 5. Card disappears from list
 
 ### Filtering Cards
+
 1. Select locale from dropdown (or "Все")
 2. Select category from dropdown (or "Все")
 3. List automatically updates to show matching cards
@@ -224,6 +237,7 @@ The interface is responsive:
 ## Navigation
 
 The card manager is accessible from:
+
 - Main navigation bar (when logged in)
 - Direct URL: `/admin/cards`
 - Link text: "Карточки" (in Russian) or "Карталар" (in Kazakh)

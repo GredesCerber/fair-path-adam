@@ -10,6 +10,7 @@ This file tracks major changes to the documentation structure and organization.
 ### Summary
 
 Reorganized documentation into clear purpose-based sections with consistent naming conventions:
+
 - Files: `snake_case.md`
 - Directories: `kebab-case`
 - Dates: `YYYY_MM_DD` format
@@ -26,12 +27,14 @@ Reorganized documentation into clear purpose-based sections with consistent nami
 #### Files Moved
 
 **To `gameplay/`:**
+
 - `concept/CARD_MANAGER.md` → `gameplay/card_manager.md`
 - `concept/CARD_MANAGER_SUMMARY.md` → `gameplay/card_manager_summary.md`
 - `concept/CARD_MANAGER_UI.md` → `gameplay/card_manager_ui.md`
 - `concept/inbox.md` → `gameplay/game_mechanics.md`
 
 **To `operations/ai-agents/`:**
+
 - `ai_tasks/ai_backend_agent.md` → `operations/ai-agents/backend_agent.md`
 - `ai_tasks/ai_devops_agent.md` → `operations/ai-agents/devops_agent.md`
 - `ai_tasks/ai_docs_agent.md` → `operations/ai-agents/docs_agent.md`
@@ -42,12 +45,14 @@ Reorganized documentation into clear purpose-based sections with consistent nami
 - `ai_tasks/ai_ui_agent.md` → `operations/ai-agents/ui_agent.md`
 
 **To `operations/`:**
+
 - `ai_tasks/contributors_task.md` → `operations/contributors.md`
 - `ai_tasks/game_implementation_microtasks.md` → `operations/game_implementation_tasks.md`
 - `backlog/backend_auth.md` → `operations/backend_auth_backlog.md`
 - `backlog/frontend_lobby.md` → `operations/frontend_lobby_backlog.md`
 
 **To `changelog/`:**
+
 - `history/2025-11-04-audit.md` → `changelog/2025_11_04_audit.md`
 - `history/changelog-session-2025-10-30.md` → `changelog/2025_10_30_session.md`
 - `history/README.md` → `changelog/README.md` (updated)
@@ -84,6 +89,7 @@ Reorganized documentation into clear purpose-based sections with consistent nami
 ### Rationale
 
 **Problems Addressed:**
+
 1. CARD_MANAGER files referenced incorrectly in main README
 2. Duplicate audit file in both root and history/
 3. Inconsistent naming conventions across files
@@ -91,6 +97,7 @@ Reorganized documentation into clear purpose-based sections with consistent nami
 5. Scattered task and backlog files
 
 **Benefits:**
+
 - Clear separation of concerns (gameplay vs. operations vs. API vs. architecture)
 - Consistent naming makes files easier to find and reference
 - Improved navigation through section README files

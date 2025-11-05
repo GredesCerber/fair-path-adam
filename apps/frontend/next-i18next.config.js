@@ -2,7 +2,7 @@ module.exports = {
   i18n: {
     defaultLocale: 'ru',
     locales: ['ru', 'kz'],
-    localeDetection: false
+    localeDetection: false,
   },
-  localePath: './public/locales'
+  localePath: './public/locales',
 };

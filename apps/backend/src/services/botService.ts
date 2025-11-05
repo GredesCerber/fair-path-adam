@@ -1,5 +1,9 @@
 import bcrypt from 'bcryptjs';
-import type { RoundState, RoundVoteValue, RoundScenario } from '@fairpath/shared';
+import type {
+  RoundState,
+  RoundVoteValue,
+  RoundScenario,
+} from '@fairpath/shared';
 import { prisma } from '../lib/prisma';
 
 export const BOT_USER_ID = 'fairpath-bot';
@@ -16,15 +20,15 @@ export async function ensureBotUser(): Promise<void> {
     where: { id: BOT_USER_ID },
     update: {
       displayName: BOT_DISPLAY_NAME,
-      nickname: BOT_NICKNAME
+      nickname: BOT_NICKNAME,
     },
     create: {
       id: BOT_USER_ID,
       email: BOT_EMAIL,
       passwordHash: await bcrypt.hash(BOT_PASSWORD, SALT_ROUNDS),
       displayName: BOT_DISPLAY_NAME,
-      nickname: BOT_NICKNAME
-    }
+      nickname: BOT_NICKNAME,
+    },
   });
 }
 
@@ -32,14 +36,20 @@ export function generateBotAnswer(_state: RoundState): string {
   return 'Read';
 }
 
-export function pickBotVoteValue(answerAuthorId: string, botPlayerId: string): RoundVoteValue {
+export function pickBotVoteValue(
+  answerAuthorId: string,
+  botPlayerId: string,
+): RoundVoteValue {
   if (answerAuthorId === botPlayerId) {
     return 'NEUTRAL';
   }
   return 'APPROVE';
 }
 
-export function generateBotVoteComment(value: RoundVoteValue, scenario: RoundScenario): string | null {
+export function generateBotVoteComment(
+  value: RoundVoteValue,
+  scenario: RoundScenario,
+): string | null {
   switch (value) {
     case 'APPROVE':
       return `Поддерживаю: решение поможет в ситуации "${scenario.title}".`;

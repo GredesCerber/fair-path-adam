@@ -3,13 +3,13 @@ import type {
   GameRoundLifecycleEventPayload,
   GameRoundSnapshot,
   GameScoreboardEntry,
-  Room
+  Room,
 } from '@fairpath/shared';
 import {
   startGameFlowRound,
   onGameFlowEvent,
   offGameFlowEvent,
-  syncGameFlowState
+  syncGameFlowState,
 } from '../gameFlowService';
 import { getRoomById } from '../roomService';
 
@@ -42,12 +42,12 @@ jest.mock('../../server/gameLogic', () => {
 
   return {
     GameManager: MockGameManager,
-    __getLastInstance: () => instances[instances.length - 1]
+    __getLastInstance: () => instances[instances.length - 1],
   };
 });
 
 jest.mock('../roomService', () => ({
-  getRoomById: jest.fn()
+  getRoomById: jest.fn(),
 }));
 
 type MockGameManager = {
@@ -62,7 +62,9 @@ type MockGameManager = {
   emit: (event: string, ...args: any[]) => boolean;
 };
 
-const mockedGetRoomById = getRoomById as jest.MockedFunction<typeof getRoomById>;
+const mockedGetRoomById = getRoomById as jest.MockedFunction<
+  typeof getRoomById
+>;
 
 const { __getLastInstance } = jest.requireMock('../../server/gameLogic') as {
   __getLastInstance: () => MockGameManager;
@@ -107,7 +109,7 @@ describe('gameFlowService', () => {
         modifiers: [],
         autoAdvance: true,
         botEnabled: false,
-        turnTimerSec: 60
+        turnTimerSec: 60,
       },
       players: [
         {
@@ -121,7 +123,7 @@ describe('gameFlowService', () => {
           reputationPoints: 0,
           status: 'ACTIVE',
           role: 'HOST',
-          isHost: true
+          isHost: true,
         },
         {
           id: 'player-2',
@@ -133,15 +135,15 @@ describe('gameFlowService', () => {
           responsibilityPoints: 0,
           reputationPoints: 0,
           status: 'ACTIVE',
-          role: 'PLAYER'
-        }
+          role: 'PLAYER',
+        },
       ],
       spectators: [],
       readyCount: 0,
       readyThreshold: 0,
       isPrivate: false,
       allowSpectators: true,
-      autoAdvance: true
+      autoAdvance: true,
     };
 
     roundSnapshot = {
@@ -155,7 +157,7 @@ describe('gameFlowService', () => {
       answers: [],
       reviewAssignments: [],
       ratings: [],
-      scores: []
+      scores: [],
     };
 
     scoreboard = room.players.map((player) => ({
@@ -165,7 +167,7 @@ describe('gameFlowService', () => {
       totalPoints: 0,
       justiceTotal: 0,
       responsibilityTotal: 0,
-      rounds: []
+      rounds: [],
     }));
 
     flowState = {
@@ -176,14 +178,14 @@ describe('gameFlowService', () => {
         totalRounds: room.config.roundLimit,
         answerDurationSec: room.config.collectTimerSec ?? 60,
         reviewDurationSec: room.config.voteTimerSec ?? 45,
-        locale: room.config.cardPackIds[0] ?? 'ru'
+        locale: room.config.cardPackIds[0] ?? 'ru',
       },
       currentRound: roundSnapshot,
       completedRounds: [],
       scoreboard,
       finalResults: null,
       startedAt: '2025-01-01T00:00:00.000Z',
-      updatedAt: '2025-01-01T00:00:00.000Z'
+      updatedAt: '2025-01-01T00:00:00.000Z',
     };
 
     mockedGetRoomById.mockReset();
@@ -204,13 +206,13 @@ describe('gameFlowService', () => {
         totalRounds: room.config.roundLimit,
         answerDurationSec: room.config.collectTimerSec,
         reviewDurationSec: room.config.voteTimerSec,
-        locale: room.config.cardPackIds[0]
-      })
+        locale: room.config.cardPackIds[0],
+      }),
     );
     expect(payload).toEqual<GameRoundLifecycleEventPayload>({
       roomId: room.id,
       round: roundSnapshot,
-      scoreboard
+      scoreboard,
     });
   });
 
@@ -218,7 +220,7 @@ describe('gameFlowService', () => {
     const roundPayload: GameRoundLifecycleEventPayload = {
       roomId: room.id,
       round: roundSnapshot,
-      scoreboard
+      scoreboard,
     };
 
     const lifecycleListener = jest.fn();
@@ -230,7 +232,10 @@ describe('gameFlowService', () => {
     manager.emit('round:start', roundPayload);
 
     expect(lifecycleListener).toHaveBeenCalledWith(roundPayload);
-    expect(flowListener).toHaveBeenCalledWith({ roomId: room.id, state: flowState });
+    expect(flowListener).toHaveBeenCalledWith({
+      roomId: room.id,
+      state: flowState,
+    });
 
     offGameFlowEvent('round:start', lifecycleListener);
     offGameFlowEvent('game:flowState', flowListener);

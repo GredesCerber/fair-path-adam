@@ -7,8 +7,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsc -w -p tsconfig.build.json",
-  "lint": "eslint \"src/**/*.{ts,tsx}\"",
-  "test": "jest --config ../../jest.config.ts --runTestsByPath tests/gameEngine.test.ts"
+    "lint": "eslint \"src/**/*.{ts,tsx}\"",
+    "test": "jest --config ../../jest.config.ts --runTestsByPath tests/gameEngine.test.ts"
   },
   "dependencies": {
     "@fairpath/shared": "workspace:*"

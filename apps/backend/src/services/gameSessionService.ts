@@ -5,7 +5,7 @@ import type {
   CardTranslation,
   Choice,
   ChoiceOutcome,
-  GameState
+  GameState,
 } from '@fairpath/shared';
 import { listCards } from './cardService';
 import { getRoomById } from './roomService';
@@ -30,19 +30,25 @@ export async function startGameSession(roomId: string): Promise<GameState> {
 
   const room = await getRoomById(roomId);
   if (!room) {
-    throw Object.assign(new Error('room_not_found'), { statusCode: 404, code: 'room_not_found' });
+    throw Object.assign(new Error('room_not_found'), {
+      statusCode: 404,
+      code: 'room_not_found',
+    });
   }
 
   const cards = await resolveDeck();
   if (cards.length === 0) {
-    throw Object.assign(new Error('no_cards_available'), { statusCode: 500, code: 'no_cards_available' });
+    throw Object.assign(new Error('no_cards_available'), {
+      statusCode: 500,
+      code: 'no_cards_available',
+    });
   }
 
   const engine = new GameEngine({
     room,
     players: room.players,
     cards,
-    plugins: defaultPlugins
+    plugins: defaultPlugins,
   });
 
   const state = engine.startGame();
@@ -59,10 +65,17 @@ export function hasGameSession(roomId: string): boolean {
   return sessions.has(roomId);
 }
 
-export function submitChoiceForRoom(roomId: string, playerId: string, choiceId: string): GameState {
+export function submitChoiceForRoom(
+  roomId: string,
+  playerId: string,
+  choiceId: string,
+): GameState {
   const session = sessions.get(roomId);
   if (!session) {
-    throw Object.assign(new Error('game_not_started'), { statusCode: 409, code: 'game_not_started' });
+    throw Object.assign(new Error('game_not_started'), {
+      statusCode: 409,
+      code: 'game_not_started',
+    });
   }
 
   session.engine.submitAnswer(playerId, choiceId);
@@ -74,7 +87,10 @@ export function disposeGameSession(roomId: string): void {
   sessions.delete(roomId);
 }
 
-type CardRecord = Omit<SharedCard, 'payload' | 'translations' | 'createdAt' | 'updatedAt'> & {
+type CardRecord = Omit<
+  SharedCard,
+  'payload' | 'translations' | 'createdAt' | 'updatedAt'
+> & {
   payload?: Record<string, unknown> | null;
   translations: Array<
     Pick<CardTranslation, 'id' | 'cardId' | 'locale' | 'title' | 'body'> & {
@@ -99,12 +115,23 @@ function toSharedCard(card: CardRecord): EngineCard {
       ? (card.payload as Record<string, unknown>)
       : ({} as Record<string, unknown>);
 
-  const translations = Array.isArray(card.translations) ? card.translations : [];
-  const preferredTranslation = translations.find((item) => item.locale?.startsWith('ru')) ?? translations[0];
+  const translations = Array.isArray(card.translations)
+    ? card.translations
+    : [];
+  const preferredTranslation =
+    translations.find((item) => item.locale?.startsWith('ru')) ??
+    translations[0];
 
-  const safeLocale = typeof preferredTranslation?.locale === 'string' ? preferredTranslation.locale : 'ru';
-  const title = preferredTranslation?.title?.trim() ? preferredTranslation.title : card.key;
-  const body = preferredTranslation?.body?.trim() ? preferredTranslation.body : card.key;
+  const safeLocale =
+    typeof preferredTranslation?.locale === 'string'
+      ? preferredTranslation.locale
+      : 'ru';
+  const title = preferredTranslation?.title?.trim()
+    ? preferredTranslation.title
+    : card.key;
+  const body = preferredTranslation?.body?.trim()
+    ? preferredTranslation.body
+    : card.key;
 
   const rawGuidance =
     typeof (payload as { guidance?: unknown }).guidance === 'string'
@@ -116,18 +143,24 @@ function toSharedCard(card: CardRecord): EngineCard {
     ? 'Пропустить ситуацию без действий'
     : 'Skip without action';
 
-  const impactHonesty = typeof card.impactHonesty === 'number' ? card.impactHonesty : 0;
-  const impactFairness = typeof card.impactFairness === 'number' ? card.impactFairness : 0;
+  const impactHonesty =
+    typeof card.impactHonesty === 'number' ? card.impactHonesty : 0;
+  const impactFairness =
+    typeof card.impactFairness === 'number' ? card.impactFairness : 0;
   const impactResponsibility =
-    typeof card.impactResponsibility === 'number' ? card.impactResponsibility : 0;
-  const reputationSwing = Math.round((impactFairness + impactResponsibility) / 2);
+    typeof card.impactResponsibility === 'number'
+      ? card.impactResponsibility
+      : 0;
+  const reputationSwing = Math.round(
+    (impactFairness + impactResponsibility) / 2,
+  );
 
   const positiveOutcome: ChoiceOutcome = {
     honestyDelta: impactHonesty,
     fairnessDelta: impactFairness,
     responsibilityDelta: impactResponsibility,
     reputationDelta: Math.max(0, reputationSwing),
-    description: guidance
+    description: guidance,
   };
 
   const negativeOutcome: ChoiceOutcome = {
@@ -135,7 +168,7 @@ function toSharedCard(card: CardRecord): EngineCard {
     fairnessDelta: -Math.max(0, Math.abs(impactFairness)),
     responsibilityDelta: -Math.max(0, Math.abs(impactResponsibility)),
     reputationDelta: -Math.max(1, Math.abs(reputationSwing || 1)),
-    description: fallbackSkip
+    description: fallbackSkip,
   };
 
   const positiveLabel = safeLocale.startsWith('ru') ? 'Реагировать' : 'Respond';
@@ -146,17 +179,20 @@ function toSharedCard(card: CardRecord): EngineCard {
       ? translations.map((translation) => ({
           id: translation.id,
           cardId: translation.cardId,
-          locale: typeof translation.locale === 'string' ? translation.locale : safeLocale,
+          locale:
+            typeof translation.locale === 'string'
+              ? translation.locale
+              : safeLocale,
           title: translation.title?.trim() ? translation.title : title,
           body: translation.body?.trim() ? translation.body : body,
           createdAt:
             translation.createdAt instanceof Date
               ? translation.createdAt.toISOString()
-              : translation.createdAt ?? new Date().toISOString(),
+              : (translation.createdAt ?? new Date().toISOString()),
           updatedAt:
             translation.updatedAt instanceof Date
               ? translation.updatedAt.toISOString()
-              : translation.updatedAt ?? new Date().toISOString()
+              : (translation.updatedAt ?? new Date().toISOString()),
         }))
       : [
           {
@@ -166,14 +202,18 @@ function toSharedCard(card: CardRecord): EngineCard {
             title,
             body,
             createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
-          }
+            updatedAt: new Date().toISOString(),
+          },
         ];
 
   const createdAt =
-    card.createdAt instanceof Date ? card.createdAt.toISOString() : (card.createdAt as string);
+    card.createdAt instanceof Date
+      ? card.createdAt.toISOString()
+      : (card.createdAt as string);
   const updatedAt =
-    card.updatedAt instanceof Date ? card.updatedAt.toISOString() : (card.updatedAt as string);
+    card.updatedAt instanceof Date
+      ? card.updatedAt.toISOString()
+      : (card.updatedAt as string);
 
   return {
     id: card.id,
@@ -195,15 +235,15 @@ function toSharedCard(card: CardRecord): EngineCard {
         id: `${card.id}:engage`,
         label: positiveLabel,
         explanation: guidance,
-        outcome: positiveOutcome
+        outcome: positiveOutcome,
       },
       {
         id: `${card.id}:skip`,
         label: negativeLabel,
         explanation: fallbackSkip,
-        outcome: negativeOutcome
-      }
-    ]
+        outcome: negativeOutcome,
+      },
+    ],
   };
 }
 

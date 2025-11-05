@@ -2,9 +2,19 @@ export type AgeCategory = 'CHILD' | 'TEEN' | 'YOUNG_ADULT' | 'ADULT' | 'SENIOR';
 
 export type VirtueCategory = 'HONESTY' | 'FAIRNESS' | 'RESPONSIBILITY';
 
-export type RoomStatus = 'LOBBY' | 'IN_PROGRESS' | 'PAUSED' | 'FINISHED' | 'ARCHIVED';
+export type RoomStatus =
+  | 'LOBBY'
+  | 'IN_PROGRESS'
+  | 'PAUSED'
+  | 'FINISHED'
+  | 'ARCHIVED';
 
-export type RoomPhase = 'LOBBY' | 'ROUND_SETUP' | 'ROUND_ACTIVE' | 'BREAK' | 'FINISHED';
+export type RoomPhase =
+  | 'LOBBY'
+  | 'ROUND_SETUP'
+  | 'ROUND_ACTIVE'
+  | 'BREAK'
+  | 'FINISHED';
 
 export type RoomPrivacy = 'PUBLIC' | 'PRIVATE';
 

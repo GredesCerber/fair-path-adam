@@ -8,7 +8,7 @@ import type {
   GameScoreboardEntry,
   GameVirtueCard,
   PlayerState,
-  Room
+  Room,
 } from '@fairpath/shared';
 import { Button, Card } from '@fairpath/ui';
 
@@ -65,13 +65,14 @@ function formatCountdown(totalSeconds: number): string {
   const minutes = Math.floor(seconds / 60)
     .toString()
     .padStart(2, '0');
-  const rest = (seconds % 60)
-    .toString()
-    .padStart(2, '0');
+  const rest = (seconds % 60).toString().padStart(2, '0');
   return `${minutes}:${rest}`;
 }
 
-function resolveCard(assignments: GameRoundSnapshot['assignments'] | undefined, playerId: string | null): GameVirtueCard | null {
+function resolveCard(
+  assignments: GameRoundSnapshot['assignments'] | undefined,
+  playerId: string | null,
+): GameVirtueCard | null {
   if (!assignments || !playerId) {
     return null;
   }
@@ -79,37 +80,59 @@ function resolveCard(assignments: GameRoundSnapshot['assignments'] | undefined, 
   return record?.card ?? null;
 }
 
-function resolveExistingAnswer(round: GameRoundSnapshot | null, playerId: string | null) {
+function resolveExistingAnswer(
+  round: GameRoundSnapshot | null,
+  playerId: string | null,
+) {
   if (!round || !playerId) {
     return null;
   }
   return round.answers.find((answer) => answer.playerId === playerId) ?? null;
 }
 
-function resolveReviewAssignment(round: GameRoundSnapshot | null, playerId: string | null) {
+function resolveReviewAssignment(
+  round: GameRoundSnapshot | null,
+  playerId: string | null,
+) {
   if (!round || !playerId) {
     return null;
   }
-  return round.reviewAssignments.find((assignment) => assignment.reviewerId === playerId) ?? null;
+  return (
+    round.reviewAssignments.find(
+      (assignment) => assignment.reviewerId === playerId,
+    ) ?? null
+  );
 }
 
-function resolveExistingRating(round: GameRoundSnapshot | null, reviewerId: string | null, answerId: string | null): GameRoundRating | null {
+function resolveExistingRating(
+  round: GameRoundSnapshot | null,
+  reviewerId: string | null,
+  answerId: string | null,
+): GameRoundRating | null {
   if (!round || !reviewerId || !answerId) {
     return null;
   }
   return (
-    round.ratings.find((rating) => rating.reviewerId === reviewerId && rating.answerId === answerId) ?? null
+    round.ratings.find(
+      (rating) =>
+        rating.reviewerId === reviewerId && rating.answerId === answerId,
+    ) ?? null
   );
 }
 
 function ScoreboardTable({
   scoreboard,
   title,
-  labels
+  labels,
 }: {
   scoreboard: GameScoreboardEntry[];
   title: string;
-  labels: { player: string; points: string; justice: string; responsibility: string };
+  labels: {
+    player: string;
+    points: string;
+    justice: string;
+    responsibility: string;
+  };
 }) {
   if (!scoreboard || scoreboard.length === 0) {
     return null;
@@ -117,7 +140,9 @@ function ScoreboardTable({
   return (
     <Card className="bg-slate-900/60 border border-slate-700/60 text-slate-200">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">{title}</h3>
+        <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">
+          {title}
+        </h3>
       </div>
       <div className="overflow-x-auto">
         <table className="min-w-full text-sm">
@@ -133,13 +158,19 @@ function ScoreboardTable({
             {scoreboard.map((entry) => (
               <tr key={entry.playerId} className="border-t border-slate-800/70">
                 <td className="px-3 py-2">
-                  <div className="font-medium text-slate-100">{entry.displayName ?? entry.playerId}</div>
+                  <div className="font-medium text-slate-100">
+                    {entry.displayName ?? entry.playerId}
+                  </div>
                 </td>
                 <td className="px-3 py-2 text-right font-semibold text-emerald-300">
                   {entry.totalPoints.toFixed(1)}
                 </td>
-                <td className="px-3 py-2 text-right text-sky-300">{entry.justiceTotal.toFixed(1)}</td>
-                <td className="px-3 py-2 text-right text-amber-300">{entry.responsibilityTotal.toFixed(1)}</td>
+                <td className="px-3 py-2 text-right text-sky-300">
+                  {entry.justiceTotal.toFixed(1)}
+                </td>
+                <td className="px-3 py-2 text-right text-amber-300">
+                  {entry.responsibilityTotal.toFixed(1)}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -172,7 +203,7 @@ export function GameFlowView({
   onSubmitRating,
   ratingStatus,
   onSubmitAppeal,
-  appealStatus = { isPending: false, error: null }
+  appealStatus = { isPending: false, error: null },
 }: GameFlowViewProps) {
   const { t } = useTranslation('common');
 
@@ -183,20 +214,35 @@ export function GameFlowView({
   const currentRoundPhase = currentRound?.phase ?? null;
 
   const selfId = self?.id ?? null;
-  const selfAssignment = useMemo(() => resolveCard(assignments, selfId), [assignments, selfId]);
-  const existingAnswer = useMemo(() => resolveExistingAnswer(currentRound, selfId), [currentRound, selfId]);
+  const selfAssignment = useMemo(
+    () => resolveCard(assignments, selfId),
+    [assignments, selfId],
+  );
+  const existingAnswer = useMemo(
+    () => resolveExistingAnswer(currentRound, selfId),
+    [currentRound, selfId],
+  );
   const reviewAssignment = useMemo(
     () => resolveReviewAssignment(currentRound, selfId),
-    [currentRound, selfId]
+    [currentRound, selfId],
   );
   const existingRating = useMemo(
-    () => resolveExistingRating(currentRound, selfId, reviewAssignment?.answerId ?? null),
-    [currentRound, reviewAssignment?.answerId, selfId]
+    () =>
+      resolveExistingRating(
+        currentRound,
+        selfId,
+        reviewAssignment?.answerId ?? null,
+      ),
+    [currentRound, reviewAssignment?.answerId, selfId],
   );
 
   const [answerDraft, setAnswerDraft] = useState('');
-  const [justiceValue, setJusticeValue] = useState(existingRating?.justice ?? 0.5);
-  const [responsibilityValue, setResponsibilityValue] = useState(existingRating?.responsibility ?? 0.5);
+  const [justiceValue, setJusticeValue] = useState(
+    existingRating?.justice ?? 0.5,
+  );
+  const [responsibilityValue, setResponsibilityValue] = useState(
+    existingRating?.responsibility ?? 0.5,
+  );
   const [appealRequested, setAppealRequested] = useState(false);
 
   useEffect(() => {
@@ -216,16 +262,20 @@ export function GameFlowView({
     if (!currentRound || !existingAnswer) {
       return null;
     }
-    return currentRound.ratings.find((rating) => rating.answerId === existingAnswer.id) ?? null;
+    return (
+      currentRound.ratings.find(
+        (rating) => rating.answerId === existingAnswer.id,
+      ) ?? null
+    );
   }, [currentRound, existingAnswer?.id]);
 
   const titles: TitleMap = useMemo(
     () => ({
       'most-just': t('gameFlow.titleMostJust'),
       'most-responsible': t('gameFlow.titleMostResponsible'),
-      'best-answer': t('gameFlow.titleBestAnswer')
+      'best-answer': t('gameFlow.titleBestAnswer'),
     }),
-    [t]
+    [t],
   );
 
   const scoreboardLabels = useMemo(
@@ -233,9 +283,9 @@ export function GameFlowView({
       player: t('gameFlow.columns.player'),
       points: t('gameFlow.columns.points'),
       justice: t('gameFlow.columns.justice'),
-      responsibility: t('gameFlow.columns.responsibility')
+      responsibility: t('gameFlow.columns.responsibility'),
     }),
-    [t]
+    [t],
   );
 
   const roundScores = currentRound?.scores ?? [];
@@ -244,7 +294,7 @@ export function GameFlowView({
     isHost &&
       phase === 'resultsPhase' &&
       currentRound &&
-      currentRound.roundNumber < totalRounds
+      currentRound.roundNumber < totalRounds,
   );
 
   const finalResults = state?.finalResults ?? null;
@@ -267,9 +317,9 @@ export function GameFlowView({
     () => [
       { key: 'answer', label: t('gameFlow.steps.answer') },
       { key: 'review', label: t('gameFlow.steps.review') },
-      { key: 'results', label: t('gameFlow.steps.results') }
+      { key: 'results', label: t('gameFlow.steps.results') },
     ],
-    [t]
+    [t],
   );
 
   const appealAllowed = useMemo(() => {
@@ -283,7 +333,13 @@ export function GameFlowView({
   }, [appealRating, currentRoundPhase]);
 
   const handleAppealClick = useCallback(() => {
-    if (!onSubmitAppeal || !existingAnswer || !appealAllowed || !appealRating || !currentRound) {
+    if (
+      !onSubmitAppeal ||
+      !existingAnswer ||
+      !appealAllowed ||
+      !appealRating ||
+      !currentRound
+    ) {
       return;
     }
     setAppealRequested(true);
@@ -292,7 +348,7 @@ export function GameFlowView({
       ratingId: appealRating.id,
       roundNumber: currentRound.roundNumber,
       justice: appealRating.justice,
-      responsibility: appealRating.responsibility
+      responsibility: appealRating.responsibility,
     })
       .then((ok) => {
         if (!ok) {
@@ -302,10 +358,20 @@ export function GameFlowView({
       .catch(() => {
         setAppealRequested(false);
       });
-  }, [appealAllowed, appealRating, currentRound, existingAnswer, onSubmitAppeal]);
+  }, [
+    appealAllowed,
+    appealRating,
+    currentRound,
+    existingAnswer,
+    onSubmitAppeal,
+  ]);
 
   const appealDisabled =
-    !onSubmitAppeal || !existingAnswer || !appealRating || appealRequested || appealStatus.isPending;
+    !onSubmitAppeal ||
+    !existingAnswer ||
+    !appealRating ||
+    appealRequested ||
+    appealStatus.isPending;
   const appealButtonDisabled = appealDisabled || !appealAllowed;
   const appealHint = appealRequested
     ? t('gameFlow.appealSubmitted')
@@ -329,7 +395,8 @@ export function GameFlowView({
           </p>
           {deadline ? (
             <p className="text-xs text-slate-500">
-              {t('gameFlow.deadlineLabel')} · {formatCountdown(remainingSeconds)}
+              {t('gameFlow.deadlineLabel')} ·{' '}
+              {formatCountdown(remainingSeconds)}
             </p>
           ) : null}
         </div>
@@ -339,7 +406,9 @@ export function GameFlowView({
           </Button>
           {isHost && phase === 'idle' ? (
             <Button onClick={onStartRound} disabled={startStatus.isPending}>
-              {startStatus.isPending ? t('gameFlow.startRoundPending') : t('gameFlow.startRound')}
+              {startStatus.isPending
+                ? t('gameFlow.startRoundPending')
+                : t('gameFlow.startRound')}
             </Button>
           ) : null}
           {isHost && (phase === 'answerPhase' || phase === 'reviewPhase') ? (
@@ -348,12 +417,16 @@ export function GameFlowView({
               onClick={onEndRound}
               disabled={endStatus.isPending}
             >
-              {endStatus.isPending ? t('gameFlow.endRoundPending') : t('gameFlow.endRound')}
+              {endStatus.isPending
+                ? t('gameFlow.endRoundPending')
+                : t('gameFlow.endRound')}
             </Button>
           ) : null}
           {canStartNextRound ? (
             <Button onClick={onNextRound} disabled={nextStatus.isPending}>
-              {nextStatus.isPending ? t('gameFlow.nextRoundPending') : t('gameFlow.nextRound')}
+              {nextStatus.isPending
+                ? t('gameFlow.nextRoundPending')
+                : t('gameFlow.nextRound')}
             </Button>
           ) : null}
         </div>
@@ -367,12 +440,16 @@ export function GameFlowView({
           {steps.map((step, index) => {
             const isActive = index === stepIndex;
             const isComplete = stepIndex > index;
-            const baseClasses = 'flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium';
-            let stateClasses = 'border border-slate-800 text-slate-400 bg-slate-900/60';
+            const baseClasses =
+              'flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium';
+            let stateClasses =
+              'border border-slate-800 text-slate-400 bg-slate-900/60';
             if (isComplete) {
-              stateClasses = 'border border-emerald-500/40 bg-emerald-500/10 text-emerald-200';
+              stateClasses =
+                'border border-emerald-500/40 bg-emerald-500/10 text-emerald-200';
             } else if (isActive) {
-              stateClasses = 'border border-sky-500/40 bg-sky-500/10 text-sky-200';
+              stateClasses =
+                'border border-sky-500/40 bg-sky-500/10 text-sky-200';
             }
             return (
               <span key={step.key} className={`${baseClasses} ${stateClasses}`}>
@@ -401,9 +478,13 @@ export function GameFlowView({
           <div className="space-y-4 lg:col-span-2">
             {phase === 'idle' ? (
               <Card className="border border-slate-700/60 bg-slate-900/60 text-slate-200">
-                <h3 className="text-base font-semibold mb-2">{t('gameFlow.waitingTitle')}</h3>
+                <h3 className="text-base font-semibold mb-2">
+                  {t('gameFlow.waitingTitle')}
+                </h3>
                 <p className="text-sm text-slate-400">
-                  {isHost ? t('gameFlow.hostHintStart') : t('gameFlow.waitingForHost')}
+                  {isHost
+                    ? t('gameFlow.hostHintStart')
+                    : t('gameFlow.waitingForHost')}
                 </p>
               </Card>
             ) : null}
@@ -412,22 +493,33 @@ export function GameFlowView({
               <Card className="border border-slate-700/60 bg-slate-900/60 text-slate-200">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <h3 className="text-base font-semibold mb-1">{t('gameFlow.answerCardTitle')}</h3>
+                    <h3 className="text-base font-semibold mb-1">
+                      {t('gameFlow.answerCardTitle')}
+                    </h3>
                     {selfAssignment ? (
                       <>
-                        <p className="text-lg font-semibold text-emerald-300">{selfAssignment.title}</p>
-                        <p className="text-sm text-slate-300 mt-2 whitespace-pre-wrap">{selfAssignment.description}</p>
+                        <p className="text-lg font-semibold text-emerald-300">
+                          {selfAssignment.title}
+                        </p>
+                        <p className="text-sm text-slate-300 mt-2 whitespace-pre-wrap">
+                          {selfAssignment.description}
+                        </p>
                         <div className="mt-3 flex gap-3 text-xs text-slate-400">
                           <span>⚖ {selfAssignment.justice}</span>
                           <span>🤝 {selfAssignment.responsibility}</span>
                         </div>
                       </>
                     ) : (
-                      <p className="text-sm text-slate-400">{t('gameFlow.noAssignment')}</p>
+                      <p className="text-sm text-slate-400">
+                        {t('gameFlow.noAssignment')}
+                      </p>
                     )}
                   </div>
                   <div className="text-xs text-slate-500">
-                    {t('gameFlow.answerCount', { count: answersSubmitted, total: totalAssignments })}
+                    {t('gameFlow.answerCount', {
+                      count: answersSubmitted,
+                      total: totalAssignments,
+                    })}
                   </div>
                 </div>
                 <div className="mt-4 space-y-3">
@@ -441,7 +533,13 @@ export function GameFlowView({
                     disabled={answerStatus.isPending || Boolean(existingAnswer)}
                   />
                   <div className="flex items-center justify-between text-xs text-slate-500">
-                    {answerStatus.error ? <span className="text-rose-300">{answerStatus.error}</span> : <span />}
+                    {answerStatus.error ? (
+                      <span className="text-rose-300">
+                        {answerStatus.error}
+                      </span>
+                    ) : (
+                      <span />
+                    )}
                     <Button
                       onClick={() => {
                         void onSubmitAnswer(answerDraft.trim());
@@ -453,7 +551,9 @@ export function GameFlowView({
                         Boolean(existingAnswer)
                       }
                     >
-                      {existingAnswer ? t('gameFlow.answerSubmitted') : t('gameFlow.answerSubmit')}
+                      {existingAnswer
+                        ? t('gameFlow.answerSubmitted')
+                        : t('gameFlow.answerSubmit')}
                     </Button>
                   </div>
                 </div>
@@ -462,17 +562,23 @@ export function GameFlowView({
 
             {phase === 'reviewPhase' ? (
               <Card className="border border-slate-700/60 bg-slate-900/60 text-slate-200">
-                <h3 className="text-base font-semibold mb-2">{t('gameFlow.reviewTitle')}</h3>
-                <p className="text-sm text-slate-400 mb-3">{t('gameFlow.reviewPrompt')}</p>
+                <h3 className="text-base font-semibold mb-2">
+                  {t('gameFlow.reviewTitle')}
+                </h3>
+                <p className="text-sm text-slate-400 mb-3">
+                  {t('gameFlow.reviewPrompt')}
+                </p>
                 {reviewAssignment ? (
                   (() => {
                     const targetAnswer = currentRound?.answers.find(
-                      (answer) => answer.id === reviewAssignment.answerId
+                      (answer) => answer.id === reviewAssignment.answerId,
                     );
                     return targetAnswer ? (
                       <div className="space-y-4">
                         <div>
-                          <p className="text-xs uppercase text-slate-500 mb-1">{t('gameFlow.reviewAnswerLabel')}</p>
+                          <p className="text-xs uppercase text-slate-500 mb-1">
+                            {t('gameFlow.reviewAnswerLabel')}
+                          </p>
                           <p className="rounded border border-slate-800/70 bg-slate-950/70 p-3 text-sm text-slate-100 whitespace-pre-wrap">
                             {targetAnswer.text}
                           </p>
@@ -486,10 +592,14 @@ export function GameFlowView({
                               max={1}
                               step={0.1}
                               value={justiceValue}
-                              onChange={(event) => setJusticeValue(Number(event.target.value))}
+                              onChange={(event) =>
+                                setJusticeValue(Number(event.target.value))
+                              }
                               disabled={ratingStatus.isPending}
                             />
-                            <span className="text-xs text-slate-400">{justiceValue.toFixed(1)}</span>
+                            <span className="text-xs text-slate-400">
+                              {justiceValue.toFixed(1)}
+                            </span>
                           </label>
                           <label className="flex flex-col gap-2 text-sm text-slate-200">
                             <span>{t('gameFlow.responsibilityLabel')}</span>
@@ -499,15 +609,23 @@ export function GameFlowView({
                               max={1}
                               step={0.1}
                               value={responsibilityValue}
-                              onChange={(event) => setResponsibilityValue(Number(event.target.value))}
+                              onChange={(event) =>
+                                setResponsibilityValue(
+                                  Number(event.target.value),
+                                )
+                              }
                               disabled={ratingStatus.isPending}
                             />
-                            <span className="text-xs text-slate-400">{responsibilityValue.toFixed(1)}</span>
+                            <span className="text-xs text-slate-400">
+                              {responsibilityValue.toFixed(1)}
+                            </span>
                           </label>
                         </div>
                         <div className="flex items-center justify-between text-xs text-slate-500">
                           {ratingStatus.error ? (
-                            <span className="text-rose-300">{ratingStatus.error}</span>
+                            <span className="text-rose-300">
+                              {ratingStatus.error}
+                            </span>
                           ) : (
                             <span />
                           )}
@@ -516,21 +634,27 @@ export function GameFlowView({
                               void onSubmitRating({
                                 answerId: reviewAssignment.answerId,
                                 justice: justiceValue,
-                                responsibility: responsibilityValue
+                                responsibility: responsibilityValue,
                               });
                             }}
                             disabled={ratingStatus.isPending}
                           >
-                            {existingRating ? t('gameFlow.ratingSaved') : t('gameFlow.ratingSubmit')}
+                            {existingRating
+                              ? t('gameFlow.ratingSaved')
+                              : t('gameFlow.ratingSubmit')}
                           </Button>
                         </div>
                       </div>
                     ) : (
-                      <p className="text-sm text-slate-400">{t('gameFlow.reviewPending')}</p>
+                      <p className="text-sm text-slate-400">
+                        {t('gameFlow.reviewPending')}
+                      </p>
                     );
                   })()
                 ) : (
-                  <p className="text-sm text-slate-400">{t('gameFlow.noReviewAssignment')}</p>
+                  <p className="text-sm text-slate-400">
+                    {t('gameFlow.noReviewAssignment')}
+                  </p>
                 )}
               </Card>
             ) : null}
@@ -538,39 +662,69 @@ export function GameFlowView({
             {phase === 'resultsPhase' && currentRound ? (
               <Card className="border border-slate-700/60 bg-slate-900/60 text-slate-200">
                 <h3 className="text-base font-semibold mb-3">
-                  {t('gameFlow.roundScoreboardTitle', { round: currentRound.roundNumber })}
+                  {t('gameFlow.roundScoreboardTitle', {
+                    round: currentRound.roundNumber,
+                  })}
                 </h3>
                 <p className="text-sm text-slate-400">
                   {t('gameFlow.resultsDescription')}
                 </p>
                 {roundScores.length === 0 ? (
-                  <p className="text-sm text-slate-400">{t('gameFlow.noRoundScores')}</p>
+                  <p className="text-sm text-slate-400">
+                    {t('gameFlow.noRoundScores')}
+                  </p>
                 ) : (
                   <div className="overflow-x-auto mt-3">
                     <table className="min-w-full text-sm">
                       <thead className="text-xs uppercase text-slate-400">
                         <tr>
-                          <th className="px-3 py-2 text-left">{t('gameFlow.columns.player')}</th>
-                          <th className="px-3 py-2 text-left">{t('gameFlow.columns.card')}</th>
-                          <th className="px-3 py-2 text-right">{t('gameFlow.columns.justice')}</th>
-                          <th className="px-3 py-2 text-right">{t('gameFlow.columns.responsibility')}</th>
-                          <th className="px-3 py-2 text-right">{t('gameFlow.columns.points')}</th>
+                          <th className="px-3 py-2 text-left">
+                            {t('gameFlow.columns.player')}
+                          </th>
+                          <th className="px-3 py-2 text-left">
+                            {t('gameFlow.columns.card')}
+                          </th>
+                          <th className="px-3 py-2 text-right">
+                            {t('gameFlow.columns.justice')}
+                          </th>
+                          <th className="px-3 py-2 text-right">
+                            {t('gameFlow.columns.responsibility')}
+                          </th>
+                          <th className="px-3 py-2 text-right">
+                            {t('gameFlow.columns.points')}
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
                         {roundScores.map((score) => {
-                          const player = players.find((item) => item.id === score.playerId);
+                          const player = players.find(
+                            (item) => item.id === score.playerId,
+                          );
                           return (
-                            <tr key={score.playerId} className="border-t border-slate-800/70">
+                            <tr
+                              key={score.playerId}
+                              className="border-t border-slate-800/70"
+                            >
                               <td className="px-3 py-2">
-                                <div className="font-medium text-slate-100">{player?.displayName ?? player?.nickname ?? score.playerId}</div>
+                                <div className="font-medium text-slate-100">
+                                  {player?.displayName ??
+                                    player?.nickname ??
+                                    score.playerId}
+                                </div>
                               </td>
-                              <td className="px-3 py-2 text-sm text-slate-300">{score.cardId}</td>
+                              <td className="px-3 py-2 text-sm text-slate-300">
+                                {score.cardId}
+                              </td>
                               <td className="px-3 py-2 text-right text-sky-300">
-                                {(score.averageJustice * score.cardJustice).toFixed(1)}
+                                {(
+                                  score.averageJustice * score.cardJustice
+                                ).toFixed(1)}
                               </td>
                               <td className="px-3 py-2 text-right text-amber-300">
-                                {(score.averageResponsibility * score.cardResponsibility).toFixed(1)}
+                                {(
+                                  score.averageResponsibility *
+                                  score.cardResponsibility
+                                ).toFixed(1)}
                               </td>
                               <td className="px-3 py-2 text-right font-semibold text-emerald-300">
                                 {score.totalPoints.toFixed(1)}
@@ -595,14 +749,18 @@ export function GameFlowView({
                       <span className="text-slate-400">{appealHint}</span>
                       <div className="flex items-center gap-2">
                         {appealStatus.error ? (
-                          <span className="text-rose-300">{appealStatus.error}</span>
+                          <span className="text-rose-300">
+                            {appealStatus.error}
+                          </span>
                         ) : null}
                         <Button
                           variant="secondary"
                           onClick={handleAppealClick}
                           disabled={appealButtonDisabled}
                         >
-                          {appealStatus.isPending ? t('gameFlow.appealPending') : t('gameFlow.appealButton')}
+                          {appealStatus.isPending
+                            ? t('gameFlow.appealPending')
+                            : t('gameFlow.appealButton')}
                         </Button>
                       </div>
                     </div>
@@ -613,7 +771,9 @@ export function GameFlowView({
 
             {phase === 'finalPhase' && finalResults ? (
               <Card className="border border-emerald-500/40 bg-emerald-500/10 text-emerald-100">
-                <h3 className="text-base font-semibold mb-3">{t('gameFlow.finalResultsTitle')}</h3>
+                <h3 className="text-base font-semibold mb-3">
+                  {t('gameFlow.finalResultsTitle')}
+                </h3>
                 <ScoreboardTable
                   scoreboard={finalResults.scoreboard}
                   title={t('gameFlow.scoreboardTitle')}
@@ -627,12 +787,19 @@ export function GameFlowView({
                     <ul className="space-y-1 text-sm">
                       {finalResults.titles.map((entry, index) => {
                         const label = titles[entry.type] ?? entry.type;
-                        const player = players.find((item) => item.id === entry.playerId);
+                        const player = players.find(
+                          (item) => item.id === entry.playerId,
+                        );
                         return (
-                          <li key={`${entry.type}-${entry.playerId}-${index}`} className="flex items-center justify-between gap-2">
+                          <li
+                            key={`${entry.type}-${entry.playerId}-${index}`}
+                            className="flex items-center justify-between gap-2"
+                          >
                             <span className="text-emerald-100">{label}</span>
                             <span className="font-semibold text-emerald-200">
-                              {player?.displayName ?? player?.nickname ?? entry.playerId}
+                              {player?.displayName ??
+                                player?.nickname ??
+                                entry.playerId}
                             </span>
                           </li>
                         );

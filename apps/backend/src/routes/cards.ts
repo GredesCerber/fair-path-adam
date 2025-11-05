@@ -17,12 +17,14 @@ const allowedLocales = new Set(['ru', 'kz']);
 router.get('/', async (req, res, next) => {
   try {
     const { locale, category } = req.query;
-    const categoryFilter = typeof category === 'string' ? category.toUpperCase() : undefined;
+    const categoryFilter =
+      typeof category === 'string' ? category.toUpperCase() : undefined;
     if (categoryFilter && !allowedCategories.has(categoryFilter)) {
       return res.status(400).json({ error: 'invalid_category' });
     }
 
-    const localeFilter = typeof locale === 'string' ? locale.toLowerCase() : undefined;
+    const localeFilter =
+      typeof locale === 'string' ? locale.toLowerCase() : undefined;
     if (localeFilter && !allowedLocales.has(localeFilter)) {
       return res.status(400).json({ error: 'invalid_locale' });
     }
@@ -112,16 +114,24 @@ router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
       difficulty: typeof difficulty === 'number' ? difficulty : undefined,
       tags: typeof tags === 'string' ? tags : undefined,
       pluginKey: typeof pluginKey === 'string' ? pluginKey : null,
-      impactHonesty: typeof impactHonesty === 'number' ? impactHonesty : undefined,
-      impactFairness: typeof impactFairness === 'number' ? impactFairness : undefined,
+      impactHonesty:
+        typeof impactHonesty === 'number' ? impactHonesty : undefined,
+      impactFairness:
+        typeof impactFairness === 'number' ? impactFairness : undefined,
       impactResponsibility:
-        typeof impactResponsibility === 'number' ? impactResponsibility : undefined,
+        typeof impactResponsibility === 'number'
+          ? impactResponsibility
+          : undefined,
       imageUrl: typeof imageUrl === 'string' ? imageUrl : null,
       payload:
         typeof payload === 'object' && payload !== null
           ? (payload as Record<string, unknown>)
           : undefined,
-      translations: translations as Array<{ locale: 'ru' | 'kz'; title: string; body: string }>,
+      translations: translations as Array<{
+        locale: 'ru' | 'kz';
+        title: string;
+        body: string;
+      }>,
     });
 
     res.status(201).json({ card });
@@ -158,12 +168,16 @@ router.put('/:cardId', requireAuth, requireAdmin, async (req, res, next) => {
     }
     if (typeof difficulty === 'number') updateData.difficulty = difficulty;
     if (typeof tags === 'string') updateData.tags = tags;
-    if (typeof pluginKey === 'string' || pluginKey === null) updateData.pluginKey = pluginKey;
-    if (typeof impactHonesty === 'number') updateData.impactHonesty = impactHonesty;
-    if (typeof impactFairness === 'number') updateData.impactFairness = impactFairness;
+    if (typeof pluginKey === 'string' || pluginKey === null)
+      updateData.pluginKey = pluginKey;
+    if (typeof impactHonesty === 'number')
+      updateData.impactHonesty = impactHonesty;
+    if (typeof impactFairness === 'number')
+      updateData.impactFairness = impactFairness;
     if (typeof impactResponsibility === 'number')
       updateData.impactResponsibility = impactResponsibility;
-    if (typeof imageUrl === 'string' || imageUrl === null) updateData.imageUrl = imageUrl;
+    if (typeof imageUrl === 'string' || imageUrl === null)
+      updateData.imageUrl = imageUrl;
     if (typeof payload === 'object' && payload !== null)
       updateData.payload = payload as Record<string, unknown>;
 

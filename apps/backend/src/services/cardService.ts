@@ -70,7 +70,9 @@ const cardSelect = {
   },
 } as const;
 
-export async function listCards(filters: { locale?: string; category?: string } = {}) {
+export async function listCards(
+  filters: { locale?: string; category?: string } = {},
+) {
   const { locale, category } = filters;
   const cards = await prisma.card.findMany({
     where: {
@@ -157,16 +159,21 @@ export async function updateCard(input: UpdateCardInput) {
   const data: Record<string, unknown> = {};
 
   if (updateData.key !== undefined) data.key = updateData.key;
-  if (updateData.category !== undefined) data.category = updateData.category.toUpperCase();
-  if (updateData.difficulty !== undefined) data.difficulty = updateData.difficulty;
+  if (updateData.category !== undefined)
+    data.category = updateData.category.toUpperCase();
+  if (updateData.difficulty !== undefined)
+    data.difficulty = updateData.difficulty;
   if (updateData.tags !== undefined) data.tags = updateData.tags;
   if (updateData.pluginKey !== undefined) data.pluginKey = updateData.pluginKey;
-  if (updateData.impactHonesty !== undefined) data.impactHonesty = updateData.impactHonesty;
-  if (updateData.impactFairness !== undefined) data.impactFairness = updateData.impactFairness;
+  if (updateData.impactHonesty !== undefined)
+    data.impactHonesty = updateData.impactHonesty;
+  if (updateData.impactFairness !== undefined)
+    data.impactFairness = updateData.impactFairness;
   if (updateData.impactResponsibility !== undefined)
     data.impactResponsibility = updateData.impactResponsibility;
   if (updateData.imageUrl !== undefined) data.imageUrl = updateData.imageUrl;
-  if (updateData.payload !== undefined) data.payload = JSON.stringify(updateData.payload);
+  if (updateData.payload !== undefined)
+    data.payload = JSON.stringify(updateData.payload);
 
   // Handle translations separately
   if (translations && translations.length > 0) {
@@ -201,9 +208,14 @@ export async function deleteCard(cardId: string) {
   });
 }
 
-function deserializeCard<T extends { payload: string | null; tags?: string | string[] }>(
-  card: T
-): Omit<T, 'payload' | 'tags'> & { payload: Record<string, unknown>; tags: string[] } {
+function deserializeCard<
+  T extends { payload: string | null; tags?: string | string[] },
+>(
+  card: T,
+): Omit<T, 'payload' | 'tags'> & {
+  payload: Record<string, unknown>;
+  tags: string[];
+} {
   return {
     ...card,
     payload:
@@ -216,5 +228,8 @@ function deserializeCard<T extends { payload: string | null; tags?: string | str
         : Array.isArray(card.tags)
           ? card.tags
           : [],
-  } as Omit<T, 'payload' | 'tags'> & { payload: Record<string, unknown>; tags: string[] };
+  } as Omit<T, 'payload' | 'tags'> & {
+    payload: Record<string, unknown>;
+    tags: string[];
+  };
 }

@@ -1,6 +1,7 @@
 # Frontend — Lobby backlog
 
 ## Lobby page + RoomList
+
 - Description: Page showing list of rooms with create room modal.
 - Acceptance criteria:
   - Shows list of rooms fetched from GET /api/rooms

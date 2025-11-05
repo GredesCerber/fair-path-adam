@@ -1,5 +1,9 @@
 import { randomUUID } from 'crypto';
-import type { RoomConfig, RoomStatePayload, RoomTimelineEvent } from '@fairpath/shared';
+import type {
+  RoomConfig,
+  RoomStatePayload,
+  RoomTimelineEvent,
+} from '@fairpath/shared';
 import { prisma } from '../lib/prisma';
 import { roomManager } from './roomManager';
 
@@ -41,7 +45,7 @@ export async function createSnapshot(input: CreateSnapshotInput) {
       roomId,
       state: JSON.stringify(state ?? {}),
       phase: normalizedPhase,
-  roundIndex: typeof roundIndex === 'number' ? roundIndex : null,
+      roundIndex: typeof roundIndex === 'number' ? roundIndex : null,
       createdById: createdById ?? null,
     },
   });
@@ -55,7 +59,10 @@ export async function createSnapshot(input: CreateSnapshotInput) {
 export async function restoreSnapshot(input: RestoreSnapshotInput) {
   const { roomId, snapshotId, userId } = input;
 
-  const room = await prisma.room.findUnique({ where: { id: roomId }, select: { id: true, hostId: true } });
+  const room = await prisma.room.findUnique({
+    where: { id: roomId },
+    select: { id: true, hostId: true },
+  });
   if (!room) {
     throw withStatus(new Error('room_not_found'), 404);
   }
@@ -64,12 +71,17 @@ export async function restoreSnapshot(input: RestoreSnapshotInput) {
     throw withStatus(new Error('forbidden'), 403);
   }
 
-  const snapshot = await prisma.gameSnapshot.findUnique({ where: { id: snapshotId } });
+  const snapshot = await prisma.gameSnapshot.findUnique({
+    where: { id: snapshotId },
+  });
   if (!snapshot || snapshot.roomId !== roomId) {
     throw withStatus(new Error('snapshot_not_found'), 404);
   }
 
-  const parsedState = ensureRoomStatePayload(safeParseJson(snapshot.state), roomId);
+  const parsedState = ensureRoomStatePayload(
+    safeParseJson(snapshot.state),
+    roomId,
+  );
 
   await applyRoomStateToDatabase(parsedState);
 
@@ -85,7 +97,7 @@ export async function restoreSnapshot(input: RestoreSnapshotInput) {
       restoredBy: userId,
       restoredAt: new Date().toISOString(),
       version: restored.version,
-    })
+    }),
   );
 
   const latest = await roomManager.getSnapshot(roomId);
@@ -113,7 +125,10 @@ function withStatus<T extends Error>(error: T, statusCode: number): T {
   return Object.assign(error, { statusCode });
 }
 
-function ensureRoomStatePayload(raw: unknown, roomId: string): RoomStatePayload {
+function ensureRoomStatePayload(
+  raw: unknown,
+  roomId: string,
+): RoomStatePayload {
   if (!raw || typeof raw !== 'object') {
     throw withStatus(new Error('invalid_snapshot_state'), 422);
   }
@@ -132,8 +147,13 @@ function ensureRoomStatePayload(raw: unknown, roomId: string): RoomStatePayload 
     throw withStatus(new Error('snapshot_room_mismatch'), 409);
   }
 
-  const timeline = Array.isArray(candidate.timeline) ? (candidate.timeline as RoomTimelineEvent[]) : [];
-  const timers = candidate.timers && typeof candidate.timers === 'object' ? (candidate.timers as RoomStatePayload['timers']) : {};
+  const timeline = Array.isArray(candidate.timeline)
+    ? (candidate.timeline as RoomTimelineEvent[])
+    : [];
+  const timers =
+    candidate.timers && typeof candidate.timers === 'object'
+      ? (candidate.timers as RoomStatePayload['timers'])
+      : {};
   const voteTally = candidate.voteTally as RoomStatePayload['voteTally'];
   const lastEventId =
     typeof candidate.lastEventId === 'string'
@@ -151,7 +171,9 @@ function ensureRoomStatePayload(raw: unknown, roomId: string): RoomStatePayload 
   };
 }
 
-async function applyRoomStateToDatabase(state: RoomStatePayload): Promise<void> {
+async function applyRoomStateToDatabase(
+  state: RoomStatePayload,
+): Promise<void> {
   const roomState = state.room;
   const config = (roomState.config ?? {}) as Partial<RoomConfig>;
 
@@ -239,12 +261,20 @@ async function applyRoomStateToDatabase(state: RoomStatePayload): Promise<void> 
 
     await tx.room.update({ where: { id: roomState.id }, data: roomData });
 
-    const existingPlayers = await tx.player.findMany({ where: { roomId: roomState.id } });
-    const existingMap = new Map(existingPlayers.map((player) => [player.id, player]));
+    const existingPlayers = await tx.player.findMany({
+      where: { roomId: roomState.id },
+    });
+    const existingMap = new Map(
+      existingPlayers.map((player) => [player.id, player]),
+    );
     const snapshotPlayerIds = new Set<string>();
 
     for (const player of roomState.players ?? []) {
-      if (!player || typeof player !== 'object' || typeof player.id !== 'string') {
+      if (
+        !player ||
+        typeof player !== 'object' ||
+        typeof player.id !== 'string'
+      ) {
         continue;
       }
 
@@ -295,14 +325,21 @@ async function applyRoomStateToDatabase(state: RoomStatePayload): Promise<void> 
 
     for (const player of existingPlayers) {
       if (!snapshotPlayerIds.has(player.id)) {
-        await tx.player.update({ where: { id: player.id }, data: { status: 'LEFT', isReady: false } });
+        await tx.player.update({
+          where: { id: player.id },
+          data: { status: 'LEFT', isReady: false },
+        });
       }
     }
   });
 }
 
-function compactConfig(config: Partial<RoomConfig>): Record<string, unknown> | null {
-  const entries = Object.entries(config ?? {}).filter(([, value]) => value !== undefined);
+function compactConfig(
+  config: Partial<RoomConfig>,
+): Record<string, unknown> | null {
+  const entries = Object.entries(config ?? {}).filter(
+    ([, value]) => value !== undefined,
+  );
   if (entries.length === 0) {
     return null;
   }
@@ -322,7 +359,10 @@ function toDate(value: string | Date | null | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function createTimelineEvent(type: RoomTimelineEvent['type'], payload: Record<string, unknown>): RoomTimelineEvent {
+function createTimelineEvent(
+  type: RoomTimelineEvent['type'],
+  payload: Record<string, unknown>,
+): RoomTimelineEvent {
   return {
     id: `${Date.now()}-${randomUUID()}`,
     type,

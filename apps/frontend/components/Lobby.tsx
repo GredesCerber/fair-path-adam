@@ -1,7 +1,12 @@
 import type { PlayerState } from '@fairpath/shared/types/entities';
 import { useTranslation } from 'next-i18next';
 import Image from 'next/image';
-import { ExclamationTriangleIcon, LinkIcon, QuestionMarkCircleIcon, UserGroupIcon } from '@heroicons/react/24/outline';
+import {
+  ExclamationTriangleIcon,
+  LinkIcon,
+  QuestionMarkCircleIcon,
+  UserGroupIcon,
+} from '@heroicons/react/24/outline';
 import { Card } from '@fairpath/ui';
 
 export interface LobbyProps {
@@ -51,20 +56,23 @@ export const Lobby = ({
   endDisabled,
   ending,
   onOpenSettings,
-  settingsDisabled
+  settingsDisabled,
 }: LobbyProps) => {
   const { t } = useTranslation('common');
   const activePlayers = players.filter((player) => player.status !== 'LEFT');
   const readyCount = activePlayers.filter((player) => player.isReady).length;
   const totalCount = activePlayers.length;
-  const remainingToStart = readyThreshold != null ? Math.max(readyThreshold - readyCount, 0) : 0;
+  const remainingToStart =
+    readyThreshold != null ? Math.max(readyThreshold - readyCount, 0) : 0;
   const needsMoreReady = readyThreshold != null && remainingToStart > 0;
-  const readyLabel = self?.isReady ? t('rooms.actions.unready') : t('rooms.actions.ready');
+  const readyLabel = self?.isReady
+    ? t('rooms.actions.unready')
+    : t('rooms.actions.ready');
   const showReadyButton = Boolean(self && onToggleReady && !isSpectator);
   const showHostControls = Boolean(
     (hostActionsEnabled && (onStart || onToggleBot || onOpenSettings)) ||
       onDeleteRoom ||
-      onEndRoom
+      onEndRoom,
   );
   const readinessLine =
     readyThreshold != null
@@ -72,7 +80,10 @@ export const Lobby = ({
         ? t('lobby.readyNeedMore', { count: remainingToStart })
         : t('lobby.readyAllSet')
       : t('lobby.waiting');
-  const footerLine = readyThreshold != null && !needsMoreReady ? t('lobby.readyPrompt') : t('lobby.waiting');
+  const footerLine =
+    readyThreshold != null && !needsMoreReady
+      ? t('lobby.readyPrompt')
+      : t('lobby.waiting');
 
   const renderHostControls = () => {
     if (!showHostControls) return null;
@@ -109,8 +120,8 @@ export const Lobby = ({
             {configUpdating
               ? t('rooms.actions.updatingBot')
               : botEnabled
-              ? t('rooms.actions.disableBot')
-              : t('rooms.actions.enableBot')}
+                ? t('rooms.actions.disableBot')
+                : t('rooms.actions.enableBot')}
           </button>
         )}
         {onEndRoom && (
@@ -159,9 +170,13 @@ export const Lobby = ({
           <UserGroupIcon className="h-5 w-5" aria-hidden="true" />
           <span className="font-semibold">{t('lobby.summaryHeading')}</span>
         </div>
-        <p className="text-emerald-200">{t('lobby.readySummary', { ready: readyCount, total: totalCount })}</p>
+        <p className="text-emerald-200">
+          {t('lobby.readySummary', { ready: readyCount, total: totalCount })}
+        </p>
         <p className="text-emerald-300">{readinessLine}</p>
-        <p className="text-xs text-emerald-400/80">{botEnabled ? t('lobby.botEnabled') : t('lobby.botDisabled')}</p>
+        <p className="text-xs text-emerald-400/80">
+          {botEnabled ? t('lobby.botEnabled') : t('lobby.botDisabled')}
+        </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {renderReadyButton()}
           {renderHostControls()}
@@ -199,19 +214,24 @@ export const Lobby = ({
   );
 
   return (
-    <Card data-testid="lobby-screen" title={t('lobby.title', { code: roomCode })}>
+    <Card
+      data-testid="lobby-screen"
+      title={t('lobby.title', { code: roomCode })}
+    >
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <div>
           <ul className="space-y-3">
             {players.map((player) => {
-              const displayName = player.displayName || t('rooms.labels.noData');
-              const initials = displayName
-                .split(' ')
-                .filter(Boolean)
-                .map((part) => part[0])
-                .join('')
-                .slice(0, 2)
-                .toUpperCase() || '?';
+              const displayName =
+                player.displayName || t('rooms.labels.noData');
+              const initials =
+                displayName
+                  .split(' ')
+                  .filter(Boolean)
+                  .map((part) => part[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase() || '?';
               const isActive = player.status !== 'LEFT';
               let statusClass = 'text-slate-500';
               let statusLabel = t('lobby.playerWaiting');
@@ -248,16 +268,24 @@ export const Lobby = ({
                       </div>
                     )}
                     <div className="flex flex-col">
-                      <span className="font-medium text-slate-100">{displayName}</span>
+                      <span className="font-medium text-slate-100">
+                        {displayName}
+                      </span>
                       {player.nickname ? (
-                        <span className="text-xs text-slate-500">@{player.nickname}</span>
+                        <span className="text-xs text-slate-500">
+                          @{player.nickname}
+                        </span>
                       ) : null}
                       {player.isHost ? (
-                        <span className="text-xs uppercase text-secondary">{t('lobby.hostBadge')}</span>
+                        <span className="text-xs uppercase text-secondary">
+                          {t('lobby.hostBadge')}
+                        </span>
                       ) : null}
                     </div>
                   </div>
-                  <span className={`text-xs uppercase ${statusClass}`}>{statusLabel}</span>
+                  <span className={`text-xs uppercase ${statusClass}`}>
+                    {statusLabel}
+                  </span>
                 </li>
               );
             })}
@@ -269,14 +297,16 @@ export const Lobby = ({
               </h3>
               <ul className="mt-2 space-y-2">
                 {spectators.map((spectator) => {
-                  const displayName = spectator.displayName || t('rooms.labels.noData');
-                  const initials = displayName
-                    .split(' ')
-                    .filter(Boolean)
-                    .map((part) => part[0])
-                    .join('')
-                    .slice(0, 2)
-                    .toUpperCase() || '?';
+                  const displayName =
+                    spectator.displayName || t('rooms.labels.noData');
+                  const initials =
+                    displayName
+                      .split(' ')
+                      .filter(Boolean)
+                      .map((part) => part[0])
+                      .join('')
+                      .slice(0, 2)
+                      .toUpperCase() || '?';
 
                   return (
                     <li
@@ -299,9 +329,13 @@ export const Lobby = ({
                           </div>
                         )}
                         <div className="flex flex-col">
-                          <span className="font-medium text-slate-100">{displayName}</span>
+                          <span className="font-medium text-slate-100">
+                            {displayName}
+                          </span>
                           {spectator.nickname ? (
-                            <span className="text-[11px] text-slate-500">@{spectator.nickname}</span>
+                            <span className="text-[11px] text-slate-500">
+                              @{spectator.nickname}
+                            </span>
                           ) : null}
                         </div>
                       </div>

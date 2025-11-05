@@ -17,7 +17,7 @@ export function getRedisClient(): RedisClient | null {
   cached = new Redis(url, {
     lazyConnect: true,
     maxRetriesPerRequest: 3,
-    enableReadyCheck: false
+    enableReadyCheck: false,
   });
 
   cached.on('error', (err) => {
@@ -28,4 +28,3 @@ export function getRedisClient(): RedisClient | null {
 
   return cached;
 }
-

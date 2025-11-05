@@ -19,11 +19,12 @@ export default function Register() {
     setError(null);
     setLoading(true);
     try {
-      const backend = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
+      const backend =
+        process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
       const res = await fetch(`${backend}/api/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, displayName: name })
+        body: JSON.stringify({ email, password, displayName: name }),
       });
 
       if (res.status === 201) {
@@ -41,7 +42,9 @@ export default function Register() {
       }
 
       if (res.status === 409) {
-        setError(t('auth.errors.email_in_use', { defaultValue: 'Email already used' }));
+        setError(
+          t('auth.errors.email_in_use', { defaultValue: 'Email already used' }),
+        );
       } else {
         const json = await res.json().catch(() => ({}));
         const code = typeof json.error === 'string' ? json.error : undefined;
@@ -54,7 +57,12 @@ export default function Register() {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.error(err);
-      setError(t('auth.errors.generic', { defaultValue: `Error: ${message}`, message }));
+      setError(
+        t('auth.errors.generic', {
+          defaultValue: `Error: ${message}`,
+          message,
+        }),
+      );
     } finally {
       setLoading(false);
     }
@@ -102,7 +110,9 @@ export default function Register() {
           type="submit"
           disabled={loading}
         >
-          {loading ? t('auth.register.loading', { defaultValue: 'Registering…' }) : t('auth.register.submit')}
+          {loading
+            ? t('auth.register.loading', { defaultValue: 'Registering…' })
+            : t('auth.register.submit')}
         </button>
       </form>
       {error ? <p className="text-red-400">{error}</p> : null}
@@ -119,7 +129,7 @@ export default function Register() {
 export async function getStaticProps({ locale = 'ru' }) {
   return {
     props: {
-      ...(await serverSideTranslations(locale, ['common']))
-    }
+      ...(await serverSideTranslations(locale, ['common'])),
+    },
   };
 }

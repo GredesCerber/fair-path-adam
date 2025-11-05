@@ -1,6 +1,11 @@
 import type { Card, PlayerState, Room, Vote } from './entities';
 
-export type GameLifecycleState = 'LOBBY' | 'RUNNING' | 'REVIEW' | 'PAUSED' | 'FINISHED';
+export type GameLifecycleState =
+  | 'LOBBY'
+  | 'RUNNING'
+  | 'REVIEW'
+  | 'PAUSED'
+  | 'FINISHED';
 
 export interface Lifecycle {
   state: GameLifecycleState;
@@ -56,7 +61,12 @@ export interface JoinRoomPayload {
   roomId: string;
 }
 
-export type GameFlowPhase = 'idle' | 'answerPhase' | 'reviewPhase' | 'resultsPhase' | 'finalPhase';
+export type GameFlowPhase =
+  | 'idle'
+  | 'answerPhase'
+  | 'reviewPhase'
+  | 'resultsPhase'
+  | 'finalPhase';
 
 export type GameRoundPhase = 'answer' | 'review' | 'results' | 'complete';
 
@@ -151,7 +161,10 @@ export interface GameScoreboardEntry {
   rounds: GameRoundScore[];
 }
 
-export type GamePlayerTitleType = 'most-just' | 'most-responsible' | 'best-answer';
+export type GamePlayerTitleType =
+  | 'most-just'
+  | 'most-responsible'
+  | 'best-answer';
 
 export interface GamePlayerTitle {
   type: GamePlayerTitleType;
@@ -185,16 +198,19 @@ export interface GameRoundLifecycleEventPayload {
   scoreboard: GameScoreboardEntry[];
 }
 
-export interface GameRoundCollectingEventPayload extends GameRoundLifecycleEventPayload {
+export interface GameRoundCollectingEventPayload
+  extends GameRoundLifecycleEventPayload {
   deadline: string;
 }
 
-export interface GameRoundReviewEventPayload extends GameRoundLifecycleEventPayload {
+export interface GameRoundReviewEventPayload
+  extends GameRoundLifecycleEventPayload {
   assignments: GameRoundReviewAssignment[];
   deadline?: string;
 }
 
-export interface GameRoundResultsEventPayload extends GameRoundLifecycleEventPayload {
+export interface GameRoundResultsEventPayload
+  extends GameRoundLifecycleEventPayload {
   roundScoreboard: GameRoundScore[];
 }
 

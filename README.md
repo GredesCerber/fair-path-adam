@@ -1,4 +1,5 @@
 # FairPathAdam
+
 FairPathAdam — это обучающая интерактивная игра, где игрок проходит жизненные ситуации, делая выбор между честностью и выгодой. За справедливые поступки он получает очки ответственности. Игра создана для развития у молодежи ценностей справедливости, честности и гражданской ответственности в духе проекта «Адал азамат».
 
 ## Настройка базы данных
@@ -18,6 +19,7 @@ pnpm run dev:all      # builds packages and starts backend + frontend
 ```
 
 Both servers will start automatically:
+
 - Backend (Express + Socket.IO): http://localhost:4000
 - Frontend (Next.js): http://localhost:3000
 

@@ -80,6 +80,6 @@ export function useGameSession(roomId?: string | null) {
   return {
     state,
     loading,
-    error
+    error,
   } as const;
 }

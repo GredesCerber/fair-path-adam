@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from 'react';
 import { Button, Modal } from '@fairpath/ui';
 import clsx from 'clsx';
 import { useTranslation } from 'next-i18next';
@@ -43,9 +49,18 @@ type FormState = {
   botEnabled: boolean;
 };
 
-export const RoomSettingsModal = ({ open, initialValues, saving = false, error, onSubmit, onClose }: RoomSettingsModalProps) => {
+export const RoomSettingsModal = ({
+  open,
+  initialValues,
+  saving = false,
+  error,
+  onSubmit,
+  onClose,
+}: RoomSettingsModalProps) => {
   const { t } = useTranslation('common');
-  const [form, setForm] = useState<FormState>(() => mapInitialToForm(initialValues));
+  const [form, setForm] = useState<FormState>(() =>
+    mapInitialToForm(initialValues),
+  );
   const [validationError, setValidationError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -57,21 +72,22 @@ export const RoomSettingsModal = ({ open, initialValues, saving = false, error, 
 
   const disableInputs = saving;
 
-  const handleNumberChange = (field: keyof FormState) => (event: ChangeEvent<HTMLInputElement>) => {
-    const value = event.target.value;
+  const handleNumberChange =
+    (field: keyof FormState) => (event: ChangeEvent<HTMLInputElement>) => {
+      const value = event.target.value;
 
-    setForm((prev) => {
-      const next = { ...prev, [field]: value } as FormState;
+      setForm((prev) => {
+        const next = { ...prev, [field]: value } as FormState;
 
-      if (field === 'turnTimerSec') {
-        next.collectTimerSec = value;
-      } else if (field === 'collectTimerSec') {
-        next.turnTimerSec = value;
-      }
+        if (field === 'turnTimerSec') {
+          next.collectTimerSec = value;
+        } else if (field === 'collectTimerSec') {
+          next.turnTimerSec = value;
+        }
 
-      return next;
-    });
-  };
+        return next;
+      });
+    };
 
   const handleTextChange = (event: ChangeEvent<HTMLInputElement>) => {
     setForm((prev) => ({ ...prev, name: event.target.value }));
@@ -82,9 +98,10 @@ export const RoomSettingsModal = ({ open, initialValues, saving = false, error, 
     setForm((prev) => ({ ...prev, privacy: nextPrivacy }));
   };
 
-  const handleCheckboxChange = (field: keyof FormState) => (event: ChangeEvent<HTMLInputElement>) => {
-    setForm((prev) => ({ ...prev, [field]: event.target.checked }));
-  };
+  const handleCheckboxChange =
+    (field: keyof FormState) => (event: ChangeEvent<HTMLInputElement>) => {
+      setForm((prev) => ({ ...prev, [field]: event.target.checked }));
+    };
 
   const derivedValues = useMemo<RoomSettingsValues | null>(() => {
     const parsed = parseForm(form);
@@ -102,7 +119,10 @@ export const RoomSettingsModal = ({ open, initialValues, saving = false, error, 
       return;
     }
 
-    const errorMessage = validateValues(derivedValues, t('rooms.settingsForm.validation.invalidLimits'));
+    const errorMessage = validateValues(
+      derivedValues,
+      t('rooms.settingsForm.validation.invalidLimits'),
+    );
     if (errorMessage) {
       setValidationError(errorMessage);
       return;
@@ -128,8 +148,12 @@ export const RoomSettingsModal = ({ open, initialValues, saving = false, error, 
         >
           <header className="flex items-start justify-between gap-4">
             <div>
-              <p className="text-xs uppercase tracking-wide text-slate-500">{t('rooms.settingsForm.titleHint')}</p>
-              <h2 className="text-2xl font-semibold text-slate-100">{t('rooms.settingsForm.title')}</h2>
+              <p className="text-xs uppercase tracking-wide text-slate-500">
+                {t('rooms.settingsForm.titleHint')}
+              </p>
+              <h2 className="text-2xl font-semibold text-slate-100">
+                {t('rooms.settingsForm.title')}
+              </h2>
             </div>
             <button
               type="button"
@@ -143,7 +167,9 @@ export const RoomSettingsModal = ({ open, initialValues, saving = false, error, 
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             <label className="flex flex-col gap-2 text-sm">
-              <span className="text-xs uppercase tracking-wide text-slate-500">{t('rooms.settingsForm.name')}</span>
+              <span className="text-xs uppercase tracking-wide text-slate-500">
+                {t('rooms.settingsForm.name')}
+              </span>
               <input
                 type="text"
                 value={form.name}
@@ -155,15 +181,21 @@ export const RoomSettingsModal = ({ open, initialValues, saving = false, error, 
             </label>
 
             <label className="flex flex-col gap-2 text-sm">
-              <span className="text-xs uppercase tracking-wide text-slate-500">{t('rooms.settingsForm.privacy.label')}</span>
+              <span className="text-xs uppercase tracking-wide text-slate-500">
+                {t('rooms.settingsForm.privacy.label')}
+              </span>
               <select
                 value={form.privacy}
                 onChange={handlePrivacyChange}
                 disabled={disableInputs}
                 className="w-full rounded-md border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-indigo-500 focus:outline-none"
               >
-                <option value="PUBLIC">{t('rooms.settingsForm.privacy.public')}</option>
-                <option value="PRIVATE">{t('rooms.settingsForm.privacy.private')}</option>
+                <option value="PUBLIC">
+                  {t('rooms.settingsForm.privacy.public')}
+                </option>
+                <option value="PRIVATE">
+                  {t('rooms.settingsForm.privacy.private')}
+                </option>
               </select>
             </label>
 
@@ -270,7 +302,11 @@ export const RoomSettingsModal = ({ open, initialValues, saving = false, error, 
               >
                 {t('rooms.actions.cancel')}
               </Button>
-              <Button type="submit" disabled={saving} className="bg-emerald-600 text-sm hover:bg-emerald-500">
+              <Button
+                type="submit"
+                disabled={saving}
+                className="bg-emerald-600 text-sm hover:bg-emerald-500"
+              >
                 {saving ? t('rooms.actions.saving') : t('rooms.actions.save')}
               </Button>
             </div>
@@ -290,9 +326,18 @@ type NumberFieldProps = {
   disabled?: boolean;
 };
 
-const NumberField = ({ label, value, onChange, min, step, disabled }: NumberFieldProps) => (
+const NumberField = ({
+  label,
+  value,
+  onChange,
+  min,
+  step,
+  disabled,
+}: NumberFieldProps) => (
   <label className="flex flex-col gap-2 text-sm">
-    <span className="text-xs uppercase tracking-wide text-slate-500">{label}</span>
+    <span className="text-xs uppercase tracking-wide text-slate-500">
+      {label}
+    </span>
     <input
       type="number"
       value={value}
@@ -312,7 +357,12 @@ type ToggleFieldProps = {
   disabled?: boolean;
 };
 
-const ToggleField = ({ label, checked, onChange, disabled }: ToggleFieldProps) => (
+const ToggleField = ({
+  label,
+  checked,
+  onChange,
+  disabled,
+}: ToggleFieldProps) => (
   <label className="flex items-center justify-between gap-3 rounded-md border border-slate-800 bg-slate-950 px-4 py-3 text-sm text-slate-200">
     <span>{label}</span>
     <input
@@ -322,7 +372,7 @@ const ToggleField = ({ label, checked, onChange, disabled }: ToggleFieldProps) =
       disabled={disabled}
       className={clsx(
         'h-5 w-5 cursor-pointer rounded border border-slate-700 bg-slate-900 accent-emerald-500',
-        disabled && 'cursor-not-allowed opacity-60'
+        disabled && 'cursor-not-allowed opacity-60',
       )}
     />
   </label>
@@ -341,7 +391,7 @@ function mapInitialToForm(values: RoomSettingsValues): FormState {
     privacy: values.privacy,
     allowSpectators: values.allowSpectators,
     autoAdvance: values.autoAdvance,
-    botEnabled: values.botEnabled
+    botEnabled: values.botEnabled,
   };
 }
 
@@ -358,7 +408,7 @@ function parseForm(form: FormState): RoomSettingsValues | null {
     privacy: form.privacy,
     allowSpectators: form.allowSpectators,
     autoAdvance: form.autoAdvance,
-    botEnabled: form.botEnabled
+    botEnabled: form.botEnabled,
   } satisfies RoomSettingsValues;
 
   const numericFields = [
@@ -368,7 +418,7 @@ function parseForm(form: FormState): RoomSettingsValues | null {
     parsed.collectTimerSec,
     parsed.turnTimerSec,
     parsed.reviewTimerSec,
-    parsed.readyTimerSec
+    parsed.readyTimerSec,
   ];
 
   if (numericFields.some((value) => Number.isNaN(value) || value <= 0)) {
@@ -378,7 +428,10 @@ function parseForm(form: FormState): RoomSettingsValues | null {
   return parsed;
 }
 
-function validateValues(values: RoomSettingsValues, limitsMessage: string): string | null {
+function validateValues(
+  values: RoomSettingsValues,
+  limitsMessage: string,
+): string | null {
   if (values.minPlayers > values.maxPlayers) {
     return limitsMessage;
   }

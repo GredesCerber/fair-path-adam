@@ -13,11 +13,12 @@ export default function Login() {
     setError(null);
     setLoading(true);
     try {
-      const backend = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
+      const backend =
+        process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
       const res = await fetch(`${backend}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
+        body: JSON.stringify({ email, password }),
       });
 
       if (res.status === 200) {
@@ -36,7 +37,11 @@ export default function Login() {
       }
 
       if (res.status === 401) {
-        setError(t('auth.errors.invalid_credentials', { defaultValue: 'Invalid credentials' }));
+        setError(
+          t('auth.errors.invalid_credentials', {
+            defaultValue: 'Invalid credentials',
+          }),
+        );
       } else {
         const json = await res.json().catch(() => ({}));
         const code = typeof json.error === 'string' ? json.error : undefined;
@@ -49,7 +54,12 @@ export default function Login() {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.error(err);
-      setError(t('auth.errors.generic', { defaultValue: `Error: ${message}`, message }));
+      setError(
+        t('auth.errors.generic', {
+          defaultValue: `Error: ${message}`,
+          message,
+        }),
+      );
     } finally {
       setLoading(false);
     }
@@ -90,7 +100,9 @@ export default function Login() {
           type="submit"
           disabled={loading}
         >
-          {loading ? t('auth.login.loading', { defaultValue: 'Loading…' }) : t('auth.login.submit')}
+          {loading
+            ? t('auth.login.loading', { defaultValue: 'Loading…' })
+            : t('auth.login.submit')}
         </button>
       </form>
       {error ? <p className="text-red-400">{error}</p> : null}
@@ -101,7 +113,7 @@ export default function Login() {
 export async function getStaticProps({ locale = 'ru' }) {
   return {
     props: {
-      ...(await serverSideTranslations(locale, ['common']))
-    }
+      ...(await serverSideTranslations(locale, ['common'])),
+    },
   };
 }

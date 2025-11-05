@@ -1,5 +1,8 @@
 import { io, Socket } from 'socket.io-client';
-import type { ClientToServerEvents, ServerToClientEvents } from '@fairpath/shared';
+import type {
+  ClientToServerEvents,
+  ServerToClientEvents,
+} from '@fairpath/shared';
 
 // Expose a simple socket client that is safe for SSR/builds.
 // - On the server (or during Next.js build) this exports a no-op stub so imports don't break.
@@ -36,7 +39,9 @@ function ensureUserId(): string {
     if (existing && existing.trim().length > 0) {
       return existing;
     }
-    const generated = window.crypto?.randomUUID?.() ?? `guest-${Math.random().toString(36).slice(2, 10)}`;
+    const generated =
+      window.crypto?.randomUUID?.() ??
+      `guest-${Math.random().toString(36).slice(2, 10)}`;
     window.localStorage.setItem(storageKey, generated);
     return generated;
   } catch (error) {
@@ -95,7 +100,7 @@ if (typeof window === 'undefined') {
     emit: noop,
     on: noop,
     off: noop,
-    disconnect: noop
+    disconnect: noop,
   } as unknown as TypedSocket;
 } else {
   socketUserId = ensureUserId();
@@ -115,7 +120,7 @@ if (typeof window === 'undefined') {
   socketClient = io(resolvedBackend, {
     autoConnect: true,
     transports: ['websocket', 'polling'],
-    auth: buildAuthPayload(socketUserId)
+    auth: buildAuthPayload(socketUserId),
   }) as TypedSocket;
 }
 
@@ -127,7 +132,8 @@ export function syncSocketUserId(nextUserId: string | null | undefined) {
     return;
   }
 
-  const normalized = nextUserId && nextUserId.trim().length > 0 ? nextUserId.trim() : null;
+  const normalized =
+    nextUserId && nextUserId.trim().length > 0 ? nextUserId.trim() : null;
   const current = socketUserId ?? null;
 
   if (normalized === current) {

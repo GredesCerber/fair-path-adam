@@ -17,6 +17,7 @@ The Card Manager is an administrative interface for creating and managing game s
 ## Overview
 
 The gameplay system is built around:
+
 - **Rounds**: 3-6 configurable rounds per game
 - **Cards**: Scenario cards with justice and responsibility values (1-6)
 - **Scoring**: Weighted evaluation system based on card priorities

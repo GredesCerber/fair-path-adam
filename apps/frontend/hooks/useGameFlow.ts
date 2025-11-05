@@ -8,7 +8,7 @@ import type {
   GameRoundLifecycleEventPayload,
   GameRoundResultsEventPayload,
   GameRoundReviewEventPayload,
-  GameRoundSnapshot
+  GameRoundSnapshot,
 } from '@fairpath/shared';
 import socketClient from '../lib/socket';
 
@@ -20,7 +20,7 @@ const FALLBACK_CONFIG = {
   totalRounds: 3,
   answerDurationSec: 60,
   reviewDurationSec: 45,
-  locale: 'ru'
+  locale: 'ru',
 } as const;
 
 function toRemainingMs(deadline: string | null): number {
@@ -34,7 +34,9 @@ function toRemainingMs(deadline: string | null): number {
   return Math.max(0, endsAt - Date.now());
 }
 
-function isGameRoundResultsPayload(payload: unknown): payload is GameRoundResultsEventPayload {
+function isGameRoundResultsPayload(
+  payload: unknown,
+): payload is GameRoundResultsEventPayload {
   if (!payload || typeof payload !== 'object') {
     return false;
   }
@@ -51,40 +53,42 @@ export function useGameFlow(roomId?: string | null) {
   const stateRef = useRef<GameFlowState | null>(null);
   const roomRef = useRef<string | null>(null);
 
-  const applyState = useCallback((updater: (prev: GameFlowState | null) => GameFlowState | null) => {
-    setState((prev) => {
-      const next = updater(prev);
-      stateRef.current = next;
-      return next;
-    });
-  }, []);
+  const applyState = useCallback(
+    (updater: (prev: GameFlowState | null) => GameFlowState | null) => {
+      setState((prev) => {
+        const next = updater(prev);
+        stateRef.current = next;
+        return next;
+      });
+    },
+    [],
+  );
 
   const ensureState = useCallback(
     (room: string, producer: (draft: GameFlowState) => GameFlowState) => {
       applyState((prev) => {
         const source = prev ?? stateRef.current;
-        const base: GameFlowState =
-          source ?? {
-            roomId: room,
-            hostId: '',
-            phase: 'idle',
-            config: { ...FALLBACK_CONFIG },
-            currentRound: null,
-            completedRounds: [],
-            scoreboard: [],
-            finalResults: null,
-            startedAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
-          };
+        const base: GameFlowState = source ?? {
+          roomId: room,
+          hostId: '',
+          phase: 'idle',
+          config: { ...FALLBACK_CONFIG },
+          currentRound: null,
+          completedRounds: [],
+          scoreboard: [],
+          finalResults: null,
+          startedAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
         const next = producer(base);
         return {
           ...next,
           roomId: next.roomId ?? room,
-          updatedAt: new Date().toISOString()
+          updatedAt: new Date().toISOString(),
         };
       });
     },
-    [applyState]
+    [applyState],
   );
 
   const reset = useCallback(() => {
@@ -109,7 +113,9 @@ export function useGameFlow(roomId?: string | null) {
 
     const storeRound = (snapshot: GameRoundSnapshot) => {
       roundsRef.current.set(snapshot.roundNumber, snapshot);
-      return [...roundsRef.current.values()].sort((a, b) => a.roundNumber - b.roundNumber);
+      return [...roundsRef.current.values()].sort(
+        (a, b) => a.roundNumber - b.roundNumber,
+      );
     };
 
     const handleFlowState = (payload: GameFlowStatePayload) => {
@@ -118,9 +124,14 @@ export function useGameFlow(roomId?: string | null) {
       }
       const nextState = payload.state;
       roundsRef.current.clear();
-      payload.state.completedRounds.forEach((round) => roundsRef.current.set(round.roundNumber, round));
+      payload.state.completedRounds.forEach((round) =>
+        roundsRef.current.set(round.roundNumber, round),
+      );
       if (payload.state.currentRound) {
-        roundsRef.current.set(payload.state.currentRound.roundNumber, payload.state.currentRound);
+        roundsRef.current.set(
+          payload.state.currentRound.roundNumber,
+          payload.state.currentRound,
+        );
       }
       stateRef.current = nextState;
       setState(nextState);
@@ -131,18 +142,22 @@ export function useGameFlow(roomId?: string | null) {
     const updateFromLifecycle = (
       payload: GameRoundLifecycleEventPayload,
       phase: GameFlowPhase,
-      nextDeadline: string | null
+      nextDeadline: string | null,
     ) => {
       storeRound(payload.round);
-      const allRounds = [...roundsRef.current.values()].sort((a, b) => a.roundNumber - b.roundNumber);
-      const completedRounds = allRounds.filter((round) => round.phase === 'results' || round.phase === 'complete');
+      const allRounds = [...roundsRef.current.values()].sort(
+        (a, b) => a.roundNumber - b.roundNumber,
+      );
+      const completedRounds = allRounds.filter(
+        (round) => round.phase === 'results' || round.phase === 'complete',
+      );
       const currentRound = allRounds.at(-1) ?? payload.round;
       ensureState(payload.roomId, (draft) => ({
         ...draft,
         phase,
         currentRound: currentRound.phase === 'complete' ? null : currentRound,
         completedRounds,
-        scoreboard: payload.scoreboard ?? draft.scoreboard
+        scoreboard: payload.scoreboard ?? draft.scoreboard,
       }));
       setDeadline(nextDeadline);
     };
@@ -151,10 +166,16 @@ export function useGameFlow(roomId?: string | null) {
       if (payload.roomId !== roomRef.current) {
         return;
       }
-      updateFromLifecycle(payload, 'answerPhase', payload.round.answerDeadline ?? null);
+      updateFromLifecycle(
+        payload,
+        'answerPhase',
+        payload.round.answerDeadline ?? null,
+      );
     };
 
-    const handleRoundCollecting = (payload: GameRoundCollectingEventPayload) => {
+    const handleRoundCollecting = (
+      payload: GameRoundCollectingEventPayload,
+    ) => {
       if (payload.roomId !== roomRef.current) {
         return;
       }
@@ -169,19 +190,26 @@ export function useGameFlow(roomId?: string | null) {
     };
 
     const handleRoundResults = (payload: unknown) => {
-      if (!isGameRoundResultsPayload(payload) || payload.roomId !== roomRef.current) {
+      if (
+        !isGameRoundResultsPayload(payload) ||
+        payload.roomId !== roomRef.current
+      ) {
         return;
       }
       storeRound(payload.round);
-      const allRounds = [...roundsRef.current.values()].sort((a, b) => a.roundNumber - b.roundNumber);
-      const completedRounds = allRounds.filter((round) => round.phase === 'results' || round.phase === 'complete');
+      const allRounds = [...roundsRef.current.values()].sort(
+        (a, b) => a.roundNumber - b.roundNumber,
+      );
+      const completedRounds = allRounds.filter(
+        (round) => round.phase === 'results' || round.phase === 'complete',
+      );
       const currentRound = allRounds.at(-1) ?? payload.round;
       ensureState(payload.roomId, (draft) => ({
         ...draft,
         phase: 'resultsPhase',
         currentRound: currentRound.phase === 'complete' ? null : currentRound,
         completedRounds,
-        scoreboard: payload.scoreboard ?? draft.scoreboard
+        scoreboard: payload.scoreboard ?? draft.scoreboard,
       }));
       setDeadline(null);
     };
@@ -190,14 +218,16 @@ export function useGameFlow(roomId?: string | null) {
       if (payload.roomId !== roomRef.current) {
         return;
       }
-      payload.results.rounds.forEach((round) => roundsRef.current.set(round.roundNumber, round));
+      payload.results.rounds.forEach((round) =>
+        roundsRef.current.set(round.roundNumber, round),
+      );
       ensureState(payload.roomId, (draft) => ({
         ...draft,
         phase: 'finalPhase',
         finalResults: payload.results,
         scoreboard: payload.results.scoreboard,
         completedRounds: payload.results.rounds,
-        currentRound: null
+        currentRound: null,
       }));
       setDeadline(null);
     };
@@ -211,16 +241,20 @@ export function useGameFlow(roomId?: string | null) {
     };
 
     const requestSync = (room: string) => {
-      socketClient.emit('game:syncFlow', { roomId: room }, (ack: SocketAck<GameFlowStatePayload>) => {
-        if (ack && ack.ok) {
-          handleFlowState(ack.data);
-          return;
-        }
-        if (ack?.error) {
-          setError(ack.error.message ?? ack.error.code);
-        }
-        setLoading(false);
-      });
+      socketClient.emit(
+        'game:syncFlow',
+        { roomId: room },
+        (ack: SocketAck<GameFlowStatePayload>) => {
+          if (ack && ack.ok) {
+            handleFlowState(ack.data);
+            return;
+          }
+          if (ack?.error) {
+            setError(ack.error.message ?? ack.error.code);
+          }
+          setLoading(false);
+        },
+      );
     };
 
     socketClient.on('game:flowState', handleFlowState);
@@ -256,7 +290,10 @@ export function useGameFlow(roomId?: string | null) {
   }, [deadline]);
 
   const phase: GameFlowPhase = state?.phase ?? 'idle';
-  const remainingSeconds = useMemo(() => Math.max(0, Math.ceil(remainingMs / 1000)), [remainingMs]);
+  const remainingSeconds = useMemo(
+    () => Math.max(0, Math.ceil(remainingMs / 1000)),
+    [remainingMs],
+  );
 
   const refresh = useCallback(() => {
     const room = roomRef.current;
@@ -264,19 +301,23 @@ export function useGameFlow(roomId?: string | null) {
       return;
     }
     setLoading(true);
-    socketClient.emit('game:syncFlow', { roomId: room }, (ack: SocketAck<GameFlowStatePayload>) => {
-      if (ack && ack.ok) {
-        const payload = ack.data;
-        if (payload.roomId === roomRef.current) {
-          stateRef.current = payload.state;
-          setState(payload.state);
-          setDeadline(payload.state.currentRound?.answerDeadline ?? null);
+    socketClient.emit(
+      'game:syncFlow',
+      { roomId: room },
+      (ack: SocketAck<GameFlowStatePayload>) => {
+        if (ack && ack.ok) {
+          const payload = ack.data;
+          if (payload.roomId === roomRef.current) {
+            stateRef.current = payload.state;
+            setState(payload.state);
+            setDeadline(payload.state.currentRound?.answerDeadline ?? null);
+          }
+        } else if (ack?.error) {
+          setError(ack.error.message ?? ack.error.code);
         }
-      } else if (ack?.error) {
-        setError(ack.error.message ?? ack.error.code);
-      }
-      setLoading(false);
-    });
+        setLoading(false);
+      },
+    );
   }, []);
 
   return {
@@ -287,6 +328,6 @@ export function useGameFlow(roomId?: string | null) {
     remainingSeconds,
     loading,
     error,
-    refresh
+    refresh,
   } as const;
 }

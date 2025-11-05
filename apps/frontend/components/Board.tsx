@@ -9,11 +9,17 @@ export interface BoardProps {
   tokensComponent?: typeof PlayerToken;
 }
 
-export const Board = ({ board, players, tokensComponent: Token = PlayerToken }: BoardProps) => {
+export const Board = ({
+  board,
+  players,
+  tokensComponent: Token = PlayerToken,
+}: BoardProps) => {
   return (
     <section className="grid grid-cols-4 gap-3">
       {board.tiles.map((tile) => {
-        const occupyingPlayers = players.filter((player) => player.position === tile.index);
+        const occupyingPlayers = players.filter(
+          (player) => player.position === tile.index,
+        );
         return (
           <UITile key={tile.id} label={tile.label} type={tile.type}>
             <div className="flex flex-wrap gap-1">

@@ -60,9 +60,9 @@ export const extraCardsPlugin: GameEnginePlugin = {
         ...state.pluginMeta,
         context: {
           ...state.pluginMeta.context,
-          extraCardsLoaded: extraCards.length
-        }
-      }
+          extraCardsLoaded: extraCards.length,
+        },
+      },
     };
   },
   onAnswer({ state, player }) {
@@ -77,14 +77,14 @@ export const extraCardsPlugin: GameEnginePlugin = {
           ...state.pluginMeta,
           context: {
             ...state.pluginMeta.context,
-            lastInfluencedPlayerId: player.id
-          }
-        }
-      }
+            lastInfluencedPlayerId: player.id,
+          },
+        },
+      },
     };
   },
   onEnd({ state }) {
     // @todo: implement analytics export for plugin results.
     console.info('[extra-cards] game finished');
-  }
+  },
 };

@@ -2,7 +2,7 @@
 /**
  * Data migration script to refactor Card model
  * Run this BEFORE updating Prisma schema
- * 
+ *
  * This script:
  * 1. Backs up existing cards
  * 2. Creates temporary tables for new structure
@@ -43,7 +43,11 @@ function slugify(text: string): string {
     .substring(0, 50);
 }
 
-function generateCardKey(title: string, category: string, index: number): string {
+function generateCardKey(
+  title: string,
+  category: string,
+  index: number,
+): string {
   const slug = slugify(title);
   return `${category.toLowerCase()}-${slug}-${index}`;
 }
@@ -51,9 +55,9 @@ function generateCardKey(title: string, category: string, index: number): string
 async function backupData() {
   console.log('Creating backup of existing cards...');
   const cards = await prisma.card.findMany({
-    include: { choices: true }
+    include: { choices: true },
   });
-  
+
   const backupPath = path.join(process.cwd(), 'prisma', 'backup-cards.json');
   fs.writeFileSync(backupPath, JSON.stringify(cards, null, 2));
   console.log(`Backup saved to ${backupPath}`);
@@ -62,7 +66,7 @@ async function backupData() {
 
 async function createTemporaryTables() {
   console.log('Creating temporary tables...');
-  
+
   // Create temp tables for new structure
   await prisma.$executeRawUnsafe(`
     CREATE TABLE IF NOT EXISTS Card_New (
@@ -105,7 +109,7 @@ async function createTemporaryTables() {
 
 async function migrateData() {
   console.log('Migrating data...');
-  
+
   // Get all old cards
   const oldCards = await prisma.$queryRaw<OldCard[]>`
     SELECT id, title, body, locale, category, difficulty, pluginKey, tags, 
@@ -119,14 +123,16 @@ async function migrateData() {
   // Since we're not sure about pairing, treat each existing card as unique
   // Each card gets its own Card_New entry with one translation
   const cardGroups = new Map<string, OldCard[]>();
-  
+
   oldCards.forEach((card, index) => {
     // Use card ID as unique key to avoid grouping issues
     const groupKey = card.id;
     cardGroups.set(groupKey, [card]);
   });
 
-  console.log(`Treating ${cardGroups.size} cards as unique (each will have 1 translation)`);
+  console.log(
+    `Treating ${cardGroups.size} cards as unique (each will have 1 translation)`,
+  );
 
   const oldToNewIdMap = new Map<string, string>();
   let cardIndex = 0;
@@ -134,34 +140,53 @@ async function migrateData() {
   for (const [groupKey, cards] of cardGroups) {
     const referenceCard = cards[0];
     const newCardId = randomUUID();
-    
+
     // Generate unique key
     const cardKey = generateCardKey(
       referenceCard.title,
       referenceCard.category,
-      ++cardIndex
+      ++cardIndex,
     );
 
     // Insert into Card_New
-    await prisma.$executeRawUnsafe(`
+    await prisma.$executeRawUnsafe(
+      `
       INSERT INTO Card_New (id, key, category, difficulty, pluginKey, tags, 
                            impactHonesty, impactFairness, impactResponsibility, 
                            imageUrl, payload, createdAt, updatedAt)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `, newCardId, cardKey, referenceCard.category, referenceCard.difficulty,
-       referenceCard.pluginKey, referenceCard.tags, referenceCard.impactHonesty,
-       referenceCard.impactFairness, referenceCard.impactResponsibility,
-       referenceCard.imageUrl, referenceCard.payload, referenceCard.createdAt,
-       new Date());
+    `,
+      newCardId,
+      cardKey,
+      referenceCard.category,
+      referenceCard.difficulty,
+      referenceCard.pluginKey,
+      referenceCard.tags,
+      referenceCard.impactHonesty,
+      referenceCard.impactFairness,
+      referenceCard.impactResponsibility,
+      referenceCard.imageUrl,
+      referenceCard.payload,
+      referenceCard.createdAt,
+      new Date(),
+    );
 
     // Insert translations
     for (const oldCard of cards) {
       const translationId = randomUUID();
-      await prisma.$executeRawUnsafe(`
+      await prisma.$executeRawUnsafe(
+        `
         INSERT INTO CardTranslation (id, cardId, locale, title, body, createdAt, updatedAt)
         VALUES (?, ?, ?, ?, ?, ?, ?)
-      `, translationId, newCardId, oldCard.locale, oldCard.title, oldCard.body,
-         oldCard.createdAt, new Date());
+      `,
+        translationId,
+        newCardId,
+        oldCard.locale,
+        oldCard.title,
+        oldCard.body,
+        oldCard.createdAt,
+        new Date(),
+      );
 
       oldToNewIdMap.set(oldCard.id, newCardId);
     }
@@ -172,9 +197,13 @@ async function migrateData() {
   // Update Choice references
   console.log('Updating Choice references...');
   for (const [oldId, newId] of oldToNewIdMap) {
-    await prisma.$executeRawUnsafe(`
+    await prisma.$executeRawUnsafe(
+      `
       UPDATE Choice SET cardId = ? WHERE cardId = ?
-    `, newId, oldId);
+    `,
+      newId,
+      oldId,
+    );
   }
 
   console.log('Data migration completed');
@@ -183,39 +212,42 @@ async function migrateData() {
 
 async function swapTables() {
   console.log('Swapping tables...');
-  
+
   // Drop old Card table
   await prisma.$executeRawUnsafe(`DROP TABLE Card`);
-  
+
   // Rename Card_New to Card
   await prisma.$executeRawUnsafe(`ALTER TABLE Card_New RENAME TO Card`);
-  
+
   // Recreate indexes
-  await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS Card_category_idx ON Card(category)`);
-  await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS Card_key_idx ON Card(key)`);
-  
+  await prisma.$executeRawUnsafe(
+    `CREATE INDEX IF NOT EXISTS Card_category_idx ON Card(category)`,
+  );
+  await prisma.$executeRawUnsafe(
+    `CREATE INDEX IF NOT EXISTS Card_key_idx ON Card(key)`,
+  );
+
   console.log('Tables swapped successfully');
 }
 
 async function main() {
   try {
     console.log('=== Starting Card Refactor Migration ===\n');
-    
+
     // Step 1: Backup
     await backupData();
-    
+
     // Step 2: Create temporary tables
     await createTemporaryTables();
-    
+
     // Step 3: Migrate data
     const { migrated } = await migrateData();
-    
+
     // Step 4: Swap tables
     await swapTables();
-    
+
     console.log('\n=== Migration completed successfully! ===');
     console.log(`Migrated ${migrated} unique cards with translations`);
-    
   } catch (error) {
     console.error('\n=== Migration failed! ===');
     console.error(error);
@@ -224,7 +256,6 @@ async function main() {
   }
 }
 
-main()
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+main().finally(async () => {
+  await prisma.$disconnect();
+});

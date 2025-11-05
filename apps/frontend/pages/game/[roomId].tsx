@@ -78,15 +78,6 @@ function decodeUserIdFromToken(token: string | null): string | null {
   }
 }
 
-function openGameWindow(roomId: string) {
-  if (typeof window === 'undefined') {
-    return;
-  }
-
-  const url = `/game/${roomId}`;
-  window.open(url, '_blank', 'noopener,noreferrer');
-}
-
 function mapValuesToPatch(values: RoomSettingsValues): RoomConfigPatch {
   return {
     name: values.name,
@@ -383,8 +374,6 @@ export default function GameRoomPage() {
         setStartError(message);
         return;
       }
-
-      openGameWindow(roomId);
     });
   }, [isHost, roomId, startPending, t]);
 
@@ -745,6 +734,7 @@ export default function GameRoomPage() {
             roundId: roundState.roundId,
             playerId: self.id,
             answerId,
+            tone: 'calm',
             ...(reason !== undefined ? { reason } : {})
           },
           (ack: SocketAck<RoundAppealSubmittedPayload>) => {

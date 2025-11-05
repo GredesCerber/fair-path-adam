@@ -257,10 +257,11 @@ export const GameView = ({
 		answerId: null,
 		appealId: null
 	};
-	const roundAppeals = round?.appeals ?? [];
+	const roundAppeals = round?.appeals ?? null;
 	const appealsByAnswer = useMemo(() => {
+		const appeals = roundAppeals ?? [];
 		const mapping = new Map<string, RoundAppeal[]>();
-		for (const appeal of roundAppeals) {
+		for (const appeal of appeals) {
 			const list = mapping.get(appeal.answerId) ?? [];
 			list.push(appeal);
 			mapping.set(appeal.answerId, list);

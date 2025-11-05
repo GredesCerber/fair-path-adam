@@ -41,6 +41,21 @@ function isGameRoundResultsPayload(payload: unknown): payload is GameRoundResult
   return 'round' in payload && 'scoreboard' in payload;
 }
 
+function resolveDeadline(round: GameRoundSnapshot | null | undefined, phase: GameFlowPhase | null | undefined): string | null {
+  if (!round) {
+    return null;
+  }
+  const inReviewPhase = phase === 'reviewPhase' || round.phase === 'review';
+  if (inReviewPhase && round.reviewDeadline) {
+    return round.reviewDeadline;
+  }
+  const inAnswerPhase = phase === 'answerPhase' || round.phase === 'answer';
+  if (inAnswerPhase && round.answerDeadline) {
+    return round.answerDeadline;
+  }
+  return null;
+}
+
 export function useGameFlow(roomId?: string | null) {
   const [state, setState] = useState<GameFlowState | null>(null);
   const [deadline, setDeadline] = useState<string | null>(null);
@@ -124,7 +139,7 @@ export function useGameFlow(roomId?: string | null) {
       }
       stateRef.current = nextState;
       setState(nextState);
-      setDeadline(payload.state.currentRound?.answerDeadline ?? null);
+      setDeadline(resolveDeadline(nextState.currentRound, nextState.phase));
       setLoading(false);
     };
 
@@ -144,7 +159,8 @@ export function useGameFlow(roomId?: string | null) {
         completedRounds,
         scoreboard: payload.scoreboard ?? draft.scoreboard
       }));
-      setDeadline(nextDeadline);
+      const derivedDeadline = nextDeadline ?? resolveDeadline(currentRound, phase);
+      setDeadline(derivedDeadline);
     };
 
     const handleRoundStart = (payload: GameRoundLifecycleEventPayload) => {
@@ -270,7 +286,7 @@ export function useGameFlow(roomId?: string | null) {
         if (payload.roomId === roomRef.current) {
           stateRef.current = payload.state;
           setState(payload.state);
-          setDeadline(payload.state.currentRound?.answerDeadline ?? null);
+          setDeadline(resolveDeadline(payload.state.currentRound, payload.state.phase));
         }
       } else if (ack?.error) {
         setError(ack.error.message ?? ack.error.code);

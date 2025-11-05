@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import Image from 'next/image';
+import { useCallback, useEffect, useState } from 'react';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import { useTranslation } from 'next-i18next';
 
@@ -88,11 +89,7 @@ export default function AdminCards() {
     setModalOpen(true);
   }
 
-  useEffect(() => {
-    loadCards();
-  }, []);
-
-  async function loadCards() {
+  const loadCards = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -128,7 +125,11 @@ export default function AdminCards() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [t]);
+
+  useEffect(() => {
+    void loadCards();
+  }, [loadCards]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -675,10 +676,13 @@ export default function AdminCards() {
                     </div>
 
                     {card.imageUrl ? (
-                      <img
+                      <Image
                         src={card.imageUrl}
                         alt={getCardTitle(card)}
+                        width={320}
+                        height={180}
                         className="max-h-40 w-full max-w-sm rounded-lg border border-white/10 object-cover"
+                        sizes="(max-width: 640px) 100vw, 320px"
                       />
                     ) : null}
                     <dl className="grid gap-2 text-xs text-slate-300 sm:grid-cols-3">

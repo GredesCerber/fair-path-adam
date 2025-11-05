@@ -79,6 +79,50 @@ function resolveCard(assignments: GameRoundSnapshot['assignments'] | undefined, 
   return record?.card ?? null;
 }
 
+function normalizeLocale(value: string | null | undefined): string {
+  return typeof value === 'string' ? value.trim().toLowerCase() : '';
+}
+
+function localizeCard(card: GameVirtueCard | null, language: string): GameVirtueCard | null {
+  if (!card) {
+    return null;
+  }
+
+  const translations = Array.isArray(card.translations) ? card.translations : [];
+  if (translations.length === 0) {
+    return card;
+  }
+
+  const target = normalizeLocale(language);
+  const directMatch = translations.find((item) => normalizeLocale(item.locale) === target);
+  const prefixMatch = target.length >= 2
+    ? translations.find((item) => normalizeLocale(item.locale).startsWith(target.slice(0, 2)))
+    : undefined;
+  const cardLocaleMatch = card.locale
+    ? translations.find((item) => normalizeLocale(item.locale) === normalizeLocale(card.locale))
+    : undefined;
+  const resolved = directMatch ?? prefixMatch ?? cardLocaleMatch ?? translations[0];
+
+  if (!resolved) {
+    return card;
+  }
+
+  const title = typeof resolved.title === 'string' && resolved.title.trim().length > 0
+    ? resolved.title.trim()
+    : card.title;
+  const description = typeof resolved.description === 'string' && resolved.description.trim().length > 0
+    ? resolved.description.trim()
+    : card.description;
+  const locale = resolved.locale ?? card.locale;
+
+  return {
+    ...card,
+    title,
+    description,
+    locale
+  };
+}
+
 function resolveExistingAnswer(round: GameRoundSnapshot | null, playerId: string | null) {
   if (!round || !playerId) {
     return null;
@@ -100,6 +144,14 @@ function resolveExistingRating(round: GameRoundSnapshot | null, reviewerId: stri
   return (
     round.ratings.find((rating) => rating.reviewerId === reviewerId && rating.answerId === answerId) ?? null
   );
+}
+
+function clampRatingToCard(value: number | null | undefined, max: number): number {
+  const cap = Number.isFinite(max) && max > 0 ? max : 1;
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return Number.isFinite(cap) ? Math.round((cap / 2) * 10) / 10 : 0.5;
+  }
+  return Math.min(cap, Math.max(0, value));
 }
 
 function ScoreboardTable({
@@ -174,29 +226,51 @@ export function GameFlowView({
   onSubmitAppeal,
   appealStatus = { isPending: false, error: null }
 }: GameFlowViewProps) {
-  const { t } = useTranslation('common');
+  const { t, i18n } = useTranslation('common');
+  const currentLanguage = i18n.language ?? 'ru';
 
   const currentRound = state?.currentRound ?? null;
-  const assignments = currentRound?.assignments ?? [];
+  const rawAssignments = currentRound?.assignments ?? null;
+  const assignments = useMemo(() => rawAssignments ?? [], [rawAssignments]);
   const answersSubmitted = currentRound?.answers.length ?? 0;
   const totalAssignments = assignments.length;
   const currentRoundPhase = currentRound?.phase ?? null;
 
   const selfId = self?.id ?? null;
   const selfAssignment = useMemo(() => resolveCard(assignments, selfId), [assignments, selfId]);
+  const localizedSelfAssignment = useMemo(
+    () => localizeCard(selfAssignment, currentLanguage),
+    [selfAssignment, currentLanguage]
+  );
   const existingAnswer = useMemo(() => resolveExistingAnswer(currentRound, selfId), [currentRound, selfId]);
   const reviewAssignment = useMemo(
     () => resolveReviewAssignment(currentRound, selfId),
     [currentRound, selfId]
+  );
+  const reviewCard = useMemo(() => {
+    if (!reviewAssignment) {
+      return null;
+    }
+    const assigned = assignments.find((item) => item.card.id === reviewAssignment.cardId);
+    return assigned?.card ?? null;
+  }, [assignments, reviewAssignment]);
+  const localizedReviewCard = useMemo(
+    () => localizeCard(reviewCard, currentLanguage),
+    [currentLanguage, reviewCard]
   );
   const existingRating = useMemo(
     () => resolveExistingRating(currentRound, selfId, reviewAssignment?.answerId ?? null),
     [currentRound, reviewAssignment?.answerId, selfId]
   );
 
+  const justiceMax = localizedReviewCard?.justice ?? reviewCard?.justice ?? 1;
+  const responsibilityMax = localizedReviewCard?.responsibility ?? reviewCard?.responsibility ?? 1;
+
   const [answerDraft, setAnswerDraft] = useState('');
-  const [justiceValue, setJusticeValue] = useState(existingRating?.justice ?? 0.5);
-  const [responsibilityValue, setResponsibilityValue] = useState(existingRating?.responsibility ?? 0.5);
+  const [justiceValue, setJusticeValue] = useState(() => clampRatingToCard(existingRating?.justice, justiceMax));
+  const [responsibilityValue, setResponsibilityValue] = useState(() =>
+    clampRatingToCard(existingRating?.responsibility, responsibilityMax)
+  );
   const [appealRequested, setAppealRequested] = useState(false);
 
   useEffect(() => {
@@ -204,20 +278,22 @@ export function GameFlowView({
   }, [existingAnswer?.text]);
 
   useEffect(() => {
-    setJusticeValue(existingRating?.justice ?? 0.5);
-    setResponsibilityValue(existingRating?.responsibility ?? 0.5);
-  }, [existingRating?.justice, existingRating?.responsibility]);
+    setJusticeValue(clampRatingToCard(existingRating?.justice, justiceMax));
+    setResponsibilityValue(clampRatingToCard(existingRating?.responsibility, responsibilityMax));
+  }, [existingRating?.justice, existingRating?.responsibility, justiceMax, responsibilityMax]);
 
   useEffect(() => {
     setAppealRequested(false);
   }, [currentRound?.roundNumber]);
 
+  const existingAnswerId = existingAnswer?.id ?? null;
+
   const appealRating = useMemo(() => {
-    if (!currentRound || !existingAnswer) {
+    if (!currentRound || !existingAnswerId) {
       return null;
     }
-    return currentRound.ratings.find((rating) => rating.answerId === existingAnswer.id) ?? null;
-  }, [currentRound, existingAnswer?.id]);
+    return currentRound.ratings.find((rating) => rating.answerId === existingAnswerId) ?? null;
+  }, [currentRound, existingAnswerId]);
 
   const titles: TitleMap = useMemo(
     () => ({
@@ -413,13 +489,13 @@ export function GameFlowView({
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <h3 className="text-base font-semibold mb-1">{t('gameFlow.answerCardTitle')}</h3>
-                    {selfAssignment ? (
+                    {localizedSelfAssignment ? (
                       <>
-                        <p className="text-lg font-semibold text-emerald-300">{selfAssignment.title}</p>
-                        <p className="text-sm text-slate-300 mt-2 whitespace-pre-wrap">{selfAssignment.description}</p>
+                        <p className="text-lg font-semibold text-emerald-300">{localizedSelfAssignment.title}</p>
+                        <p className="text-sm text-slate-300 mt-2 whitespace-pre-wrap">{localizedSelfAssignment.description}</p>
                         <div className="mt-3 flex gap-3 text-xs text-slate-400">
-                          <span>⚖ {selfAssignment.justice}</span>
-                          <span>🤝 {selfAssignment.responsibility}</span>
+                          <span>⚖ {localizedSelfAssignment.justice}</span>
+                          <span>🤝 {localizedSelfAssignment.responsibility}</span>
                         </div>
                       </>
                     ) : (
@@ -471,6 +547,21 @@ export function GameFlowView({
                     );
                     return targetAnswer ? (
                       <div className="space-y-4">
+                        {localizedReviewCard ? (
+                          <div className="rounded border border-slate-800/70 bg-slate-950/70 p-3">
+                            <p className="text-xs uppercase text-slate-500 mb-1">
+                              {t('gameFlow.reviewCardLabel')}
+                            </p>
+                            <p className="text-sm font-semibold text-emerald-300">{localizedReviewCard.title}</p>
+                            <p className="mt-2 text-sm text-slate-300 whitespace-pre-wrap">
+                              {localizedReviewCard.description}
+                            </p>
+                            <div className="mt-3 flex gap-3 text-xs text-slate-400">
+                              <span>⚖ {localizedReviewCard.justice}</span>
+                              <span>🤝 {localizedReviewCard.responsibility}</span>
+                            </div>
+                          </div>
+                        ) : null}
                         <div>
                           <p className="text-xs uppercase text-slate-500 mb-1">{t('gameFlow.reviewAnswerLabel')}</p>
                           <p className="rounded border border-slate-800/70 bg-slate-950/70 p-3 text-sm text-slate-100 whitespace-pre-wrap">
@@ -483,26 +574,30 @@ export function GameFlowView({
                             <input
                               type="range"
                               min={0}
-                              max={1}
+                              max={justiceMax}
                               step={0.1}
                               value={justiceValue}
                               onChange={(event) => setJusticeValue(Number(event.target.value))}
                               disabled={ratingStatus.isPending}
                             />
-                            <span className="text-xs text-slate-400">{justiceValue.toFixed(1)}</span>
+                            <span className="text-xs text-slate-400">
+                              {justiceValue.toFixed(1)} / {justiceMax}
+                            </span>
                           </label>
                           <label className="flex flex-col gap-2 text-sm text-slate-200">
                             <span>{t('gameFlow.responsibilityLabel')}</span>
                             <input
                               type="range"
                               min={0}
-                              max={1}
+                              max={responsibilityMax}
                               step={0.1}
                               value={responsibilityValue}
                               onChange={(event) => setResponsibilityValue(Number(event.target.value))}
                               disabled={ratingStatus.isPending}
                             />
-                            <span className="text-xs text-slate-400">{responsibilityValue.toFixed(1)}</span>
+                            <span className="text-xs text-slate-400">
+                              {responsibilityValue.toFixed(1)} / {responsibilityMax}
+                            </span>
                           </label>
                         </div>
                         <div className="flex items-center justify-between text-xs text-slate-500">

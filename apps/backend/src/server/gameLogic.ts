@@ -17,7 +17,8 @@ import type {
   GameRoundReviewEventPayload,
   GameRoundScore,
   GameRoundSnapshot,
-  GameVirtueCard
+  GameVirtueCard,
+  VirtueCategory
 } from '@fairpath/shared';
 import type { PlayerState, Room } from '@fairpath/shared';
 import { listCards } from '../services/cardService';
@@ -121,8 +122,14 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+function clampRating(value: number, max: number): number {
+  const cap = Number.isFinite(max) && max > 0 ? max : 1;
+  const numeric = Number.isFinite(value) ? value : 0;
+  return clamp(numeric, 0, cap);
+}
+
 function clampUnit(value: number): number {
-  return clamp(Number.isFinite(value) ? value : 0, 0, 1);
+  return clampRating(value, 1);
 }
 
 function resolveCardValue(value: unknown, fallback: number): number {
@@ -156,6 +163,7 @@ type CardSource = {
   impactHonesty?: number | null;
   impactFairness?: number | null;
   impactResponsibility?: number | null;
+  payload?: Record<string, unknown> | null;
   translations?: CardTranslationSource[];
 };
 
@@ -183,15 +191,39 @@ async function defaultCardProvider({ room, playerCount, locale }: Parameters<Car
     const justice = resolveCardValue(card.impactFairness ?? 3, 3);
     const responsibility = resolveCardValue(card.impactResponsibility ?? 3, 3);
 
-    mapped.push({
+    const payload = card.payload && typeof card.payload === 'object' ? card.payload : {};
+    const rawGuidance =
+      typeof (payload as { guidance?: unknown }).guidance === 'string'
+        ? ((payload as { guidance: string }).guidance ?? '').trim()
+        : undefined;
+    const followUp = Array.isArray((payload as { followUpQuestions?: unknown }).followUpQuestions)
+      ? (payload as { followUpQuestions: unknown[] }).followUpQuestions
+          .map((item) => (typeof item === 'string' ? item.trim() : String(item)))
+          .filter((item) => item.length > 0)
+      : undefined;
+
+    const localizedTranslations = translations
+      .map((item) => ({
+        locale: item.locale,
+        title: item.title,
+        description: item.body
+      }))
+      .filter((item) => Boolean(item.title) && Boolean(item.description));
+
+    const cardItem: GameVirtueCard = {
       id: card.id,
       title: translation.title,
       description: translation.body,
       justice,
       responsibility,
       category: card.category ?? undefined,
-      locale: translation.locale
-    });
+      locale: translation.locale,
+      guidance: rawGuidance ?? undefined,
+      followUpQuestions: followUp && followUp.length > 0 ? followUp : undefined,
+      translations: localizedTranslations.length > 0 ? localizedTranslations : undefined
+    };
+
+    mapped.push(cardItem);
   }
 
   if (mapped.length < playerCount) {
@@ -389,12 +421,17 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       throw Object.assign(new Error('review_assignment_missing'), { code: 'review_assignment_missing' });
     }
 
+    const targetCard =
+      round.assignments.find((item) => item.card.id === assignment.cardId)?.card ?? null;
+    const maxJustice = targetCard?.justice ?? 1;
+    const maxResponsibility = targetCard?.responsibility ?? 1;
+
     const existing = round.ratings.find(
       (rating) => rating.reviewerId === payload.reviewerId && rating.answerId === payload.answerId
     );
     if (existing) {
-      existing.justice = clampUnit(payload.justice);
-      existing.responsibility = clampUnit(payload.responsibility);
+      existing.justice = clampRating(payload.justice, maxJustice);
+      existing.responsibility = clampRating(payload.responsibility, maxResponsibility);
       existing.updatedAt = toIso(this.now());
       existing.updatedAtMs = this.now();
     } else {
@@ -404,8 +441,8 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         roundNumber: round.roundNumber,
         answerId: payload.answerId,
         reviewerId: payload.reviewerId,
-        justice: clampUnit(payload.justice),
-        responsibility: clampUnit(payload.responsibility),
+        justice: clampRating(payload.justice, maxJustice),
+        responsibility: clampRating(payload.responsibility, maxResponsibility),
         submittedAt: toIso(now),
         updatedAt: toIso(now),
         updatedAtMs: now
@@ -445,9 +482,16 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       throw Object.assign(new Error('rating_not_found'), { code: 'rating_not_found' });
     }
 
+    const answer = round.answers.find((item) => item.id === rating.answerId) ?? null;
+    const targetCard = answer
+      ? round.assignments.find((item) => item.card.id === answer.cardId)?.card ?? null
+      : null;
+    const maxJustice = targetCard?.justice ?? 1;
+    const maxResponsibility = targetCard?.responsibility ?? 1;
+
     const now = this.now();
-    rating.justice = clampUnit(payload.justice);
-    rating.responsibility = clampUnit(payload.responsibility);
+    rating.justice = clampRating(payload.justice, maxJustice);
+    rating.responsibility = clampRating(payload.responsibility, maxResponsibility);
     rating.appealedBy = payload.updatedBy;
     rating.appealReason = payload.reason;
     rating.updatedAt = toIso(now);
@@ -815,10 +859,50 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
   }
 
   private generateBotAnswerText(card: GameVirtueCard): string {
-    if (card.title && card.title.trim().length > 0) {
-      return `Read: ${card.title}`;
+    const locale = (card.locale ?? 'ru').toLowerCase();
+    const isKz = locale.startsWith('kz');
+    const cardWithExtras = card as GameVirtueCard & {
+      guidance?: string | null;
+      followUpQuestions?: string[];
+      category?: string | null;
+    };
+    const category = (cardWithExtras.category as VirtueCategory) ?? 'HONESTY';
+
+    const categoryMapRu: Record<VirtueCategory, string> = {
+      HONESTY: 'Чтобы сохранить честность,',
+      FAIRNESS: 'Для справедливости,',
+      RESPONSIBILITY: 'Чтобы проявить ответственность,'
+    };
+    const categoryMapKz: Record<VirtueCategory, string> = {
+      HONESTY: 'Шындықты сақтау үшін',
+      FAIRNESS: 'Әділдік үшін',
+      RESPONSIBILITY: 'Жауапкершілікті көрсету үшін'
+    };
+    const prefix = (isKz ? categoryMapKz : categoryMapRu)[category] ?? '';
+
+    const guidance =
+      typeof cardWithExtras.guidance === 'string' ? cardWithExtras.guidance.trim() : '';
+    const baseText = guidance.length > 0 ? guidance : card.description ?? card.title ?? '';
+    const normalizedBase = baseText.replace(/\s+/g, ' ').trim();
+    const withPrefix = prefix ? `${prefix} ${normalizedBase}`.trim() : normalizedBase;
+
+    const followUps = Array.isArray(cardWithExtras.followUpQuestions)
+      ? cardWithExtras.followUpQuestions.filter((item: string) => item.trim().length > 0)
+      : [];
+
+    if (followUps.length === 0) {
+      return withPrefix.length > 0 ? withPrefix : isKz ? 'Бұл жағдайды адал шешемін.' : 'Предлагаю обсудить честное решение.';
     }
-    return 'Read';
+
+    const label = isKz ? 'Қосымша талқылаймыз:' : 'Дополнительно обсудим:';
+    const formatted = followUps
+      .slice(0, 2)
+      .map((item: string) => {
+        const normalized = item.trim();
+        return /[.!?]$/.test(normalized) ? normalized : `${normalized}.`;
+      })
+      .join(' ');
+    return `${withPrefix} ${label} ${formatted}`.trim();
   }
 
   private generateBotRatingValues(
@@ -830,23 +914,25 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       ? round.assignments.find((item) => item.playerId === answer.playerId)?.card ?? null
       : null;
 
-    const baseJustice = targetCard ? clampUnit(targetCard.justice / 6) : 0.6;
-    const baseResponsibility = targetCard ? clampUnit(targetCard.responsibility / 6) : 0.6;
+    const maxJustice = targetCard?.justice ?? 1;
+    const maxResponsibility = targetCard?.responsibility ?? 1;
+    const baseJustice = maxJustice * 0.6;
+    const baseResponsibility = maxResponsibility * 0.6;
     const isSelfReview = answer?.playerId === assignment.reviewerId;
 
-    const applyVariation = (base: number, spread = 0.2) =>
-      clampUnit(base + (Math.random() - 0.5) * spread);
+    const applyVariation = (base: number, cap: number, spreadRatio = 0.2) =>
+      clampRating(base + (Math.random() - 0.5) * spreadRatio * cap, cap);
 
     if (isSelfReview) {
       return {
-        justice: applyVariation(0.5, 0.1),
-        responsibility: applyVariation(0.5, 0.1)
+        justice: applyVariation(maxJustice * 0.5, maxJustice, 0.1),
+        responsibility: applyVariation(maxResponsibility * 0.5, maxResponsibility, 0.1)
       };
     }
 
     return {
-      justice: applyVariation(baseJustice),
-      responsibility: applyVariation(baseResponsibility)
+      justice: applyVariation(baseJustice, maxJustice),
+      responsibility: applyVariation(baseResponsibility, maxResponsibility)
     };
   }
 
@@ -1075,7 +1161,9 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         appealedBy: item.appealedBy,
         appealReason: item.appealReason
       })),
-      scores: round.scores
+      scores: round.scores,
+      activeAppeal: null,
+      appealHistory: []
     };
   }
 

@@ -3,27 +3,90 @@ import type { VirtueCategory, VirtueWeights } from './entities';
 export type RoundVoteAllocations = Partial<Record<keyof VirtueWeights, number>>;
 
 export type RoundAppealStatus = 'PENDING' | 'RESOLVED' | 'REJECTED';
+export type RoundAppealStage = 'DISCUSSION' | 'VOTING' | 'RESOLVED';
+export type RoundAppealTone = 'calm' | 'diplomatic' | 'firm';
+export type RoundAppealVoteChoice = 'INCREASE' | 'KEEP' | 'DECREASE';
+
+export interface RoundAppealDiscussionMessage {
+  id: string;
+  authorId: string;
+  authorDisplayName?: string | null;
+  message: string;
+  createdAt: string;
+}
+
+export interface RoundAppealVote {
+  voterId: string;
+  choice: RoundAppealVoteChoice;
+  submittedAt: string;
+}
+
+export interface RoundAppealRevision {
+  id: string;
+  text: string;
+  submittedAt: string;
+}
 
 export interface RoundAppeal {
   id: string;
   roundId: string;
   answerId: string;
+  ratingId?: string;
   playerId: string;
+  tone: RoundAppealTone;
   reason?: string | null;
+  stage: RoundAppealStage;
   status: RoundAppealStatus;
   submittedAt: string;
+  submittedScore?: number | null;
+  baseScore?: number | null;
+  proposedScore?: number | null;
   resolvedAt?: string | null;
   resolutionNotes?: string | null;
+  resolvedScore?: number | null;
   resolvedBy?: string | null;
   resolvedByDisplayName?: string | null;
+  discussionEndsAt?: string | null;
+  votingEndsAt?: string | null;
+  discussion: RoundAppealDiscussionMessage[];
+  votes: RoundAppealVote[];
+  voteSummary?: Record<RoundAppealVoteChoice, number>;
+  revision?: RoundAppealRevision | null;
 }
 
 export interface RoundAppealRequestPayload {
   roomId: string;
   roundId: string;
   answerId: string;
+  ratingId?: string;
   playerId: string;
+  tone: RoundAppealTone;
   reason?: string | null;
+}
+
+export interface RoundAppealCommentCommand {
+  roomId: string;
+  roundId: string;
+  appealId: string;
+  authorId: string;
+  message: string;
+}
+
+export interface RoundAppealVoteCommand {
+  roomId: string;
+  roundId: string;
+  appealId: string;
+  voterId: string;
+  choice: RoundAppealVoteChoice;
+}
+
+export interface RoundAppealAdvanceCommand {
+  roomId: string;
+  roundId: string;
+  appealId: string;
+  actorId: string;
+  targetStage: Exclude<RoundAppealStage, 'RESOLVED'>;
+  deadlineSeconds?: number;
 }
 
 export interface RoundAppealResolvePayload {
@@ -32,7 +95,34 @@ export interface RoundAppealResolvePayload {
   appealId: string;
   playerId: string;
   status: Exclude<RoundAppealStatus, 'PENDING'>;
+  finalJustice?: number;
+  finalResponsibility?: number;
+  finalScore?: number | null;
   notes?: string | null;
+}
+
+export interface RoundAppealDiscussionPayload {
+  roomId: string;
+  roundId: string;
+  appealId: string;
+  message: RoundAppealDiscussionMessage;
+}
+
+export interface RoundAppealVotePayload {
+  roomId: string;
+  roundId: string;
+  appealId: string;
+  vote: RoundAppealVote;
+  summary: Record<RoundAppealVoteChoice, number>;
+}
+
+export interface RoundAppealStageChangedPayload {
+  roomId: string;
+  roundId: string;
+  appealId: string;
+  stage: RoundAppealStage;
+  discussionEndsAt?: string | null;
+  votingEndsAt?: string | null;
 }
 
 export interface RoundAppealSubmittedPayload {

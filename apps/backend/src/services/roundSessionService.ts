@@ -584,7 +584,7 @@ function autoSubmitBotAnswer(session: RoundSession): AnswerSubmittedPayload | nu
     return null;
   }
 
-  const text = generateBotAnswer(state);
+  const text = generateBotAnswer(state, bot.playerId);
 
   try {
     const result = session.engine.submitAnswer({

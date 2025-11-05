@@ -55,6 +55,15 @@ export interface GameVirtueCard {
     responsibility: number;
     category?: string;
     locale?: string;
+    guidance?: string | null;
+    followUpQuestions?: string[];
+    translations?: GameVirtueCardTranslation[];
+}
+
+export interface GameVirtueCardTranslation {
+    locale: string;
+    title: string;
+    description: string;
 }
 export interface GameRoundAssignment {
     playerId: string;

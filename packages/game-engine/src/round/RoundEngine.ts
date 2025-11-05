@@ -8,6 +8,7 @@ import type {
   RoundBootstrap,
   RoundPhase,
   RoundAppeal,
+  RoundAppealTone,
   RoundAppealRequestPayload,
   RoundAppealResolvePayload,
   RoundResultsPayload,
@@ -39,6 +40,7 @@ type TimerSlot = 'collect' | 'review' | 'break';
 
 const EARLY_COMPLETION_BUFFER_MS = 5_000;
 const VIRTUE_KEYS: Array<keyof RoundAssignmentDetails['impact']> = ['honesty', 'fairness', 'responsibility'];
+const ALLOWED_APPEAL_TONES: RoundAppealTone[] = ['calm', 'diplomatic', 'firm'];
 
 export class RoundEngine {
   private state: RoundState;

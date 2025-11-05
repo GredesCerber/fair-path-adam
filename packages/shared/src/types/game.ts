@@ -1,4 +1,13 @@
 import type { Card, PlayerState, Room, Vote } from './entities';
+import type {
+  RoundAppeal,
+  RoundAppealDiscussionMessage,
+  RoundAppealStage,
+  RoundAppealStatus,
+  RoundAppealTone,
+  RoundAppealVote,
+  RoundAppealVoteChoice
+} from './round';
 
 export type GameLifecycleState = 'LOBBY' | 'RUNNING' | 'REVIEW' | 'PAUSED' | 'FINISHED';
 
@@ -60,6 +69,12 @@ export type GameFlowPhase = 'idle' | 'answerPhase' | 'reviewPhase' | 'resultsPha
 
 export type GameRoundPhase = 'answer' | 'review' | 'results' | 'complete';
 
+export interface GameVirtueCardTranslation {
+  locale: string;
+  title: string;
+  description: string;
+}
+
 export interface GameVirtueCard {
   id: string;
   title: string;
@@ -68,6 +83,9 @@ export interface GameVirtueCard {
   responsibility: number;
   category?: string;
   locale?: string;
+  guidance?: string | null;
+  followUpQuestions?: string[];
+  translations?: GameVirtueCardTranslation[];
 }
 
 export interface GameRoundAssignment {
@@ -132,6 +150,8 @@ export interface GameRoundSnapshot {
   reviewAssignments: GameRoundReviewAssignment[];
   ratings: GameRoundRating[];
   scores: GameRoundScore[];
+  activeAppeal: RoundAppeal | null;
+  appealHistory: RoundAppeal[];
 }
 
 export interface GameConfig {
@@ -211,6 +231,90 @@ export interface GameRatingAppealPayload {
   responsibility: number;
   updatedBy: string;
   reason?: string;
+}
+
+export interface GameAppealStartCommand {
+  roomId: string;
+  roundNumber: number;
+  answerId: string;
+  playerId: string;
+  tone: RoundAppealTone;
+  reason?: string | null;
+}
+
+export interface GameAppealCommentCommand {
+  roomId: string;
+  roundNumber: number;
+  appealId: string;
+  authorId: string;
+  message: string;
+}
+
+export interface GameAppealVoteCommand {
+  roomId: string;
+  roundNumber: number;
+  appealId: string;
+  voterId: string;
+  choice: RoundAppealVoteChoice;
+}
+
+export interface GameAppealAdvanceCommand {
+  roomId: string;
+  roundNumber: number;
+  appealId: string;
+  actorId: string;
+  targetStage: Exclude<RoundAppealStage, 'RESOLVED'>;
+  deadlineSeconds?: number;
+}
+
+export interface GameAppealResolveCommand {
+  roomId: string;
+  roundNumber: number;
+  appealId: string;
+  actorId: string;
+  status: Exclude<RoundAppealStatus, 'PENDING'>;
+  finalJustice?: number;
+  finalResponsibility?: number;
+  finalScore?: number | null;
+  notes?: string | null;
+}
+
+export interface GameAppealSessionPayload {
+  roomId: string;
+  roundNumber: number;
+  appeal: RoundAppeal;
+}
+
+export interface GameAppealDiscussionEventPayload {
+  roomId: string;
+  roundNumber: number;
+  appealId: string;
+  message: RoundAppealDiscussionMessage;
+}
+
+export interface GameAppealVoteEventPayload {
+  roomId: string;
+  roundNumber: number;
+  appealId: string;
+  vote: RoundAppealVote;
+  summary: Record<RoundAppealVoteChoice, number>;
+}
+
+export interface GameAppealStageEventPayload {
+  roomId: string;
+  roundNumber: number;
+  appealId: string;
+  stage: RoundAppealStage;
+  discussionEndsAt?: string | null;
+  votingEndsAt?: string | null;
+}
+
+export interface GameAppealResolvedEventPayload {
+  roomId: string;
+  roundNumber: number;
+  appeal: RoundAppeal;
+  scoreboard: GameScoreboardEntry[];
+  roundScoreboard: GameRoundScore[];
 }
 
 export interface GameFlowStatePayload {

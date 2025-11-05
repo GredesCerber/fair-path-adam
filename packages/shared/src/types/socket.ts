@@ -1,10 +1,16 @@
 import type {
   AdvanceRoundPhaseCommand,
   AnswerSubmittedPayload,
+  RoundAppealAdvanceCommand,
+  RoundAppealCommentCommand,
+  RoundAppealDiscussionPayload,
   RoundAppealRequestPayload,
   RoundAppealResolvePayload,
+  RoundAppealStageChangedPayload,
   RoundAppealSubmittedPayload,
   RoundAppealUpdatedPayload,
+  RoundAppealVoteCommand,
+  RoundAppealVotePayload,
   RoundAssignmentsPayload,
   RoundNextHostPayload,
   RoundPhaseChangedPayload as RoundPhaseChangedEventPayload,
@@ -19,17 +25,20 @@ import type {
   DeleteRoomCommand,
   GameFinishedPayload,
   GameStatePayload,
+  GameSyncRequest,
   JoinRoomCommand,
   LeaveRoomCommand,
-  ToggleReadyCommand,
-  RoomDeletedPayload,
+  OverrideTimerCommand,
+  RetractAnswerCommand,
   RoomConfigChangedPayload,
+  RoomConfigSnapshot,
+  RoomDeletedPayload,
   RoomListPayload,
   RoomPhaseChangedPayload,
   RoomPlayerEventPayload,
   RoomPlayerStatusPayload,
-  RoomTimelineEvent,
   RoomStatePayload,
+  RoomTimelineEvent,
   RoomVoteUpdatedPayload,
   RoundScoredPayload,
   SocketAck,
@@ -40,25 +49,32 @@ import type {
   SubmitVoteRequest,
   SyncBundlePayload,
   SyncRequestPayload,
-  TurnAssignedPayload,
-  UpdateRoomConfigCommand,
-  RoomConfigSnapshot,
+  ToggleReadyCommand,
   TransferHostCommand,
-  RetractAnswerCommand,
-  OverrideTimerCommand,
-  GameSyncRequest
+  TurnAssignedPayload,
+  UpdateRoomConfigCommand
 } from './rooms';
 import type {
+  GameAppealAdvanceCommand,
+  GameAppealCommentCommand,
+  GameAppealDiscussionEventPayload,
+  GameAppealResolveCommand,
+  GameAppealResolvedEventPayload,
+  GameAppealSessionPayload,
+  GameAppealStageEventPayload,
+  GameAppealStartCommand,
+  GameAppealVoteCommand,
+  GameAppealVoteEventPayload,
+  GameEndRoundCommand,
   GameFinalResultsEventPayload,
   GameFlowStatePayload,
+  GameNextRoundCommand,
   GameRatingAppealPayload,
   GameRoundCollectingEventPayload,
   GameRoundLifecycleEventPayload,
   GameRoundResultsEventPayload,
   GameRoundReviewEventPayload,
   GameStartRoundCommand,
-  GameEndRoundCommand,
-  GameNextRoundCommand,
   GameSubmitAnswerCommand,
   GameSubmitRatingCommand
 } from './game';
@@ -81,6 +97,9 @@ export interface ClientToServerEvents {
   'round:timer:override': (payload: OverrideTimerCommand, ack?: SocketAck) => void;
   'round:appeal': (payload: RoundAppealRequestPayload, ack?: SocketAck<RoundAppealSubmittedPayload>) => void;
   'round:appeal:resolve': (payload: RoundAppealResolvePayload, ack?: SocketAck<RoundAppealUpdatedPayload>) => void;
+  'round:appeal:comment': (payload: RoundAppealCommentCommand, ack?: SocketAck<RoundAppealDiscussionPayload>) => void;
+  'round:appeal:vote': (payload: RoundAppealVoteCommand, ack?: SocketAck<RoundAppealVotePayload>) => void;
+  'round:appeal:advance': (payload: RoundAppealAdvanceCommand, ack?: SocketAck<RoundAppealStageChangedPayload>) => void;
   'sync:request': (payload: SyncRequestPayload, ack?: SocketAck<SyncBundlePayload>) => void;
   'game:submit-choice': (payload: SubmitChoiceRequest, ack?: SocketAck<GameStatePayload>) => void;
   'game:sync': (payload: GameSyncRequest, ack?: SocketAck<GameStatePayload>) => void;
@@ -93,14 +112,16 @@ export interface ClientToServerEvents {
     ack?: SocketAck<GameRoundLifecycleEventPayload | GameRoundResultsEventPayload>
   ) => void;
   'game:appeal': (payload: GameRatingAppealPayload, ack?: SocketAck<GameRoundResultsEventPayload>) => void;
+  'game:appeal:start': (payload: GameAppealStartCommand, ack?: SocketAck<GameAppealSessionPayload>) => void;
+  'game:appeal:comment': (payload: GameAppealCommentCommand, ack?: SocketAck<GameAppealDiscussionEventPayload>) => void;
+  'game:appeal:vote': (payload: GameAppealVoteCommand, ack?: SocketAck<GameAppealVoteEventPayload>) => void;
+  'game:appeal:advance': (payload: GameAppealAdvanceCommand, ack?: SocketAck<GameAppealStageEventPayload>) => void;
+  'game:appeal:resolve': (payload: GameAppealResolveCommand, ack?: SocketAck<GameAppealResolvedEventPayload>) => void;
   'game:syncFlow': (payload: { roomId: string }, ack?: SocketAck<GameFlowStatePayload>) => void;
   'auth:refresh': (payload: AuthRefreshCommand, ack?: SocketAck) => void;
   'heartbeat:ping': (payload: { lastEventId?: string }, ack?: SocketAck<{ now: string; latencyMs?: number }>) => void;
 }
-
 export interface ServerToClientEvents {
-  'room:state': (payload: RoomStatePayload) => void;
-  'room:phase-changed': (payload: RoomPhaseChangedPayload) => void;
   'room:config-changed': (payload: RoomConfigChangedPayload) => void;
   'room:deleted': (payload: RoomDeletedPayload) => void;
   'room:player-joined': (payload: RoomPlayerEventPayload) => void;
@@ -118,6 +139,9 @@ export interface ServerToClientEvents {
   'round:assignments': (payload: RoundAssignmentsPayload) => void;
   'round:appeal-submitted': (payload: RoundAppealSubmittedPayload) => void;
   'round:appeal-updated': (payload: RoundAppealUpdatedPayload) => void;
+  'round:appeal-commented': (payload: RoundAppealDiscussionPayload) => void;
+  'round:appeal-voted': (payload: RoundAppealVotePayload) => void;
+  'round:appeal-stage': (payload: RoundAppealStageChangedPayload) => void;
   'round:start': (payload: GameRoundLifecycleEventPayload) => void;
   'round:collecting': (payload: GameRoundCollectingEventPayload) => void;
   'round:review': (payload: GameRoundReviewEventPayload) => void;
@@ -126,6 +150,11 @@ export interface ServerToClientEvents {
   'round:state': (payload: RoundState) => void;
   'game:state': (payload: GameStatePayload) => void;
   'game:finalResults': (payload: GameFinalResultsEventPayload) => void;
+  'game:appeal-session': (payload: GameAppealSessionPayload) => void;
+  'game:appeal-commented': (payload: GameAppealDiscussionEventPayload) => void;
+  'game:appeal-voted': (payload: GameAppealVoteEventPayload) => void;
+  'game:appeal-stage': (payload: GameAppealStageEventPayload) => void;
+  'game:appeal-resolved': (payload: GameAppealResolvedEventPayload) => void;
   'system:notice': (payload: RoomConfigSnapshot) => void;
   error: (payload: SocketErrorPayload) => void;
 }

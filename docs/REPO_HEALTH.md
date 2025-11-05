@@ -1,7 +1,6 @@
+# Repository Health Dashboard (Archived)
 
-# Архив: Repository Health Dashboard
-
-> Актуальные статусы теперь ведём в `docs/next_steps.md`. При необходимости свериться с историей аудита — см. `docs/history/2025-11-04-audit.md`.
+> Current status tracking has moved to [next_steps.md](next_steps.md). For historical audit information, see [changelog/2025_11_04_audit.md](changelog/2025_11_04_audit.md).
 
 ---
 

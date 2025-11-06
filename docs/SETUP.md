@@ -51,13 +51,20 @@ If you need database functionality:
 
 ```pwsh
 # Create .env file with database connection
-echo "DATABASE_URL=file:./prisma/dev.db" > .env
+echo "DATABASE_URL=file:./dev.db" > .env
 
 # Push schema to database
 pnpm -w prisma db push
 
 # Seed initial data
 pnpm db:seed
+
+The seed step now provisions two demo accounts:
+
+- Email `admin@example.com`, password `admin123`
+- Email `player@example.com`, password `player123`
+
+To unlock admin-only routes (card manager, etc.), add `ADMIN_EMAILS=admin@example.com` to your local `.env`.
 ```
 
 For production, update the provider in `prisma/schema.prisma` to PostgreSQL and provide the appropriate `DATABASE_URL`.
@@ -170,7 +177,7 @@ Create a `.env` file in the project root (see `.env.example` for reference):
 
 ```env
 # Database
-DATABASE_URL=file:./prisma/dev.db
+DATABASE_URL=file:./dev.db
 
 # Backend
 PORT=4000

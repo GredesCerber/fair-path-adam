@@ -581,6 +581,8 @@
       "finalPhase": "Финал"
     },
     "deadlineLabel": "Осталось",
+    "timerInactive": "Таймер выключен",
+    "timerExpired": "Время вышло",
     "refresh": "Обновить состояние",
     "startRound": "Начать раунд",
     "startRoundPending": "Запускаем...",

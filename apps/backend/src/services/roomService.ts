@@ -706,6 +706,20 @@ async function disposeRoomSessions(roomId: string): Promise<void> {
       );
     }
   }
+
+  try {
+    const { disposeGameFlow } = await import('./gameFlowService');
+    if (typeof disposeGameFlow === 'function') {
+      disposeGameFlow(roomId);
+    }
+  } catch (error) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.error(
+        `[roomService] failed to dispose game flow for room ${roomId}`,
+        error,
+      );
+    }
+  }
 }
 
 export async function toggleReady(

@@ -135,6 +135,8 @@
       "finalPhase": "Финал"
     },
     "deadlineLabel": "Қалған уақыт",
+    "timerInactive": "Таймер тоқтатылған",
+    "timerExpired": "Уақыты бітті",
     "refresh": "Күйді жаңарту",
     "startRound": "Раунд бастау",
     "startRoundPending": "Басталуда...",

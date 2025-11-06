@@ -18,6 +18,7 @@
     "db:seed": "pnpm prisma db seed"
   },
   "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
     "@playwright/test": "^1.48.0",
     "@prisma/client": "5.18.0",
     "@types/jest": "^29.5.12",
@@ -35,6 +36,7 @@
     "ts-jest": "^29.4.5",
     "tsx": "^4.17.0",
     "turbo": "^2.6.0",
+    "bcryptjs": "^2.4.3",
     "typescript": "^5.6.2"
   },
   "prisma": {

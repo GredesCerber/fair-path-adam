@@ -31,6 +31,8 @@ const DEFAULT_CONFIG: GameConfig = {
   locale: 'ru',
 };
 
+const ANSWER_FAST_FORWARD_MS = 5_000;
+
 export type GameManagerEventMap = {
   'round:start': [GameRoundLifecycleEventPayload];
   'round:collecting': [GameRoundCollectingEventPayload];
@@ -436,24 +438,34 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
 
     session.updatedAt = now;
 
-    this.autoSubmitPendingBotAnswers(session, round);
+    const botAnswersAdded = this.autoSubmitPendingBotAnswers(session, round);
 
-    const snapshot = this.toRoundSnapshot(round);
-    const scoreboard = this.getScoreboardArray(session);
-
-    this.emit('round:collecting', {
-      roomId: session.roomId,
-      round: snapshot,
-      scoreboard,
-      deadline: toIso(round.answerDeadline),
-    });
-
-    if (round.answers.length >= round.assignments.length) {
-      this.transitionToReview(session);
+    if (round.phase !== 'answer') {
       return this.toRoundSnapshot(round);
     }
 
-    return snapshot;
+    if (round.answers.length >= round.assignments.length) {
+      if (!botAnswersAdded) {
+        this.handleAllAnswersCollected(session, round);
+      }
+      return this.toRoundSnapshot(round);
+    }
+
+    if (!botAnswersAdded) {
+      const snapshot = this.toRoundSnapshot(round);
+      const scoreboard = this.getScoreboardArray(session);
+
+      this.emit('round:collecting', {
+        roomId: session.roomId,
+        round: snapshot,
+        scoreboard,
+        deadline: toIso(round.answerDeadline),
+      });
+
+      return snapshot;
+    }
+
+    return this.toRoundSnapshot(round);
   }
 
   submitRating(
@@ -759,6 +771,43 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         }
       }
     }, delay);
+  }
+
+  private handleAllAnswersCollected(
+    session: GameSession,
+    round: RoundInternal,
+  ): void {
+    const accelerated = this.accelerateAnswerDeadline(session, round);
+    const snapshot = this.toRoundSnapshot(round);
+    const scoreboard = this.getScoreboardArray(session);
+
+    this.emit('round:collecting', {
+      roomId: session.roomId,
+      round: snapshot,
+      scoreboard,
+      deadline: toIso(round.answerDeadline),
+    });
+
+    if (!accelerated) {
+      this.transitionToReview(session);
+    }
+  }
+
+  private accelerateAnswerDeadline(
+    session: GameSession,
+    round: RoundInternal,
+  ): boolean {
+    const now = this.now();
+    const targetDeadline = now + ANSWER_FAST_FORWARD_MS;
+
+    if (round.answerDeadline <= targetDeadline) {
+      return false;
+    }
+
+    round.answerDeadline = targetDeadline;
+    session.updatedAt = now;
+    this.scheduleAnswerDeadline(session, round);
+    return true;
   }
 
   private transitionToReview(session: GameSession) {
@@ -1145,15 +1194,19 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     }
 
     if (changed) {
-      const snapshot = this.toRoundSnapshot(round);
-      const scoreboard = this.getScoreboardArray(session);
+      if (round.answers.length >= round.assignments.length) {
+        this.handleAllAnswersCollected(session, round);
+      } else {
+        const snapshot = this.toRoundSnapshot(round);
+        const scoreboard = this.getScoreboardArray(session);
 
-      this.emit('round:collecting', {
-        roomId: session.roomId,
-        round: snapshot,
-        scoreboard,
-        deadline: toIso(round.answerDeadline),
-      });
+        this.emit('round:collecting', {
+          roomId: session.roomId,
+          round: snapshot,
+          scoreboard,
+          deadline: toIso(round.answerDeadline),
+        });
+      }
     }
 
     return changed;

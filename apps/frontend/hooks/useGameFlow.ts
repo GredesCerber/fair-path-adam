@@ -252,6 +252,11 @@ export function useGameFlow(roomId?: string | null) {
       if (!payload.code.startsWith('game_')) {
         return;
       }
+      if (payload.code === 'game_not_started') {
+        setError(null);
+        setLoading(false);
+        return;
+      }
       setError(payload.message ?? payload.code);
       setLoading(false);
     };
@@ -266,7 +271,11 @@ export function useGameFlow(roomId?: string | null) {
             return;
           }
           if (ack?.error) {
-            setError(ack.error.message ?? ack.error.code);
+            if (ack.error.code === 'game_not_started') {
+              setError(null);
+            } else {
+              setError(ack.error.message ?? ack.error.code);
+            }
           }
           setLoading(false);
         },
@@ -330,7 +339,11 @@ export function useGameFlow(roomId?: string | null) {
             );
           }
         } else if (ack?.error) {
-          setError(ack.error.message ?? ack.error.code);
+          if (ack.error.code === 'game_not_started') {
+            setError(null);
+          } else {
+            setError(ack.error.message ?? ack.error.code);
+          }
         }
         setLoading(false);
       },

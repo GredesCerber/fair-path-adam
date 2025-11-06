@@ -21,3 +21,13 @@ for (const candidate of candidates) {
 if (!process.env.DATABASE_URL) {
   dotenv.config();
 }
+
+const sqliteMatch = process.env.DATABASE_URL?.match(/^file:\.\/(.+)/);
+if (sqliteMatch) {
+  const relativePath = sqliteMatch[1];
+  const projectRoot = path.resolve(__dirname, '../../../../');
+  const prismaDir = path.join(projectRoot, 'prisma');
+  const absolutePath = path.resolve(prismaDir, relativePath);
+  const normalized = absolutePath.split(path.sep).join('/');
+  process.env.DATABASE_URL = `file:${normalized}`;
+}

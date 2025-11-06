@@ -396,6 +396,35 @@ export function GameFlowView({
     [t],
   );
 
+  const timerState = useMemo(() => {
+    if (!deadline) {
+      return {
+        label: t('gameFlow.timerInactive'),
+        container: 'border-slate-800/70 bg-slate-900/60',
+        value: 'text-slate-400',
+      };
+    }
+    if (remainingSeconds <= 0) {
+      return {
+        label: t('gameFlow.timerExpired'),
+        container: 'border-rose-500/60 bg-rose-500/10',
+        value: 'text-rose-200',
+      };
+    }
+    if (remainingSeconds <= 15) {
+      return {
+        label: formatCountdown(remainingSeconds),
+        container: 'border-amber-500/60 bg-amber-500/10',
+        value: 'text-amber-200',
+      };
+    }
+    return {
+      label: formatCountdown(remainingSeconds),
+      container: 'border-emerald-500/60 bg-emerald-500/10',
+      value: 'text-emerald-200',
+    };
+  }, [deadline, remainingSeconds, t]);
+
   const appealAllowed = useMemo(() => {
     if (!currentRoundPhase) {
       return false;
@@ -459,7 +488,7 @@ export function GameFlowView({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div>
           <h2 className="text-xl font-semibold text-slate-100">
             {room.name ?? t('gameFlow.title')} · {room.code ?? room.id}
@@ -467,42 +496,48 @@ export function GameFlowView({
           <p className="text-sm text-slate-400">
             {t('gameFlow.phaseLabel', { phase: t(`gameFlow.phase.${phase}`) })}
           </p>
-          {deadline ? (
-            <p className="text-xs text-slate-500">
-              {t('gameFlow.deadlineLabel')} ·{' '}
-              {formatCountdown(remainingSeconds)}
-            </p>
-          ) : null}
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={onRefresh} disabled={loading}>
-            {t('gameFlow.refresh')}
-          </Button>
-          {isHost && phase === 'idle' ? (
-            <Button onClick={onStartRound} disabled={startStatus.isPending}>
-              {startStatus.isPending
-                ? t('gameFlow.startRoundPending')
-                : t('gameFlow.startRound')}
+        <div className="flex flex-col items-stretch gap-3 md:items-end">
+          <div
+            className={`min-w-[160px] rounded-md border px-4 py-3 text-right text-xs shadow-sm ${timerState.container}`}
+          >
+            <p className="text-[11px] uppercase tracking-wide text-slate-400">
+              {t('gameFlow.deadlineLabel')}
+            </p>
+            <p className={`text-lg font-semibold ${timerState.value}`}>
+              {timerState.label}
+            </p>
+          </div>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="secondary" onClick={onRefresh} disabled={loading}>
+              {t('gameFlow.refresh')}
             </Button>
-          ) : null}
-          {isHost && (phase === 'answerPhase' || phase === 'reviewPhase') ? (
-            <Button
-              variant="secondary"
-              onClick={onEndRound}
-              disabled={endStatus.isPending}
-            >
-              {endStatus.isPending
-                ? t('gameFlow.endRoundPending')
-                : t('gameFlow.endRound')}
-            </Button>
-          ) : null}
-          {canStartNextRound ? (
-            <Button onClick={onNextRound} disabled={nextStatus.isPending}>
-              {nextStatus.isPending
-                ? t('gameFlow.nextRoundPending')
-                : t('gameFlow.nextRound')}
-            </Button>
-          ) : null}
+            {isHost && phase === 'idle' ? (
+              <Button onClick={onStartRound} disabled={startStatus.isPending}>
+                {startStatus.isPending
+                  ? t('gameFlow.startRoundPending')
+                  : t('gameFlow.startRound')}
+              </Button>
+            ) : null}
+            {isHost && (phase === 'answerPhase' || phase === 'reviewPhase') ? (
+              <Button
+                variant="secondary"
+                onClick={onEndRound}
+                disabled={endStatus.isPending}
+              >
+                {endStatus.isPending
+                  ? t('gameFlow.endRoundPending')
+                  : t('gameFlow.endRound')}
+              </Button>
+            ) : null}
+            {canStartNextRound ? (
+              <Button onClick={onNextRound} disabled={nextStatus.isPending}>
+                {nextStatus.isPending
+                  ? t('gameFlow.nextRoundPending')
+                  : t('gameFlow.nextRound')}
+              </Button>
+            ) : null}
+          </div>
         </div>
       </div>
 

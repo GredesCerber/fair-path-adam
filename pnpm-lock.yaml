@@ -14,12 +14,18 @@ importers:
       '@prisma/client':
         specifier: 5.18.0
         version: 5.18.0(prisma@5.18.0)
+      '@types/bcryptjs':
+        specifier: ^2.4.6
+        version: 2.4.6
       '@types/jest':
         specifier: ^29.5.12
         version: 29.5.14
       '@types/node':
         specifier: ^20.11.30
         version: 20.19.23
+      bcryptjs:
+        specifier: ^2.4.3
+        version: 2.4.3
       concurrently:
         specifier: ^9.2.1
         version: 9.2.1

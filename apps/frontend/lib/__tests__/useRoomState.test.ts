@@ -4,7 +4,7 @@ import type {
   SyncBundlePayload,
   Room,
   PlayerState,
-  RoomTimelineEventType
+  RoomTimelineEventType,
 } from '@fairpath/shared';
 
 describe('normalizeRoomStatePayload', () => {
@@ -25,7 +25,7 @@ describe('normalizeRoomStatePayload', () => {
       maxPlayers: 6,
       roundLimit: 6,
       collectTimerSec: 120,
-  reviewTimerSec: 90,
+      reviewTimerSec: 90,
       showcaseTimerSec: 30,
       voteTimerSec: 60,
       readyTimerSec: 60,
@@ -38,7 +38,7 @@ describe('normalizeRoomStatePayload', () => {
       modifiers: [],
       autoAdvance: true,
       botEnabled: false,
-      turnTimerSec: 120
+      turnTimerSec: 120,
     },
     players: [buildPlayer()],
     spectators: [],
@@ -47,7 +47,7 @@ describe('normalizeRoomStatePayload', () => {
     isPrivate: false,
     allowSpectators: false,
     autoAdvance: true,
-    ...overrides
+    ...overrides,
   });
 
   function buildPlayer(overrides: Partial<PlayerState> = {}): PlayerState {
@@ -66,7 +66,7 @@ describe('normalizeRoomStatePayload', () => {
       socketId: undefined,
       joinedAt: new Date('2025-01-01T00:00:00Z').toISOString(),
       lastActiveAt: null,
-      ...overrides
+      ...overrides,
     };
   }
 
@@ -75,7 +75,7 @@ describe('normalizeRoomStatePayload', () => {
     timers: {},
     timeline: [],
     lastEventId: 'evt-0',
-    phaseVersion: 1
+    phaseVersion: 1,
   };
 
   it('returns room state directly for plain RoomStatePayload', () => {
@@ -85,18 +85,20 @@ describe('normalizeRoomStatePayload', () => {
   });
 
   it('unwraps SyncBundlePayload and prefers bundle timeline when present', () => {
-    const bundleTimeline = [{
-      id: 'evt-1',
-      type: 'phase_changed' as RoomTimelineEventType,
-      at: new Date('2025-01-01T00:01:00Z').toISOString(),
-      createdAt: new Date('2025-01-01T00:01:00Z').toISOString(),
-      payload: { from: 'LOBBY', to: 'SETUP' } as Record<string, unknown>
-    }];
+    const bundleTimeline = [
+      {
+        id: 'evt-1',
+        type: 'phase_changed' as RoomTimelineEventType,
+        at: new Date('2025-01-01T00:01:00Z').toISOString(),
+        createdAt: new Date('2025-01-01T00:01:00Z').toISOString(),
+        payload: { from: 'LOBBY', to: 'SETUP' } as Record<string, unknown>,
+      },
+    ];
 
     const bundle: SyncBundlePayload = {
       room: baseRoomState,
       pendingTimers: [],
-      timeline: bundleTimeline
+      timeline: bundleTimeline,
     };
 
     const result = normalizeRoomStatePayload(bundle);
@@ -105,21 +107,23 @@ describe('normalizeRoomStatePayload', () => {
   });
 
   it('falls back to room timeline when bundle timeline is missing', () => {
-    const roomTimeline = [{
-      id: 'evt-2',
-      type: 'player_joined' as RoomTimelineEventType,
-      createdAt: new Date('2025-01-01T00:02:00Z').toISOString(),
-      payload: { playerId: 'player-2' } as Record<string, unknown>
-    }];
+    const roomTimeline = [
+      {
+        id: 'evt-2',
+        type: 'player_joined' as RoomTimelineEventType,
+        createdAt: new Date('2025-01-01T00:02:00Z').toISOString(),
+        payload: { playerId: 'player-2' } as Record<string, unknown>,
+      },
+    ];
 
     const roomState: RoomStatePayload = {
       ...baseRoomState,
-      timeline: roomTimeline
+      timeline: roomTimeline,
     };
 
     const bundle: SyncBundlePayload = {
       room: roomState,
-      pendingTimers: []
+      pendingTimers: [],
     };
 
     const result = normalizeRoomStatePayload(bundle);

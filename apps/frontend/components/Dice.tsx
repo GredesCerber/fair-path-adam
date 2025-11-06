@@ -21,7 +21,11 @@ export const Dice = ({ disabled, lastRoll = null, onRoll }: DiceProps) => {
   };
 
   return (
-    <Button disabled={disabled || isRolling} onClick={handleRoll} variant="primary">
+    <Button
+      disabled={disabled || isRolling}
+      onClick={handleRoll}
+      variant="primary"
+    >
       {isRolling ? '…' : lastRoll ? `🎲 ${lastRoll}` : '🎲'}
     </Button>
   );

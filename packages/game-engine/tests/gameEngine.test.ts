@@ -31,7 +31,7 @@ describe('GameEngine', () => {
         modifiers: [],
         autoAdvance: true,
         botEnabled: false,
-        turnTimerSec: 120
+        turnTimerSec: 120,
       },
       players: [],
       spectators: [],
@@ -39,7 +39,7 @@ describe('GameEngine', () => {
       readyThreshold: 0,
       isPrivate: false,
       allowSpectators: false,
-      autoAdvance: true
+      autoAdvance: true,
     };
 
     const players: PlayerState[] = [
@@ -54,7 +54,7 @@ describe('GameEngine', () => {
         isHost: true,
         role: 'HOST',
         fairnessPoints: 0,
-        responsibilityPoints: 0
+        responsibilityPoints: 0,
       },
       {
         id: 'player-2',
@@ -67,8 +67,8 @@ describe('GameEngine', () => {
         isHost: false,
         role: 'PLAYER',
         fairnessPoints: 0,
-        responsibilityPoints: 0
-      }
+        responsibilityPoints: 0,
+      },
     ];
 
     const timestamp = new Date().toISOString();
@@ -96,8 +96,8 @@ describe('GameEngine', () => {
             title: 'Test Card',
             body: 'Test scenario',
             createdAt: timestamp,
-            updatedAt: timestamp
-          }
+            updatedAt: timestamp,
+          },
         ],
         choices: [
           {
@@ -109,11 +109,11 @@ describe('GameEngine', () => {
               reputationDelta: 1,
               fairnessDelta: 1,
               responsibilityDelta: 0,
-              description: 'Honesty rewarded'
-            }
-          }
-        ]
-      }
+              description: 'Honesty rewarded',
+            },
+          },
+        ],
+      },
     ];
 
     const engineRoom = { ...room, players };
@@ -137,7 +137,7 @@ describe('GameEngine', () => {
 
     const initialState = engine.getState();
     const currentPlayerId = initialState.turn.order[initialState.turn.index];
-  const choiceId = initialState.currentCard?.choices?.[0]?.id;
+    const choiceId = initialState.currentCard?.choices?.[0]?.id;
 
     expect(choiceId).toBeDefined();
 
@@ -145,7 +145,9 @@ describe('GameEngine', () => {
     engine.evaluateVote();
 
     const nextState = engine.getState();
-    expect(nextState.turn.order[nextState.turn.index]).not.toBe(currentPlayerId);
+    expect(nextState.turn.order[nextState.turn.index]).not.toBe(
+      currentPlayerId,
+    );
     expect(nextState.lifecycle.state).toBe('REVIEW');
     expect(nextState.currentCard).toBeDefined();
   });

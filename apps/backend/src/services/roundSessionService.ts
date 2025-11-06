@@ -28,7 +28,7 @@ import type {
   SubmitVoteCommand,
   VirtueCategory,
   VirtueWeights,
-  VotesUpdatedPayload
+  VotesUpdatedPayload,
 } from '@fairpath/shared';
 import { listCards } from './cardService';
 import {
@@ -36,7 +36,7 @@ import {
   generateBotAnswer,
   generateBotVoteComment,
   generateBotVoteWeight,
-  pickBotVoteValue
+  pickBotVoteValue,
 } from './botService';
 import { roomManager } from './roomManager';
 
@@ -75,7 +75,7 @@ function mapRoomParticipants(room: SharedRoom): RoundParticipant[] {
       displayName: player.displayName,
       avatarUrl: player.avatarUrl ?? null,
       isHost: player.role === 'HOST' || Boolean(player.isHost),
-      order: typeof player.position === 'number' ? player.position : index
+      order: typeof player.position === 'number' ? player.position : index,
     }))
     .sort((a, b) => a.order - b.order);
 }
@@ -86,9 +86,19 @@ type AutoTransitionPlan = {
   reason: string;
 };
 
-const AUTO_TRANSITIONS: Partial<Record<RoundState['phase'], AutoTransitionPlan>> = {
-  COLLECTING: { timerId: 'collect', targetPhase: 'REVIEW', reason: 'auto_collect_timeout' },
-  REVIEW: { timerId: 'review', targetPhase: 'SCORING', reason: 'auto_review_timeout' }
+const AUTO_TRANSITIONS: Partial<
+  Record<RoundState['phase'], AutoTransitionPlan>
+> = {
+  COLLECTING: {
+    timerId: 'collect',
+    targetPhase: 'REVIEW',
+    reason: 'auto_collect_timeout',
+  },
+  REVIEW: {
+    timerId: 'review',
+    targetPhase: 'SCORING',
+    reason: 'auto_review_timeout',
+  },
 };
 
 const ROUND_TIMER_KEYS: RoundTimerKey[] = ['collect', 'review', 'break'];
@@ -97,12 +107,14 @@ const STALE_PHASE_GRACE_MS = 1000;
 type RoundPhaseAdvanceListener = (
   roomId: string,
   result: AdvanceRoundPhaseResult,
-  reason: string | null
+  reason: string | null,
 ) => Promise<void> | void;
 
 let phaseAdvanceListener: RoundPhaseAdvanceListener | null = null;
 
-export function registerRoundPhaseAdvanceListener(listener: RoundPhaseAdvanceListener | null) {
+export function registerRoundPhaseAdvanceListener(
+  listener: RoundPhaseAdvanceListener | null,
+) {
   phaseAdvanceListener = listener;
 }
 
@@ -112,7 +124,11 @@ let loadRoomById: GetRoomByIdFn | null = null;
 
 type PrepareRoomForNextRoundFn = (
   roomId: string,
-  input: { nextRoundNumber: number; nextPlayerId: string | null; reason?: string | null }
+  input: {
+    nextRoundNumber: number;
+    nextPlayerId: string | null;
+    reason?: string | null;
+  },
 ) => Promise<SharedRoom | null>;
 
 let prepareRoomForNextRoundFn: PrepareRoomForNextRoundFn | null = null;
@@ -146,7 +162,10 @@ export type AdvanceRoundPhaseResult = {
   automation: RoundAutomationSnapshot[];
 };
 
-export function updateRoundSessionAutoAdvance(roomId: string, autoAdvance: boolean): void {
+export function updateRoundSessionAutoAdvance(
+  roomId: string,
+  autoAdvance: boolean,
+): void {
   const session = sessions.get(roomId);
   if (!session) {
     return;
@@ -184,11 +203,20 @@ function schedulePhaseTimer(roomId: string, session: RoundSession): void {
   const expectedPhase = state.phase;
 
   roomManager.scheduleTimer(roomId, plan.timerId, delay, () => {
-    void handlePhaseTimerExpired(roomId, expectedRoundId, expectedPhase, session, plan);
+    void handlePhaseTimerExpired(
+      roomId,
+      expectedRoundId,
+      expectedPhase,
+      session,
+      plan,
+    );
   });
 }
 
-function maybeAutoAdvanceExpiredPhase(roomId: string, session: RoundSession): void {
+function maybeAutoAdvanceExpiredPhase(
+  roomId: string,
+  session: RoundSession,
+): void {
   if (!session.autoAdvance) {
     return;
   }
@@ -208,7 +236,13 @@ function maybeAutoAdvanceExpiredPhase(roomId: string, session: RoundSession): vo
     return;
   }
 
-  void handlePhaseTimerExpired(roomId, state.roundId, state.phase, session, plan);
+  void handlePhaseTimerExpired(
+    roomId,
+    state.roundId,
+    state.phase,
+    session,
+    plan,
+  );
 }
 
 async function handlePhaseTimerExpired(
@@ -216,7 +250,7 @@ async function handlePhaseTimerExpired(
   expectedRoundId: string,
   expectedPhase: RoundState['phase'],
   session: RoundSession,
-  plan: AutoTransitionPlan
+  plan: AutoTransitionPlan,
 ) {
   const current = session.engine.getState();
   if (current.roundId !== expectedRoundId || current.phase !== expectedPhase) {
@@ -232,7 +266,7 @@ async function handlePhaseTimerExpired(
     roomId,
     roundId: current.roundId,
     targetPhase: plan.targetPhase,
-    reason: plan.reason
+    reason: plan.reason,
   };
 
   try {
@@ -244,7 +278,7 @@ async function handlePhaseTimerExpired(
     if (process.env.NODE_ENV !== 'production') {
       console.error(
         `[roundSessionService] failed to auto advance room ${roomId} from phase ${expectedPhase}`,
-        error
+        error,
       );
     }
   }
@@ -258,7 +292,10 @@ async function resolveRoom(roomId: string): Promise<SharedRoom> {
 
   const room = await loadRoomById(roomId);
   if (!room) {
-    throw Object.assign(new Error('room_not_found'), { statusCode: 404, code: 'room_not_found' });
+    throw Object.assign(new Error('room_not_found'), {
+      statusCode: 404,
+      code: 'room_not_found',
+    });
   }
 
   return room;
@@ -266,11 +303,16 @@ async function resolveRoom(roomId: string): Promise<SharedRoom> {
 
 async function prepareRoomMetadataForNextRound(
   roomId: string,
-  input: { nextRoundNumber: number; nextPlayerId: string | null; reason?: string | null }
+  input: {
+    nextRoundNumber: number;
+    nextPlayerId: string | null;
+    reason?: string | null;
+  },
 ): Promise<SharedRoom | null> {
   if (!prepareRoomForNextRoundFn) {
     const roomModule = await import('./roomService');
-    prepareRoomForNextRoundFn = roomModule.prepareRoomForNextRound as PrepareRoomForNextRoundFn;
+    prepareRoomForNextRoundFn =
+      roomModule.prepareRoomForNextRound as PrepareRoomForNextRoundFn;
   }
 
   return prepareRoomForNextRoundFn(roomId, input);
@@ -291,11 +333,17 @@ export async function ensureRoundSession(roomId: string): Promise<RoundState> {
   const participants = mapRoomParticipants(room);
 
   if (participants.length === 0) {
-    throw Object.assign(new Error('no_active_players'), { statusCode: 409, code: 'no_active_players' });
+    throw Object.assign(new Error('no_active_players'), {
+      statusCode: 409,
+      code: 'no_active_players',
+    });
   }
 
   const roomLocale = room.config?.locale ?? 'ru';
-  const { scenario, metadata } = await resolveRoundBlueprint(participants, roomLocale);
+  const { scenario, metadata } = await resolveRoundBlueprint(
+    participants,
+    roomLocale,
+  );
   const roundNumber = room.currentRound ?? 1;
   const activeParticipantId = room.currentPlayerId ?? participants[0].playerId;
   const settings = resolveRoundSettings(room, participants.length);
@@ -310,11 +358,13 @@ export async function ensureRoundSession(roomId: string): Promise<RoundState> {
     participants,
     settings,
     startedAt: room.updatedAt,
-    metadata
+    metadata,
   });
 
   const state = engine.startCollecting(settings.durations.collectSec);
-  const botPlayer = room.players.find((player) => player.userId === BOT_USER_ID && player.status === 'ACTIVE');
+  const botPlayer = room.players.find(
+    (player) => player.userId === BOT_USER_ID && player.status === 'ACTIVE',
+  );
   const autoAdvance = room.config?.autoAdvance !== false;
   const session: RoundSession = {
     engine,
@@ -322,8 +372,8 @@ export async function ensureRoundSession(roomId: string): Promise<RoundState> {
     autoAdvance,
     bot: {
       enabled: Boolean(room.config?.botEnabled),
-      playerId: botPlayer?.id ?? null
-    }
+      playerId: botPlayer?.id ?? null,
+    },
   };
   sessions.set(roomId, session);
   schedulePhaseTimer(roomId, session);
@@ -342,7 +392,10 @@ export function getRoundState(roomId: string): RoundState | null {
   return session.engine.getState();
 }
 
-export function submitAnswer(roomId: string, command: SubmitAnswerCommand): AnswerSubmissionResult {
+export function submitAnswer(
+  roomId: string,
+  command: SubmitAnswerCommand,
+): AnswerSubmissionResult {
   const engine = getEngineOrThrow(roomId);
   ensureRound(command.roundId, engine.getState());
   const submission = engine.submitAnswer(command);
@@ -356,7 +409,10 @@ export function submitAnswer(roomId: string, command: SubmitAnswerCommand): Answ
   return { submission, automation };
 }
 
-export function submitVote(roomId: string, command: SubmitVoteCommand): VoteSubmissionResult {
+export function submitVote(
+  roomId: string,
+  command: SubmitVoteCommand,
+): VoteSubmissionResult {
   const engine = getEngineOrThrow(roomId);
   const state = engine.getState();
   ensureRound(command.roundId, state);
@@ -366,11 +422,14 @@ export function submitVote(roomId: string, command: SubmitVoteCommand): VoteSubm
   const assignment = assignments ? assignments[command.playerId] : undefined;
   const usesAllocations = command.allocations != null;
   if (assignment && command.value !== 'NEUTRAL' && !usesAllocations) {
-    const requestedWeight = typeof command.weight === 'number' ? Math.max(0, Math.floor(Math.abs(command.weight))) : 1;
+    const requestedWeight =
+      typeof command.weight === 'number'
+        ? Math.max(0, Math.floor(Math.abs(command.weight)))
+        : 1;
     if (requestedWeight > assignment.maxScore) {
       throw Object.assign(new Error('vote_weight_exceeds_assignment'), {
         statusCode: 403,
-        code: 'vote_weight_exceeds_assignment'
+        code: 'vote_weight_exceeds_assignment',
       });
     }
   }
@@ -382,7 +441,10 @@ export function submitVote(roomId: string, command: SubmitVoteCommand): VoteSubm
       : command.value === 'NEUTRAL'
         ? 0
         : 1;
-  const update = engine.submitVote({ ...command, weight: normalizedWeight ?? undefined });
+  const update = engine.submitVote({
+    ...command,
+    weight: normalizedWeight ?? undefined,
+  });
   triggerBotAutomation(roomId);
   const session = sessions.get(roomId);
   if (session) {
@@ -393,7 +455,10 @@ export function submitVote(roomId: string, command: SubmitVoteCommand): VoteSubm
   return { update, automation };
 }
 
-export function submitAppeal(roomId: string, command: RoundAppealRequestPayload): AppealSubmissionResult {
+export function submitAppeal(
+  roomId: string,
+  command: RoundAppealRequestPayload,
+): AppealSubmissionResult {
   const engine = getEngineOrThrow(roomId);
   const state = engine.getState();
   ensureRound(command.roundId, state);
@@ -410,12 +475,15 @@ export function submitAppeal(roomId: string, command: RoundAppealRequestPayload)
   const submission: RoundAppealSubmittedPayload = {
     roomId,
     roundId: nextState.roundId,
-    appeal
+    appeal,
   };
   return { submission, automation };
 }
 
-export function resolveAppeal(roomId: string, command: RoundAppealResolvePayload): AppealResolutionResult {
+export function resolveAppeal(
+  roomId: string,
+  command: RoundAppealResolvePayload,
+): AppealResolutionResult {
   const engine = getEngineOrThrow(roomId);
   const state = engine.getState();
   ensureRound(command.roundId, state);
@@ -432,12 +500,15 @@ export function resolveAppeal(roomId: string, command: RoundAppealResolvePayload
   const update: RoundAppealUpdatedPayload = {
     roomId,
     roundId: nextState.roundId,
-    appeal
+    appeal,
   };
   return { update, automation };
 }
 
-export function advanceRoundPhase(roomId: string, command: AdvanceRoundPhaseCommand): AdvanceRoundPhaseResult {
+export function advanceRoundPhase(
+  roomId: string,
+  command: AdvanceRoundPhaseCommand,
+): AdvanceRoundPhaseResult {
   const engine = getEngineOrThrow(roomId);
   const session = sessions.get(roomId);
   ensureRound(command.roundId, engine.getState());
@@ -478,7 +549,7 @@ export function advanceRoundPhase(roomId: string, command: AdvanceRoundPhaseComm
     votes,
     summary,
     results,
-    automation
+    automation,
   };
 }
 
@@ -489,7 +560,7 @@ export function finalizeRound(roomId: string) {
   return {
     state: engine.getState(),
     summary,
-    results: snapshot
+    results: snapshot,
   };
 }
 
@@ -498,7 +569,9 @@ export function getRoundResults(roomId: string): RoundResultsPayload | null {
   return engine.getResultsSnapshot();
 }
 
-export function getPendingAutomation(roomId: string): RoundAutomationSnapshot[] {
+export function getPendingAutomation(
+  roomId: string,
+): RoundAutomationSnapshot[] {
   const session = sessions.get(roomId);
   if (!session || session.automationQueue.length === 0) {
     return [];
@@ -536,7 +609,10 @@ function triggerBotAutomation(roomId: string): RoundAutomationSnapshot | null {
     }
   } catch (error) {
     if (process.env.NODE_ENV !== 'production') {
-      console.error(`[roundSessionService] bot automation failed for room ${roomId}`, error);
+      console.error(
+        `[roundSessionService] bot automation failed for room ${roomId}`,
+        error,
+      );
     }
   }
 
@@ -549,7 +625,9 @@ function triggerBotAutomation(roomId: string): RoundAutomationSnapshot | null {
   return null;
 }
 
-function enrichAutomationSnapshot(snapshot: RoundAutomationSnapshot): RoundAutomationSnapshot {
+function enrichAutomationSnapshot(
+  snapshot: RoundAutomationSnapshot,
+): RoundAutomationSnapshot {
   const events = buildAutomationEvents(snapshot);
   if (events.length === 0) {
     return { ...snapshot };
@@ -557,10 +635,15 @@ function enrichAutomationSnapshot(snapshot: RoundAutomationSnapshot): RoundAutom
   return { ...snapshot, events };
 }
 
-function buildAutomationEvents(snapshot: RoundAutomationSnapshot): RoundAutomationEvent[] {
+function buildAutomationEvents(
+  snapshot: RoundAutomationSnapshot,
+): RoundAutomationEvent[] {
   const events: RoundAutomationEvent[] = [];
   if (snapshot.botAnswer) {
-    events.push({ type: 'round:answer-submitted', payload: snapshot.botAnswer });
+    events.push({
+      type: 'round:answer-submitted',
+      payload: snapshot.botAnswer,
+    });
   }
   if (snapshot.botVote) {
     events.push({ type: 'round:votes-updated', payload: snapshot.botVote });
@@ -568,7 +651,9 @@ function buildAutomationEvents(snapshot: RoundAutomationSnapshot): RoundAutomati
   return events;
 }
 
-function autoSubmitBotAnswer(session: RoundSession): AnswerSubmittedPayload | null {
+function autoSubmitBotAnswer(
+  session: RoundSession,
+): AnswerSubmittedPayload | null {
   const bot = session.bot;
   if (!bot?.enabled || !bot.playerId) {
     return null;
@@ -579,7 +664,9 @@ function autoSubmitBotAnswer(session: RoundSession): AnswerSubmittedPayload | nu
     return null;
   }
 
-  const alreadyAnswered = state.answers.some((answer) => answer.authorId === bot.playerId);
+  const alreadyAnswered = state.answers.some(
+    (answer) => answer.authorId === bot.playerId,
+  );
   if (alreadyAnswered) {
     return null;
   }
@@ -592,14 +679,14 @@ function autoSubmitBotAnswer(session: RoundSession): AnswerSubmittedPayload | nu
       roundId: state.roundId,
       playerId: bot.playerId,
       text,
-      attachments: []
+      attachments: [],
     });
     return {
       ...result,
       answer: {
         ...result.answer,
-        autoGenerated: true
-      }
+        autoGenerated: true,
+      },
     };
   } catch (error) {
     if (process.env.NODE_ENV !== 'production') {
@@ -631,11 +718,15 @@ function autoSubmitBotVote(session: RoundSession): VotesUpdatedPayload | null {
 
   if (assignments && assignments[bot.playerId]) {
     const targetId = assignments[bot.playerId].targetPlayerId;
-    candidate = state.answers.find((answer: RoundAnswer) => answer.authorId === targetId);
+    candidate = state.answers.find(
+      (answer: RoundAnswer) => answer.authorId === targetId,
+    );
   }
 
   if (!candidate) {
-    candidate = state.answers.find((answer: RoundAnswer) => answer.authorId !== bot.playerId);
+    candidate = state.answers.find(
+      (answer: RoundAnswer) => answer.authorId !== bot.playerId,
+    );
   }
 
   if (!candidate) {
@@ -652,7 +743,8 @@ function autoSubmitBotVote(session: RoundSession): VotesUpdatedPayload | null {
   const maxAllowedWeight = Math.max(1, Math.round(baseMaxScore));
   const rawWeight = generateBotVoteWeight();
   const normalizedWeight = Math.max(1, Math.round(rawWeight));
-  const weight = value === 'NEUTRAL' ? 0 : Math.min(maxAllowedWeight, normalizedWeight);
+  const weight =
+    value === 'NEUTRAL' ? 0 : Math.min(maxAllowedWeight, normalizedWeight);
 
   try {
     const result = session.engine.submitVote({
@@ -662,10 +754,10 @@ function autoSubmitBotVote(session: RoundSession): VotesUpdatedPayload | null {
       answerId: candidate.id,
       value,
       comment: comment ?? undefined,
-      weight
+      weight,
     });
     const votes = result.votes.map((vote) =>
-      vote.voterId === bot.playerId ? { ...vote, autoGenerated: true } : vote
+      vote.voterId === bot.playerId ? { ...vote, autoGenerated: true } : vote,
     );
     return { ...result, votes };
   } catch (error) {
@@ -682,24 +774,32 @@ export function disposeRoundSession(roomId: string): void {
 }
 
 export function resolveNextHost(state: RoundState): RoundNextHostPayload {
-  const participants = [...state.participants].sort((a, b) => a.order - b.order);
+  const participants = [...state.participants].sort(
+    (a, b) => a.order - b.order,
+  );
   if (participants.length === 0) {
     throw new Error('No participants available to resolve next host');
   }
 
-  const currentIndex = participants.findIndex((participant) => participant.playerId === state.hostId);
-  const nextIndex = currentIndex >= 0 ? (currentIndex + 1) % participants.length : 0;
+  const currentIndex = participants.findIndex(
+    (participant) => participant.playerId === state.hostId,
+  );
+  const nextIndex =
+    currentIndex >= 0 ? (currentIndex + 1) % participants.length : 0;
   const nextHost = participants[nextIndex];
 
   return {
     roomId: state.roomId,
     roundId: state.roundId,
     nextHostId: nextHost.playerId,
-    nextRoundNumber: state.roundNumber + 1
+    nextRoundNumber: state.roundNumber + 1,
   };
 }
 
-async function scheduleNextRound(roomId: string, completedState: RoundState): Promise<void> {
+async function scheduleNextRound(
+  roomId: string,
+  completedState: RoundState,
+): Promise<void> {
   const session = sessions.get(roomId);
   if (!session || !session.autoAdvance) {
     return;
@@ -707,8 +807,12 @@ async function scheduleNextRound(roomId: string, completedState: RoundState): Pr
 
   try {
     const room = await resolveRoom(roomId);
-    const currentRoundNumber = Math.max(room.currentRound ?? 0, completedState.roundNumber);
-    const roundLimit = room.roundLimit ?? room.config?.roundLimit ?? currentRoundNumber;
+    const currentRoundNumber = Math.max(
+      room.currentRound ?? 0,
+      completedState.roundNumber,
+    );
+    const roundLimit =
+      room.roundLimit ?? room.config?.roundLimit ?? currentRoundNumber;
     if (currentRoundNumber >= roundLimit) {
       return;
     }
@@ -717,7 +821,12 @@ async function scheduleNextRound(roomId: string, completedState: RoundState): Pr
     const reason = 'auto_next_round';
 
     const triggerNextRound = async () => {
-      const result = await startNextRound(roomId, completedState, nextRoundNumber, reason);
+      const result = await startNextRound(
+        roomId,
+        completedState,
+        nextRoundNumber,
+        reason,
+      );
       if (result && phaseAdvanceListener) {
         await phaseAdvanceListener(roomId, result, reason);
       }
@@ -728,7 +837,11 @@ async function scheduleNextRound(roomId: string, completedState: RoundState): Pr
     if (breakSeconds > 0) {
       roomManager.scheduleTimer(roomId, 'break', breakSeconds * 1000, () => {
         const latest = sessions.get(roomId)?.engine.getState();
-        if (!latest || latest.roundId !== completedState.roundId || latest.phase !== 'COMPLETE') {
+        if (
+          !latest ||
+          latest.roundId !== completedState.roundId ||
+          latest.phase !== 'COMPLETE'
+        ) {
           return;
         }
         void triggerNextRound();
@@ -738,7 +851,10 @@ async function scheduleNextRound(roomId: string, completedState: RoundState): Pr
     }
   } catch (error) {
     if (process.env.NODE_ENV !== 'production') {
-      console.error('[roundSessionService] failed to schedule next round', error);
+      console.error(
+        '[roundSessionService] failed to schedule next round',
+        error,
+      );
     }
   }
 }
@@ -747,7 +863,7 @@ async function startNextRound(
   roomId: string,
   previousState: RoundState,
   nextRoundNumber: number,
-  reason: string
+  reason: string,
 ): Promise<AdvanceRoundPhaseResult | null> {
   const session = sessions.get(roomId);
   if (!session) {
@@ -759,7 +875,7 @@ async function startNextRound(
     const preparedRoom = await prepareRoomMetadataForNextRound(roomId, {
       nextRoundNumber,
       nextPlayerId: nextHost.nextHostId ?? null,
-      reason
+      reason,
     });
 
     if (!preparedRoom) {
@@ -771,16 +887,23 @@ async function startNextRound(
       return null;
     }
 
-    const activePlayerId = participants.some((participant) => participant.playerId === nextHost.nextHostId)
+    const activePlayerId = participants.some(
+      (participant) => participant.playerId === nextHost.nextHostId,
+    )
       ? nextHost.nextHostId
       : participants[0].playerId;
 
-    const hostId = participants.some((participant) => participant.playerId === nextHost.nextHostId)
+    const hostId = participants.some(
+      (participant) => participant.playerId === nextHost.nextHostId,
+    )
       ? nextHost.nextHostId
-      : preparedRoom.hostId ?? participants[0].playerId;
+      : (preparedRoom.hostId ?? participants[0].playerId);
 
     const roomLocale = preparedRoom.config?.locale ?? 'ru';
-    const { scenario, metadata } = await resolveRoundBlueprint(participants, roomLocale);
+    const { scenario, metadata } = await resolveRoundBlueprint(
+      participants,
+      roomLocale,
+    );
     const settings = resolveRoundSettings(preparedRoom, participants.length);
 
     const engine = new RoundEngine({
@@ -793,16 +916,18 @@ async function startNextRound(
       participants,
       settings,
       startedAt: new Date().toISOString(),
-      metadata
+      metadata,
     });
 
     session.engine = engine;
     session.automationQueue = [];
     session.autoAdvance = preparedRoom.config.autoAdvance !== false;
-    const botPlayer = preparedRoom.players.find((player) => player.userId === BOT_USER_ID && player.status === 'ACTIVE');
+    const botPlayer = preparedRoom.players.find(
+      (player) => player.userId === BOT_USER_ID && player.status === 'ACTIVE',
+    );
     session.bot = {
       enabled: Boolean(preparedRoom.config.botEnabled),
-      playerId: botPlayer?.id ?? null
+      playerId: botPlayer?.id ?? null,
     };
 
     const state = engine.startCollecting(settings.durations.collectSec);
@@ -819,7 +944,7 @@ async function startNextRound(
       phaseStartedAt: state.phaseStartedAt,
       phaseEndsAt: state.phaseEndsAt ?? null,
       reason,
-      phaseVersion: state.phaseVersion
+      phaseVersion: state.phaseVersion,
     };
 
     return {
@@ -828,7 +953,7 @@ async function startNextRound(
       votes: null,
       summary: null,
       results: null,
-      automation
+      automation,
     };
   } catch (error) {
     if (process.env.NODE_ENV !== 'production') {
@@ -841,22 +966,32 @@ async function startNextRound(
 function getEngineOrThrow(roomId: string): RoundEngine {
   const session = sessions.get(roomId);
   if (!session) {
-    throw Object.assign(new Error('round_not_started'), { statusCode: 409, code: 'round_not_started' });
+    throw Object.assign(new Error('round_not_started'), {
+      statusCode: 409,
+      code: 'round_not_started',
+    });
   }
   return session.engine;
 }
 
 function ensureRound(roundId: string, state: RoundState): void {
   if (state.roundId !== roundId) {
-    throw Object.assign(new Error('round_mismatch'), { statusCode: 409, code: 'round_mismatch' });
+    throw Object.assign(new Error('round_mismatch'), {
+      statusCode: 409,
+      code: 'round_mismatch',
+    });
   }
 }
 
-function getAssignmentsFromState(state: RoundState): RoundAssignmentsMap | null {
+function getAssignmentsFromState(
+  state: RoundState,
+): RoundAssignmentsMap | null {
   return state.metadata?.assignments ?? null;
 }
 
-export function getRoundAssignmentsPayload(roomId: string): RoundAssignmentsPayload | null {
+export function getRoundAssignmentsPayload(
+  roomId: string,
+): RoundAssignmentsPayload | null {
   const session = sessions.get(roomId);
   if (!session) {
     return null;
@@ -864,26 +999,31 @@ export function getRoundAssignmentsPayload(roomId: string): RoundAssignmentsPayl
   return buildAssignmentsPayloadFromState(session.engine.getState());
 }
 
-export function buildAssignmentsPayloadFromState(state: RoundState): RoundAssignmentsPayload | null {
+export function buildAssignmentsPayloadFromState(
+  state: RoundState,
+): RoundAssignmentsPayload | null {
   const assignments = getAssignmentsFromState(state);
   if (!assignments || Object.keys(assignments).length === 0) {
     return null;
   }
 
-  const issuedAt = typeof state.metadata?.assignmentsIssuedAt === 'string' ? state.metadata?.assignmentsIssuedAt : state.updatedAt;
+  const issuedAt =
+    typeof state.metadata?.assignmentsIssuedAt === 'string'
+      ? state.metadata?.assignmentsIssuedAt
+      : state.updatedAt;
 
   return {
     roomId: state.roomId,
     roundId: state.roundId,
     phaseVersion: state.phaseVersion,
     assignments,
-    issuedAt
+    issuedAt,
   };
 }
 
 async function resolveRoundBlueprint(
   participants: RoundParticipant[],
-  locale?: string
+  locale?: string,
 ): Promise<{ scenario: RoundScenario; metadata: RoundMetadata }> {
   const preferredLocale = locale ?? 'ru'; // Default to 'ru' if not specified
   const cards = await listCards();
@@ -899,7 +1039,8 @@ async function resolveRoundBlueprint(
     .map((card) => {
       // Find translation for preferred locale, fallback to first available
       const translation =
-        card.translations?.find((t) => t.locale === preferredLocale) ?? card.translations?.[0];
+        card.translations?.find((t) => t.locale === preferredLocale) ??
+        card.translations?.[0];
 
       if (!translation) {
         return null; // Skip cards without translations
@@ -955,7 +1096,10 @@ async function resolveRoundBlueprint(
   return { scenario, metadata };
 }
 
-function buildRoundAssignments(participants: RoundParticipant[], cards: RoundCard[]): RoundAssignmentsMap {
+function buildRoundAssignments(
+  participants: RoundParticipant[],
+  cards: RoundCard[],
+): RoundAssignmentsMap {
   const ordered = [...participants].sort((a, b) => a.order - b.order);
   if (ordered.length === 0) {
     return {};
@@ -971,14 +1115,17 @@ function buildRoundAssignments(participants: RoundParticipant[], cards: RoundCar
     cardPool = cardPool.slice(0, ordered.length);
   }
 
-  const targetMap = buildTargetAssignmentMap(ordered.map((participant) => participant.playerId));
+  const targetMap = buildTargetAssignmentMap(
+    ordered.map((participant) => participant.playerId),
+  );
 
   const assignments: RoundAssignmentsMap = {};
 
   ordered.forEach((participant, index) => {
     const card = cardPool[index];
     const payload = (card.payload ?? {}) as Record<string, unknown>;
-    const guidance = typeof payload.guidance === 'string' ? payload.guidance : null;
+    const guidance =
+      typeof payload.guidance === 'string' ? payload.guidance : null;
     const followUp = Array.isArray(payload.followUpQuestions)
       ? (payload.followUpQuestions as unknown[]).map((item) => String(item))
       : undefined;
@@ -998,7 +1145,7 @@ function buildRoundAssignments(participants: RoundParticipant[], cards: RoundCar
       followUpQuestions: followUp,
       payload: assignmentPayload,
       impact,
-      maxScore
+      maxScore,
     };
 
     assignments[participant.playerId] = details;
@@ -1050,41 +1197,55 @@ function shuffleArray<T>(input: T[]): T[] {
   return array;
 }
 
-function resolveRoundSettings(room: SharedRoom, participants: number): RoundState['settings'] {
+function resolveRoundSettings(
+  room: SharedRoom,
+  participants: number,
+): RoundState['settings'] {
   const config = room.config ?? ({} as Partial<SharedRoom['config']>);
-  const collectSec = config.collectTimerSec ?? (config as Partial<{ turnTimerSec: number }>).turnTimerSec ?? 120;
-  const reviewSec = config.reviewTimerSec ?? Math.max(60, Math.round(collectSec * 0.75));
-  const breakSec = config.breakTimerSec ?? Math.max(30, Math.round(collectSec / 2));
-  const minVotes = Math.max(1, Math.min(participants - 1, Math.ceil(participants / 2)));
+  const collectSec =
+    config.collectTimerSec ??
+    (config as Partial<{ turnTimerSec: number }>).turnTimerSec ??
+    120;
+  const reviewSec =
+    config.reviewTimerSec ?? Math.max(60, Math.round(collectSec * 0.75));
+  const breakSec =
+    config.breakTimerSec ?? Math.max(30, Math.round(collectSec / 2));
+  const minVotes = Math.max(
+    1,
+    Math.min(participants - 1, Math.ceil(participants / 2)),
+  );
   const virtueWeights: VirtueWeights = {
     honesty: config.virtueWeights?.honesty ?? 1,
     fairness: config.virtueWeights?.fairness ?? 1,
-    responsibility: config.virtueWeights?.responsibility ?? 1
+    responsibility: config.virtueWeights?.responsibility ?? 1,
   };
 
   return {
     durations: {
       collectSec,
       reviewSec,
-      breakSec
+      breakSec,
     },
     allowSelfVote: !(config.modifiers ?? []).includes('no_self_vote'),
     allowComments: true,
-  revealAuthorsOnReview: false,
+    revealAuthorsOnReview: false,
     scoring: {
       minimumVotesToScore: minVotes,
       allowNegativeScores: false,
       voteWeights: {
         approve: 1,
         neutral: 0,
-        reject: -1
+        reject: -1,
       },
-      virtueWeights
-    }
+      virtueWeights,
+    },
   };
 }
 
-function toPhasePayload(state: RoundState, reason: string | null): RoundPhaseChangedPayload {
+function toPhasePayload(
+  state: RoundState,
+  reason: string | null,
+): RoundPhaseChangedPayload {
   return {
     roomId: state.roomId,
     roundId: state.roundId,
@@ -1092,7 +1253,7 @@ function toPhasePayload(state: RoundState, reason: string | null): RoundPhaseCha
     phaseStartedAt: state.phaseStartedAt,
     phaseEndsAt: state.phaseEndsAt ?? null,
     phaseVersion: state.phaseVersion,
-    reason
+    reason,
   };
 }
 
@@ -1122,7 +1283,7 @@ function extractCardImpact(card: RoundCard): VirtueWeights {
   return {
     honesty: normalizeImpactValue(card.impactHonesty),
     fairness: normalizeImpactValue(card.impactFairness),
-    responsibility: normalizeImpactValue(card.impactResponsibility)
+    responsibility: normalizeImpactValue(card.impactResponsibility),
   };
 }
 
@@ -1140,6 +1301,9 @@ function calculateMaxScore(impact: VirtueWeights): number {
 
 function validateVoteValue(value: RoundVoteValue): void {
   if (value !== 'APPROVE' && value !== 'NEUTRAL' && value !== 'REJECT') {
-    throw Object.assign(new Error('invalid_vote_value'), { statusCode: 400, code: 'invalid_vote_value' });
+    throw Object.assign(new Error('invalid_vote_value'), {
+      statusCode: 400,
+      code: 'invalid_vote_value',
+    });
   }
 }

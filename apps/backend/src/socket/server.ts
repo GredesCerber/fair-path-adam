@@ -18,7 +18,7 @@ import type {
   RoomTimerInfo,
   RoundAutomationSnapshot,
   GameRoundLifecycleEventPayload,
-  GameRoundResultsEventPayload
+  GameRoundResultsEventPayload,
 } from '@fairpath/shared';
 import {
   createRoom,
@@ -31,13 +31,13 @@ import {
   listRooms,
   deleteRoom,
   syncRoomRoundPhase,
-  applyRoundOutcome
+  applyRoundOutcome,
 } from '../services/roomService';
 import {
   getGameState,
   hasGameSession,
   startGameSession,
-  submitChoiceForRoom
+  submitChoiceForRoom,
 } from '../services/gameSessionService';
 import {
   ensureRoundSession,
@@ -51,7 +51,7 @@ import {
   getPendingAutomation,
   registerRoundPhaseAdvanceListener,
   buildAssignmentsPayloadFromState,
-  getRoundAssignmentsPayload
+  getRoundAssignmentsPayload,
 } from '../services/roundSessionService';
 import {
   applyGameFlowAppeal,
@@ -61,7 +61,7 @@ import {
   startGameFlowRound,
   submitGameFlowAnswer,
   submitGameFlowRating,
-  syncGameFlowState
+  syncGameFlowState,
 } from '../services/gameFlowService';
 import type { AdvanceRoundPhaseResult } from '../services/roundSessionService';
 import { roomManager } from '../services/roomManager';
@@ -76,17 +76,32 @@ type SocketData = {
   lastHeartbeatAt?: number;
 };
 
-type TypedServer = Server<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>;
-type TypedSocket = Socket<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>;
+type TypedServer = Server<
+  ClientToServerEvents,
+  ServerToClientEvents,
+  InterServerEvents,
+  SocketData
+>;
+type TypedSocket = Socket<
+  ClientToServerEvents,
+  ServerToClientEvents,
+  InterServerEvents,
+  SocketData
+>;
 
 // Socket.IO server handlers for room lifecycle events. Emits room state snapshots and provides
 // structured acknowledgements/errors matching shared socket types.
 export function registerSocketServer(server: http.Server) {
-  const io: TypedServer = new Server<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>(server, {
+  const io: TypedServer = new Server<
+    ClientToServerEvents,
+    ServerToClientEvents,
+    InterServerEvents,
+    SocketData
+  >(server, {
     cors: {
       origin: process.env.FRONTEND_URL ?? 'http://localhost:3000',
-      credentials: true
-    }
+      credentials: true,
+    },
   });
 
   onGameFlowEvent('game:flowState', (payload) => {
@@ -116,7 +131,7 @@ export function registerSocketServer(server: http.Server) {
   async function publishRoundPhaseAdvance(
     roomId: string,
     result: AdvanceRoundPhaseResult,
-    reason: string | null
+    reason: string | null,
   ): Promise<void> {
     await syncRoomRoundPhase(roomId, result.state, reason ?? null);
     io.to(roomId).emit('round:phase-changed', result.phase);
@@ -142,7 +157,10 @@ export function registerSocketServer(server: http.Server) {
       await publishRoundPhaseAdvance(roomId, result, reason);
     } catch (error) {
       if (process.env.NODE_ENV !== 'production') {
-        console.error('[socket] failed to broadcast auto round phase advance', error);
+        console.error(
+          '[socket] failed to broadcast auto round phase advance',
+          error,
+        );
       }
     }
   });
@@ -152,11 +170,22 @@ export function registerSocketServer(server: http.Server) {
 
     socket.on('auth:refresh', (payload, ack) => {
       try {
-        if (!payload || typeof payload.token !== 'string' || payload.token.trim().length === 0) {
-          throw Object.assign(new Error('token_missing'), { statusCode: 401, code: 'token_missing' });
+        if (
+          !payload ||
+          typeof payload.token !== 'string' ||
+          payload.token.trim().length === 0
+        ) {
+          throw Object.assign(new Error('token_missing'), {
+            statusCode: 401,
+            code: 'token_missing',
+          });
         }
         const claims = verifyAccessToken(payload.token);
-        applySocketIdentity(socket, claims, payload.sessionId ?? claims.sessionId ?? null);
+        applySocketIdentity(
+          socket,
+          claims,
+          payload.sessionId ?? claims.sessionId ?? null,
+        );
         sendAckVoid(ack);
       } catch (err) {
         handleSocketError(socket, ack, err, 'auth_refresh_failed');
@@ -175,21 +204,40 @@ export function registerSocketServer(server: http.Server) {
     });
 
     socket.on('answer:retract', (_payload, ack) => {
-      handleSocketError(socket, ack, unsupportedOperationError('not_supported'), 'answer_retract_failed');
+      handleSocketError(
+        socket,
+        ack,
+        unsupportedOperationError('not_supported'),
+        'answer_retract_failed',
+      );
     });
 
     socket.on('round:timer:override', (_payload, ack) => {
-      handleSocketError(socket, ack, unsupportedOperationError('not_supported'), 'timer_override_failed');
+      handleSocketError(
+        socket,
+        ack,
+        unsupportedOperationError('not_supported'),
+        'timer_override_failed',
+      );
     });
 
     socket.on('room:transfer-host', (_payload, ack) => {
-      handleSocketError(socket, ack, unsupportedOperationError('not_supported'), 'transfer_host_failed');
+      handleSocketError(
+        socket,
+        ack,
+        unsupportedOperationError('not_supported'),
+        'transfer_host_failed',
+      );
     });
 
     socket.on('room:create', async (payload, ack) => {
       try {
         const userId = requireUserId(socket);
-        const room = await createRoom({ name: payload.name, config: payload.config, hostUserId: userId });
+        const room = await createRoom({
+          name: payload.name,
+          config: payload.config,
+          hostUserId: userId,
+        });
         socket.join(room.id);
         const state = await emitRoomState(io, room.id);
         if (state.timeline) {
@@ -210,7 +258,7 @@ export function registerSocketServer(server: http.Server) {
           role: payload.role,
           password: payload.password,
           displayName: payload.displayName,
-          userId
+          userId,
         });
         socket.join(room.id);
         const state = await emitRoomState(io, room.id);
@@ -259,7 +307,11 @@ export function registerSocketServer(server: http.Server) {
     socket.on('room:ready', async (payload, ack) => {
       try {
         const userId = requireUserId(socket);
-        const room = await toggleReady({ roomId: payload.roomId, userId, ready: payload.ready });
+        const room = await toggleReady({
+          roomId: payload.roomId,
+          userId,
+          ready: payload.ready,
+        });
         await emitRoomState(io, room.id);
         sendAckVoid(ack);
       } catch (err) {
@@ -276,7 +328,7 @@ export function registerSocketServer(server: http.Server) {
           roomId: room.id,
           phase: state.room.phase as RoomPhaseChangedPayload['phase'],
           phaseVersion: state.phaseVersion,
-          timers: state.timers
+          timers: state.timers,
         };
         io.to(room.id).emit('room:phase-changed', phasePayload);
         try {
@@ -291,7 +343,10 @@ export function registerSocketServer(server: http.Server) {
         }
         try {
           const gameState = await startGameSession(room.id);
-          const payloadState: GameStatePayload = { roomId: room.id, state: gameState };
+          const payloadState: GameStatePayload = {
+            roomId: room.id,
+            state: gameState,
+          };
           io.to(room.id).emit('game:state', payloadState);
         } catch (error) {
           handleSocketError(socket, ack, error, 'game_start_failed');
@@ -315,14 +370,20 @@ export function registerSocketServer(server: http.Server) {
     socket.on('room:config:update', async (payload, ack) => {
       try {
         const userId = requireUserId(socket);
-        const room = await updateRoomConfig({ roomId: payload.roomId, patch: payload.patch, userId });
+        const room = await updateRoomConfig({
+          roomId: payload.roomId,
+          patch: payload.patch,
+          userId,
+        });
         const state = await emitRoomState(io, room.id);
         if (!state.room.config) {
-          throw Object.assign(new Error('config_unavailable'), { code: 'config_unavailable' });
+          throw Object.assign(new Error('config_unavailable'), {
+            code: 'config_unavailable',
+          });
         }
         const configPayload: RoomConfigChangedPayload = {
           roomId: room.id,
-          config: state.room.config as RoomConfigChangedPayload['config']
+          config: state.room.config as RoomConfigChangedPayload['config'],
         };
         io.to(room.id).emit('room:config-changed', configPayload);
         sendAck(ack, configPayload);
@@ -337,12 +398,21 @@ export function registerSocketServer(server: http.Server) {
         await assertPlayerMembership(payload.roomId, userId, payload.playerId);
         const state = getRoundSessionState(payload.roomId);
         if (!state) {
-          throw Object.assign(new Error('round_not_started'), { statusCode: 409, code: 'round_not_started' });
+          throw Object.assign(new Error('round_not_started'), {
+            statusCode: 409,
+            code: 'round_not_started',
+          });
         }
         if (state.roundId !== payload.roundId) {
-          throw Object.assign(new Error('round_mismatch'), { statusCode: 409, code: 'round_mismatch' });
+          throw Object.assign(new Error('round_mismatch'), {
+            statusCode: 409,
+            code: 'round_mismatch',
+          });
         }
-        const { submission, automation } = submitRoundAnswer(payload.roomId, payload);
+        const { submission, automation } = submitRoundAnswer(
+          payload.roomId,
+          payload,
+        );
         emitRoundState(io, payload.roomId);
         io.to(payload.roomId).emit('round:answer-submitted', submission);
         emitAutomationSnapshots(io, payload.roomId, automation);
@@ -358,10 +428,16 @@ export function registerSocketServer(server: http.Server) {
         await assertPlayerMembership(payload.roomId, userId, payload.playerId);
         const state = getRoundSessionState(payload.roomId);
         if (!state) {
-          throw Object.assign(new Error('round_not_started'), { statusCode: 409, code: 'round_not_started' });
+          throw Object.assign(new Error('round_not_started'), {
+            statusCode: 409,
+            code: 'round_not_started',
+          });
         }
         if (state.roundId !== payload.roundId) {
-          throw Object.assign(new Error('round_mismatch'), { statusCode: 409, code: 'round_mismatch' });
+          throw Object.assign(new Error('round_mismatch'), {
+            statusCode: 409,
+            code: 'round_mismatch',
+          });
         }
         const { update, automation } = submitRoundVote(payload.roomId, payload);
         emitRoundState(io, payload.roomId);
@@ -379,12 +455,21 @@ export function registerSocketServer(server: http.Server) {
         await assertPlayerMembership(payload.roomId, userId, payload.playerId);
         const state = getRoundSessionState(payload.roomId);
         if (!state) {
-          throw Object.assign(new Error('round_not_started'), { statusCode: 409, code: 'round_not_started' });
+          throw Object.assign(new Error('round_not_started'), {
+            statusCode: 409,
+            code: 'round_not_started',
+          });
         }
         if (state.roundId !== payload.roundId) {
-          throw Object.assign(new Error('round_mismatch'), { statusCode: 409, code: 'round_mismatch' });
+          throw Object.assign(new Error('round_mismatch'), {
+            statusCode: 409,
+            code: 'round_mismatch',
+          });
         }
-        const { submission, automation } = submitRoundAppeal(payload.roomId, payload);
+        const { submission, automation } = submitRoundAppeal(
+          payload.roomId,
+          payload,
+        );
         emitRoundState(io, payload.roomId);
         io.to(payload.roomId).emit('round:appeal-submitted', submission);
         emitAutomationSnapshots(io, payload.roomId, automation);
@@ -401,12 +486,21 @@ export function registerSocketServer(server: http.Server) {
         await assertPlayerMembership(payload.roomId, userId, payload.playerId);
         const state = getRoundSessionState(payload.roomId);
         if (!state) {
-          throw Object.assign(new Error('round_not_started'), { statusCode: 409, code: 'round_not_started' });
+          throw Object.assign(new Error('round_not_started'), {
+            statusCode: 409,
+            code: 'round_not_started',
+          });
         }
         if (state.roundId !== payload.roundId) {
-          throw Object.assign(new Error('round_mismatch'), { statusCode: 409, code: 'round_mismatch' });
+          throw Object.assign(new Error('round_mismatch'), {
+            statusCode: 409,
+            code: 'round_mismatch',
+          });
         }
-        const { update, automation } = resolveRoundAppeal(payload.roomId, payload);
+        const { update, automation } = resolveRoundAppeal(
+          payload.roomId,
+          payload,
+        );
         emitRoundState(io, payload.roomId);
         io.to(payload.roomId).emit('round:appeal-updated', update);
         emitAutomationSnapshots(io, payload.roomId, automation);
@@ -422,7 +516,11 @@ export function registerSocketServer(server: http.Server) {
         await assertHostUser(payload.roomId, userId);
         const result = advanceRoundPhaseSession(payload.roomId, payload);
         try {
-          await publishRoundPhaseAdvance(payload.roomId, result, payload.reason ?? null);
+          await publishRoundPhaseAdvance(
+            payload.roomId,
+            result,
+            payload.reason ?? null,
+          );
         } catch (persistError) {
           handleSocketError(socket, ack, persistError, 'round_persist_failed');
           return;
@@ -464,14 +562,15 @@ export function registerSocketServer(server: http.Server) {
         const userId = requireUserId(socket);
         await assertHostUser(payload.roomId, userId);
         const result = endGameFlowRound(payload.roomId);
-        const response: GameRoundResultsEventPayload = 'roundScoreboard' in result
-          ? result
-          : {
-              roomId: result.roomId,
-              round: result.round,
-              scoreboard: result.scoreboard,
-              roundScoreboard: result.round.scores ?? []
-            };
+        const response: GameRoundResultsEventPayload =
+          'roundScoreboard' in result
+            ? result
+            : {
+                roomId: result.roomId,
+                round: result.round,
+                scoreboard: result.scoreboard,
+                roundScoreboard: result.round.scores ?? [],
+              };
         sendAck(ack, response);
       } catch (err) {
         handleSocketError(socket, ack, err, 'game_end_round_failed');
@@ -482,9 +581,11 @@ export function registerSocketServer(server: http.Server) {
       try {
         const userId = requireUserId(socket);
         await assertHostUser(payload.roomId, userId);
-  const result = await nextGameFlowRound(payload.roomId, payload.config);
-  const typedAck = ack as SocketAck<GameRoundLifecycleEventPayload | null> | undefined;
-  sendAck(typedAck, result);
+        const result = await nextGameFlowRound(payload.roomId, payload.config);
+        const typedAck = ack as
+          | SocketAck<GameRoundLifecycleEventPayload | null>
+          | undefined;
+        sendAck(typedAck, result);
       } catch (err) {
         handleSocketError(socket, ack, err, 'game_next_round_failed');
       }
@@ -494,7 +595,11 @@ export function registerSocketServer(server: http.Server) {
       try {
         const userId = requireUserId(socket);
         await assertPlayerMembership(payload.roomId, userId, payload.playerId);
-        const result = submitGameFlowAnswer(payload.roomId, payload.playerId, payload.text);
+        const result = submitGameFlowAnswer(
+          payload.roomId,
+          payload.playerId,
+          payload.text,
+        );
         sendAck(ack, result);
       } catch (err) {
         handleSocketError(socket, ack, err, 'game_submit_answer_failed');
@@ -504,7 +609,11 @@ export function registerSocketServer(server: http.Server) {
     socket.on('game:submitRating', async (payload, ack) => {
       try {
         const userId = requireUserId(socket);
-        await assertPlayerMembership(payload.roomId, userId, payload.reviewerId);
+        await assertPlayerMembership(
+          payload.roomId,
+          userId,
+          payload.reviewerId,
+        );
         const result = submitGameFlowRating(payload);
         sendAck(ack, result);
       } catch (err) {
@@ -518,7 +627,7 @@ export function registerSocketServer(server: http.Server) {
         await assertHostUser(payload.roomId, userId);
         const updatedPayload = {
           ...payload,
-          updatedBy: payload.updatedBy ?? userId
+          updatedBy: payload.updatedBy ?? userId,
         };
         const result = applyGameFlowAppeal(updatedPayload);
         sendAck(ack, result);
@@ -539,8 +648,15 @@ export function registerSocketServer(server: http.Server) {
     socket.on('game:submit-choice', (payload, ack) => {
       try {
         const userId = requireUserId(socket);
-        const state = submitChoiceForRoom(payload.roomId, userId, payload.choiceId);
-        const payloadState: GameStatePayload = { roomId: payload.roomId, state };
+        const state = submitChoiceForRoom(
+          payload.roomId,
+          userId,
+          payload.choiceId,
+        );
+        const payloadState: GameStatePayload = {
+          roomId: payload.roomId,
+          state,
+        };
         io.to(payload.roomId).emit('game:state', payloadState);
         sendAck(ack, payloadState);
       } catch (err) {
@@ -552,9 +668,15 @@ export function registerSocketServer(server: http.Server) {
       try {
         const state = getGameState(payload.roomId);
         if (!state) {
-          throw Object.assign(new Error('game_not_started'), { statusCode: 404, code: 'game_not_started' });
+          throw Object.assign(new Error('game_not_started'), {
+            statusCode: 404,
+            code: 'game_not_started',
+          });
         }
-        const payloadState: GameStatePayload = { roomId: payload.roomId, state };
+        const payloadState: GameStatePayload = {
+          roomId: payload.roomId,
+          state,
+        };
         sendAck(ack, payloadState);
       } catch (err) {
         handleSocketError(socket, ack, err, 'game_sync_failed');
@@ -569,7 +691,7 @@ export function registerSocketServer(server: http.Server) {
         const bundle = await buildSyncBundle(payload.roomId, {
           room: roomState,
           round: roundState ?? undefined,
-          game: gameState ?? undefined
+          game: gameState ?? undefined,
         });
         if (bundle.timeline) {
           socket.emit('room:timeline', bundle.timeline);
@@ -582,17 +704,26 @@ export function registerSocketServer(server: http.Server) {
   });
 }
 
-async function emitRoomState(io: TypedServer, roomId: string): Promise<RoomStatePayload> {
+async function emitRoomState(
+  io: TypedServer,
+  roomId: string,
+): Promise<RoomStatePayload> {
   const state = await getRoomState(roomId);
   if (!state) {
-    throw Object.assign(new Error('room_not_found'), { statusCode: 404, code: 'room_not_found' });
+    throw Object.assign(new Error('room_not_found'), {
+      statusCode: 404,
+      code: 'room_not_found',
+    });
   }
   io.to(roomId).emit('room:state', state);
   io.to(roomId).emit('room:timeline', state.timeline ?? []);
   return state;
 }
 
-function emitGameState(io: TypedServer, roomId: string): GameStatePayload | null {
+function emitGameState(
+  io: TypedServer,
+  roomId: string,
+): GameStatePayload | null {
   if (!hasGameSession(roomId)) {
     return null;
   }
@@ -603,7 +734,7 @@ function emitGameState(io: TypedServer, roomId: string): GameStatePayload | null
 
   const payload: GameStatePayload = {
     roomId,
-    state: gameState
+    state: gameState,
   };
   io.to(roomId).emit('game:state', payload);
   return payload;
@@ -613,7 +744,7 @@ function emitRoundState(
   io: TypedServer,
   roomId: string,
   target?: TypedSocket,
-  provided?: RoundState
+  provided?: RoundState,
 ): RoundState | null {
   const state = provided ?? getRoundSessionState(roomId);
   if (!state) {
@@ -640,31 +771,50 @@ function emitRoundState(
 async function requireRoomState(roomId: string): Promise<RoomStatePayload> {
   const state = await getRoomState(roomId);
   if (!state) {
-    throw Object.assign(new Error('room_not_found'), { statusCode: 404, code: 'room_not_found' });
+    throw Object.assign(new Error('room_not_found'), {
+      statusCode: 404,
+      code: 'room_not_found',
+    });
   }
   return state;
 }
 
-async function assertPlayerMembership(roomId: string, userId: string, playerId: string): Promise<void> {
+async function assertPlayerMembership(
+  roomId: string,
+  userId: string,
+  playerId: string,
+): Promise<void> {
   const state = await requireRoomState(roomId);
   const player = state.room.players.find((item) => item.userId === userId);
   if (!player) {
-    throw Object.assign(new Error('player_not_in_room'), { statusCode: 403, code: 'player_not_in_room' });
+    throw Object.assign(new Error('player_not_in_room'), {
+      statusCode: 403,
+      code: 'player_not_in_room',
+    });
   }
 
   if (player.id !== playerId) {
-    throw Object.assign(new Error('player_mismatch'), { statusCode: 403, code: 'player_mismatch' });
+    throw Object.assign(new Error('player_mismatch'), {
+      statusCode: 403,
+      code: 'player_mismatch',
+    });
   }
 
   if (player.status === 'LEFT') {
-    throw Object.assign(new Error('player_inactive'), { statusCode: 409, code: 'player_inactive' });
+    throw Object.assign(new Error('player_inactive'), {
+      statusCode: 409,
+      code: 'player_inactive',
+    });
   }
 }
 
 async function assertHostUser(roomId: string, userId: string): Promise<void> {
   const state = await requireRoomState(roomId);
   if (state.room.hostId !== userId) {
-    throw Object.assign(new Error('forbidden'), { statusCode: 403, code: 'forbidden' });
+    throw Object.assign(new Error('forbidden'), {
+      statusCode: 403,
+      code: 'forbidden',
+    });
   }
 }
 
@@ -681,7 +831,11 @@ function mapError(err: unknown, fallbackCode: string): SocketErrorPayload {
     return { code: fallbackCode, message: 'unknown_error' };
   }
 
-  const anyError = err as { message?: string; code?: string; statusCode?: number };
+  const anyError = err as {
+    message?: string;
+    code?: string;
+    statusCode?: number;
+  };
   const code = anyError.code ?? fallbackCode;
   let message = anyError.message ?? fallbackCode;
   if (anyError.statusCode === 404 && !anyError.message) {
@@ -689,11 +843,16 @@ function mapError(err: unknown, fallbackCode: string): SocketErrorPayload {
   }
   return {
     code,
-    message
+    message,
   };
 }
 
-function handleSocketError(socket: TypedSocket, ack: SocketAck<any> | undefined, err: unknown, fallbackCode: string) {
+function handleSocketError(
+  socket: TypedSocket,
+  ack: SocketAck<any> | undefined,
+  err: unknown,
+  fallbackCode: string,
+) {
   const payload = mapError(err, fallbackCode);
   ack?.({ ok: false, error: payload });
   socket.emit('error', payload);
@@ -710,9 +869,13 @@ type SyncBundleOverrides = {
   roundAssignments?: RoundAssignmentsPayload | undefined;
 };
 
-async function buildSyncBundle(roomId: string, overrides: SyncBundleOverrides = {}): Promise<SyncBundlePayload> {
+async function buildSyncBundle(
+  roomId: string,
+  overrides: SyncBundleOverrides = {},
+): Promise<SyncBundlePayload> {
   const room = overrides.room ?? (await requireRoomState(roomId));
-  const roundState = overrides.round ?? getRoundSessionState(roomId) ?? undefined;
+  const roundState =
+    overrides.round ?? getRoundSessionState(roomId) ?? undefined;
   const roundAssignments =
     overrides.roundAssignments !== undefined
       ? overrides.roundAssignments
@@ -729,13 +892,16 @@ async function buildSyncBundle(roomId: string, overrides: SyncBundleOverrides = 
         })();
 
   const timelineFromManager = roomManager.getTimeline(roomId);
-  const timelinePayload: RoomTimelineEvent[] = timelineFromManager.length > 0 ? timelineFromManager : room.timeline ?? [];
+  const timelinePayload: RoomTimelineEvent[] =
+    timelineFromManager.length > 0
+      ? timelineFromManager
+      : (room.timeline ?? []);
   const pendingTimers = mapPendingTimers(roomId);
   const automation = getPendingAutomation(roomId);
 
   const bundle: SyncBundlePayload = {
     room,
-    pendingTimers
+    pendingTimers,
   };
 
   if (roundState) {
@@ -762,7 +928,10 @@ async function buildSyncBundle(roomId: string, overrides: SyncBundleOverrides = 
 }
 
 function mapPendingTimers(roomId: string): RoomTimerInfo[] {
-  const timers = roomManager.getTimers(roomId) as Array<{ startedAt: number; expiresAt: number }>;
+  const timers = roomManager.getTimers(roomId) as Array<{
+    startedAt: number;
+    expiresAt: number;
+  }>;
   if (!timers || timers.length === 0) {
     return [];
   }
@@ -771,11 +940,15 @@ function mapPendingTimers(roomId: string): RoomTimerInfo[] {
   return timers.map((entry) => ({
     startedAt: new Date(entry.startedAt).toISOString(),
     expiresAt: new Date(entry.expiresAt).toISOString(),
-    remainingMs: Math.max(0, entry.expiresAt - now)
+    remainingMs: Math.max(0, entry.expiresAt - now),
   }));
 }
 
-function emitAutomationSnapshots(io: TypedServer, roomId: string, snapshots: RoundAutomationSnapshot[]): void {
+function emitAutomationSnapshots(
+  io: TypedServer,
+  roomId: string,
+  snapshots: RoundAutomationSnapshot[],
+): void {
   if (!snapshots || snapshots.length === 0) {
     return;
   }
@@ -790,7 +963,11 @@ function emitAutomationSnapshots(io: TypedServer, roomId: string, snapshots: Rou
   });
 }
 
-function applySocketIdentity(socket: TypedSocket, claims: AccessTokenClaims, sessionId: string | null): void {
+function applySocketIdentity(
+  socket: TypedSocket,
+  claims: AccessTokenClaims,
+  sessionId: string | null,
+): void {
   socket.data = socket.data ?? {};
   socket.data.userId = claims.userId;
   socket.data.email = claims.email;
@@ -804,7 +981,9 @@ function resolveSocketToken(socket: TypedSocket): string | null {
     return authToken;
   }
 
-  const authorization = normalizeHeaderValue(socket.handshake.headers?.authorization);
+  const authorization = normalizeHeaderValue(
+    socket.handshake.headers?.authorization,
+  );
   const cookie = normalizeHeaderValue(socket.handshake.headers?.cookie);
 
   return extractAccessTokenFromHeaders({ authorization, cookie });
@@ -815,7 +994,9 @@ function normalizeHeaderValue(value?: string | string[]): string | undefined {
     return undefined;
   }
   if (Array.isArray(value)) {
-    return value.find((item) => typeof item === 'string' && item.trim().length > 0);
+    return value.find(
+      (item) => typeof item === 'string' && item.trim().length > 0,
+    );
   }
   return value;
 }
@@ -823,7 +1004,10 @@ function normalizeHeaderValue(value?: string | string[]): string | undefined {
 function requireUserId(socket: TypedSocket): string {
   const userId = socket.data?.userId;
   if (!userId) {
-    throw Object.assign(new Error('unauthorized'), { statusCode: 401, code: 'unauthorized' });
+    throw Object.assign(new Error('unauthorized'), {
+      statusCode: 401,
+      code: 'unauthorized',
+    });
   }
   return userId;
 }

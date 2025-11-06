@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const candidates = [
-  process.env.ENV_FILE ? path.resolve(process.cwd(), process.env.ENV_FILE) : null,
+  process.env.ENV_FILE
+    ? path.resolve(process.cwd(), process.env.ENV_FILE)
+    : null,
   path.resolve(process.cwd(), '.env'),
   path.resolve(process.cwd(), '../../.env'),
   path.resolve(process.cwd(), '../../../.env'),

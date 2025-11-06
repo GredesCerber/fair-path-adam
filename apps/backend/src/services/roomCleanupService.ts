@@ -1,9 +1,15 @@
 import { purgeStaleRooms } from './roomService';
 
 const CLEANUP_ENABLED = process.env.ROOM_AUTOCLEAN_ENABLED !== 'false';
-const CLEANUP_INTERVAL_MS = Number(process.env.ROOM_AUTOCLEAN_INTERVAL_MS ?? 15 * 60_000);
-const CLEANUP_IDLE_MINUTES = Number(process.env.ROOM_AUTOCLEAN_IDLE_MINUTES ?? 180);
-const CLEANUP_BATCH_LIMIT = Number(process.env.ROOM_AUTOCLEAN_BATCH_LIMIT ?? 10);
+const CLEANUP_INTERVAL_MS = Number(
+  process.env.ROOM_AUTOCLEAN_INTERVAL_MS ?? 15 * 60_000,
+);
+const CLEANUP_IDLE_MINUTES = Number(
+  process.env.ROOM_AUTOCLEAN_IDLE_MINUTES ?? 180,
+);
+const CLEANUP_BATCH_LIMIT = Number(
+  process.env.ROOM_AUTOCLEAN_BATCH_LIMIT ?? 10,
+);
 
 let cleanupTimer: NodeJS.Timeout | null = null;
 let isRunning = false;
@@ -17,7 +23,7 @@ async function runCleanupCycle() {
   try {
     const { inspected, deleted } = await purgeStaleRooms({
       olderThanMinutes: CLEANUP_IDLE_MINUTES,
-      limit: CLEANUP_BATCH_LIMIT
+      limit: CLEANUP_BATCH_LIMIT,
     });
 
     if (deleted > 0 && process.env.NODE_ENV !== 'production') {

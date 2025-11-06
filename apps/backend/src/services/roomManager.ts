@@ -1,11 +1,18 @@
 import Redlock from 'redlock';
 import type { RedisClient } from '../lib/redis';
 import { getRedisClient } from '../lib/redis';
-import type { PlayerState, RoomStatePayload, RoomTimerState, RoomTimelineEvent } from '@fairpath/shared';
+import type {
+  PlayerState,
+  RoomStatePayload,
+  RoomTimerState,
+  RoomTimelineEvent,
+} from '@fairpath/shared';
 
 const SNAPSHOT_PREFIX = 'room:snapshot:';
 const LOCK_PREFIX = 'room:lock:';
-const DEFAULT_SNAPSHOT_TTL_SECONDS = Number(process.env.ROOM_SNAPSHOT_TTL_SEC ?? 60 * 60 * 6);
+const DEFAULT_SNAPSHOT_TTL_SECONDS = Number(
+  process.env.ROOM_SNAPSHOT_TTL_SEC ?? 60 * 60 * 6,
+);
 const DEFAULT_LOCK_TTL_SECONDS = Number(process.env.ROOM_LOCK_TTL_SEC ?? 5);
 const DEFAULT_TIMELINE_LIMIT = Number(process.env.ROOM_TIMELINE_LIMIT ?? 100);
 
@@ -65,15 +72,17 @@ export class RoomManager {
 
   constructor(options: RoomManagerOptions = {}) {
     this.redis = options.redis ?? getRedisClient();
-    this.snapshotTTLSeconds = options.snapshotTTLSeconds ?? DEFAULT_SNAPSHOT_TTL_SECONDS;
-    this.lockTTLms = (options.lockTTLSeconds ?? DEFAULT_LOCK_TTL_SECONDS) * 1000;
+    this.snapshotTTLSeconds =
+      options.snapshotTTLSeconds ?? DEFAULT_SNAPSHOT_TTL_SECONDS;
+    this.lockTTLms =
+      (options.lockTTLSeconds ?? DEFAULT_LOCK_TTL_SECONDS) * 1000;
     this.timelineLimit = options.timelineLimit ?? DEFAULT_TIMELINE_LIMIT;
     this.maintenanceIntervalMs = options.maintenanceIntervalMs ?? 60_000;
     this.redlock = this.redis
       ? new Redlock([this.redis], {
           retryCount: 3,
           retryDelay: 75,
-          retryJitter: 25
+          retryJitter: 25,
         })
       : null;
 
@@ -120,13 +129,19 @@ export class RoomManager {
       return preparedSnapshot;
     } catch (error) {
       if (process.env.NODE_ENV !== 'production') {
-        console.error(`[roomManager] failed to parse snapshot for ${roomId}`, error);
+        console.error(
+          `[roomManager] failed to parse snapshot for ${roomId}`,
+          error,
+        );
       }
       return memoryEntry?.snapshot ?? null;
     }
   }
 
-  async ensureSnapshot(roomId: string, initializer: () => Promise<RoomStatePayload>): Promise<RoomSnapshot> {
+  async ensureSnapshot(
+    roomId: string,
+    initializer: () => Promise<RoomStatePayload>,
+  ): Promise<RoomSnapshot> {
     return this.withLock(roomId, async () => {
       const existing = await this.getSnapshot(roomId);
       if (existing) {
@@ -140,22 +155,28 @@ export class RoomManager {
   async saveSnapshot(
     roomId: string,
     state: RoomStatePayload,
-    options: { baseVersion?: number; ttlSeconds?: number } = {}
+    options: { baseVersion?: number; ttlSeconds?: number } = {},
   ): Promise<RoomSnapshot> {
     const ttlSeconds = options.ttlSeconds ?? this.snapshotTTLSeconds;
     const persistedAt = new Date().toISOString();
-    const baseVersion = options.baseVersion ?? (await this.getSnapshot(roomId))?.version ?? 0;
+    const baseVersion =
+      options.baseVersion ?? (await this.getSnapshot(roomId))?.version ?? 0;
     const preparedState = this.prepareState(roomId, state);
     const snapshot: RoomSnapshot = {
       state: preparedState,
       version: baseVersion + 1,
-      persistedAt
+      persistedAt,
     };
 
     this.cacheInMemory(roomId, snapshot, ttlSeconds);
 
     if (this.redis) {
-      await this.redis.set(this.snapshotKey(roomId), JSON.stringify(snapshot), 'EX', ttlSeconds);
+      await this.redis.set(
+        this.snapshotKey(roomId),
+        JSON.stringify(snapshot),
+        'EX',
+        ttlSeconds,
+      );
     }
 
     return snapshot;
@@ -186,7 +207,11 @@ export class RoomManager {
 
   async withLock<T>(roomId: string, task: () => Promise<T>): Promise<T> {
     if (this.redlock) {
-      return this.redlock.using([this.lockKey(roomId)], this.lockTTLms, async () => task());
+      return this.redlock.using(
+        [this.lockKey(roomId)],
+        this.lockTTLms,
+        async () => task(),
+      );
     }
     return this.runLocalMutex(roomId, task);
   }
@@ -195,7 +220,7 @@ export class RoomManager {
     roomId: string,
     timerId: keyof RoomTimerState | string,
     delayMs: number,
-    callback: () => Promise<void> | void
+    callback: () => Promise<void> | void,
   ): void {
     this.clearTimer(roomId, timerId);
     const startedAt = Date.now();
@@ -215,7 +240,7 @@ export class RoomManager {
       expiresAt,
       startedAt,
       timeout,
-      callback
+      callback,
     };
 
     const existing = this.timers.get(roomId) ?? new Map<string, TimerEntry>();
@@ -254,7 +279,7 @@ export class RoomManager {
     for (const entry of entries.values()) {
       const info = {
         startedAt: new Date(entry.startedAt).toISOString(),
-        expiresAt: new Date(entry.expiresAt).toISOString()
+        expiresAt: new Date(entry.expiresAt).toISOString(),
       };
 
       switch (entry.timerId) {
@@ -316,7 +341,10 @@ export class RoomManager {
     return removed;
   }
 
-  async appendTimelineEvent(roomId: string, event: RoomTimelineEvent): Promise<void> {
+  async appendTimelineEvent(
+    roomId: string,
+    event: RoomTimelineEvent,
+  ): Promise<void> {
     const current = this.timelineStore.get(roomId) ?? [];
     const nextEvents = [...current, this.cloneTimelineEvent(event)];
     const normalized = this.normalizeTimeline(nextEvents);
@@ -329,17 +357,21 @@ export class RoomManager {
 
     const memoryEntry = this.memoryStore.get(roomId);
     if (memoryEntry) {
-      const updatedTimeline = normalized.map((item) => this.cloneTimelineEvent(item));
+      const updatedTimeline = normalized.map((item) =>
+        this.cloneTimelineEvent(item),
+      );
       const lastEventId =
-        updatedTimeline.length > 0 ? updatedTimeline[updatedTimeline.length - 1].id : memoryEntry.snapshot.state.lastEventId;
+        updatedTimeline.length > 0
+          ? updatedTimeline[updatedTimeline.length - 1].id
+          : memoryEntry.snapshot.state.lastEventId;
 
       memoryEntry.snapshot = {
         ...memoryEntry.snapshot,
         state: {
           ...memoryEntry.snapshot.state,
           timeline: updatedTimeline,
-          lastEventId
-        }
+          lastEventId,
+        },
       };
 
       await this.persistSnapshotEntry(roomId, memoryEntry);
@@ -357,24 +389,34 @@ export class RoomManager {
     this.timers.delete(roomId);
   }
 
-  private cacheInMemory(roomId: string, snapshot: RoomSnapshot, ttlSeconds: number) {
+  private cacheInMemory(
+    roomId: string,
+    snapshot: RoomSnapshot,
+    ttlSeconds: number,
+  ) {
     const preparedSnapshot = this.prepareSnapshot(roomId, snapshot);
 
     this.memoryStore.set(roomId, {
       snapshot: preparedSnapshot,
-      expiresAt: Date.now() + ttlSeconds * 1000
+      expiresAt: Date.now() + ttlSeconds * 1000,
     });
   }
 
-  private prepareSnapshot(roomId: string, snapshot: RoomSnapshot): RoomSnapshot {
+  private prepareSnapshot(
+    roomId: string,
+    snapshot: RoomSnapshot,
+  ): RoomSnapshot {
     const state = this.prepareState(roomId, snapshot.state);
     return {
       ...snapshot,
-      state
+      state,
     };
   }
 
-  private prepareState(roomId: string, state: RoomStatePayload): RoomStatePayload {
+  private prepareState(
+    roomId: string,
+    state: RoomStatePayload,
+  ): RoomStatePayload {
     this.syncSpectatorsFromState(roomId, state);
 
     const normalizedTimeline = this.normalizeTimeline(state.timeline ?? []);
@@ -385,14 +427,19 @@ export class RoomManager {
       this.timelineStore.set(roomId, normalizedTimeline);
     }
 
-    const timelineForState = normalizedTimeline.map((event) => this.cloneTimelineEvent(event));
-    const lastEventId = timelineForState.length > 0 ? timelineForState[timelineForState.length - 1].id : state.lastEventId;
+    const timelineForState = normalizedTimeline.map((event) =>
+      this.cloneTimelineEvent(event),
+    );
+    const lastEventId =
+      timelineForState.length > 0
+        ? timelineForState[timelineForState.length - 1].id
+        : state.lastEventId;
 
     const spectators = this.getSpectators(roomId);
     const roomState = state.room
       ? {
           ...state.room,
-          spectators
+          spectators,
         }
       : state.room;
 
@@ -400,11 +447,13 @@ export class RoomManager {
       ...state,
       room: roomState,
       timeline: timelineForState,
-      lastEventId
+      lastEventId,
     };
   }
 
-  private normalizeTimeline(events: RoomTimelineEvent[] = []): RoomTimelineEvent[] {
+  private normalizeTimeline(
+    events: RoomTimelineEvent[] = [],
+  ): RoomTimelineEvent[] {
     if (!events || events.length === 0) {
       return [];
     }
@@ -415,11 +464,13 @@ export class RoomManager {
 
   private cloneTimelineEvent(event: RoomTimelineEvent): RoomTimelineEvent {
     const payload =
-      typeof event.payload === 'object' && event.payload !== null ? { ...event.payload } : event.payload;
+      typeof event.payload === 'object' && event.payload !== null
+        ? { ...event.payload }
+        : event.payload;
 
     return {
       ...event,
-      payload
+      payload,
     };
   }
 
@@ -436,20 +487,23 @@ export class RoomManager {
           ...currentState,
           room: {
             ...currentState.room,
-            spectators
-          }
+            spectators,
+          },
         }
       : currentState;
 
     entry.snapshot = {
       ...entry.snapshot,
-      state: nextState
+      state: nextState,
     };
 
     void this.persistSnapshotEntry(roomId, entry);
   }
 
-  private syncSpectatorsFromState(roomId: string, state: RoomStatePayload): void {
+  private syncSpectatorsFromState(
+    roomId: string,
+    state: RoomStatePayload,
+  ): void {
     const incoming = state.room?.spectators;
     if (!Array.isArray(incoming)) {
       return;
@@ -473,7 +527,10 @@ export class RoomManager {
     }
   }
 
-  private async persistSnapshotEntry(roomId: string, entry: MemoryEntry): Promise<void> {
+  private async persistSnapshotEntry(
+    roomId: string,
+    entry: MemoryEntry,
+  ): Promise<void> {
     if (!this.redis) {
       return;
     }
@@ -484,10 +541,18 @@ export class RoomManager {
     }
 
     const ttlSeconds = Math.max(1, Math.ceil(remainingMs / 1000));
-    await this.redis.set(this.snapshotKey(roomId), JSON.stringify(entry.snapshot), 'EX', ttlSeconds);
+    await this.redis.set(
+      this.snapshotKey(roomId),
+      JSON.stringify(entry.snapshot),
+      'EX',
+      ttlSeconds,
+    );
   }
 
-  private async runLocalMutex<T>(roomId: string, task: () => Promise<T>): Promise<T> {
+  private async runLocalMutex<T>(
+    roomId: string,
+    task: () => Promise<T>,
+  ): Promise<T> {
     const previous = this.localLocks.get(roomId) ?? Promise.resolve();
     let release!: () => void;
 
@@ -495,7 +560,7 @@ export class RoomManager {
       () =>
         new Promise<void>((resolve) => {
           release = () => resolve();
-        })
+        }),
     );
 
     this.localLocks.set(roomId, current);

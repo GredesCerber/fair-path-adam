@@ -22,7 +22,7 @@ export class Board {
 
     return {
       ...player,
-      position: nextPosition
+      position: nextPosition,
     };
   }
 

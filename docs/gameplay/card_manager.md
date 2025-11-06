@@ -9,6 +9,7 @@
 ### Backend API
 
 #### Маршруты
+
 - `GET /api/cards` — получение списка карточек с фильтрацией по локали и категории
 - `GET /api/cards/:cardId` — получение конкретной карточки
 - `POST /api/cards` — создание новой карточки (требуется админ-доступ)
@@ -19,20 +20,20 @@
 
 ```typescript
 {
-  id: string;                   // Уникальный идентификатор
-  title: string;                // Заголовок карточки
-  body: string;                 // Описание ситуации
-  locale: string;               // Локаль (ru, kz)
-  category: string;             // Категория (HONESTY, FAIRNESS, RESPONSIBILITY)
-  difficulty: number;           // Уровень сложности (1-5)
-  tags: string;                 // Теги через запятую
-  pluginKey: string | null;     // Ключ плагина (опционально)
-  impactHonesty: number;        // Влияние на честность (0-10)
-  impactFairness: number;       // Влияние на справедливость (0-10)
+  id: string; // Уникальный идентификатор
+  title: string; // Заголовок карточки
+  body: string; // Описание ситуации
+  locale: string; // Локаль (ru, kz)
+  category: string; // Категория (HONESTY, FAIRNESS, RESPONSIBILITY)
+  difficulty: number; // Уровень сложности (1-5)
+  tags: string; // Теги через запятую
+  pluginKey: string | null; // Ключ плагина (опционально)
+  impactHonesty: number; // Влияние на честность (0-10)
+  impactFairness: number; // Влияние на справедливость (0-10)
   impactResponsibility: number; // Влияние на ответственность (0-10)
-  imageUrl: string | null;      // URL изображения карточки
-  payload: object;              // Дополнительные данные (guidance, followUpQuestions)
-  createdAt: string;            // Дата создания
+  imageUrl: string | null; // URL изображения карточки
+  payload: object; // Дополнительные данные (guidance, followUpQuestions)
+  createdAt: string; // Дата создания
 }
 ```
 
@@ -41,6 +42,7 @@
 Админ-интерфейс доступен по адресу `/admin/cards` (требуется авторизация).
 
 #### Основные функции:
+
 1. **Создание карточек** — форма с полями для всех атрибутов карточки
 2. **Редактирование** — возможность обновить существующую карточку
 3. **Удаление** — удаление карточек с подтверждением
@@ -50,6 +52,7 @@
 #### Локализация
 
 Интерфейс полностью локализован на русский и казахский языки:
+
 - `apps/frontend/public/locales/ru/common.json` — русские переводы
 - `apps/frontend/public/locales/kz/common.json` — казахские переводы
 
@@ -60,6 +63,7 @@
 ### Для администраторов
 
 1. Настройте админ-доступ через переменную окружения `ADMIN_EMAILS` в `.env`:
+
    ```
    ADMIN_EMAILS=admin@example.com,manager@example.com
    ```
@@ -98,6 +102,7 @@
 ```
 
 Затем выполните:
+
 ```bash
 pnpm db:seed
 ```
@@ -105,6 +110,7 @@ pnpm db:seed
 #### Обновление схемы БД
 
 После изменений в `prisma/schema.prisma`:
+
 ```bash
 pnpm -w prisma db push
 ```

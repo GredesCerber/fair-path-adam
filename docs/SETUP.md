@@ -24,6 +24,7 @@ pnpm run dev:all
 ```
 
 The `dev:all` command will:
+
 1. Build all shared packages (`@fairpath/shared`, `@fairpath/game-engine`, etc.)
 2. Start the backend server on http://localhost:4000
 3. Start the frontend server on http://localhost:3000
@@ -32,13 +33,16 @@ The `dev:all` command will:
 ## What Happens Under the Hood
 
 ### First-time Build
+
 On the first run, `pnpm run dev:all` executes:
+
 1. `build:packages` - Compiles all TypeScript packages in `packages/*` to emit `dist/` folders
 2. `turbo run dev --parallel` - Starts all dev servers and watchers simultaneously
 
 This ensures the backend doesn't fail with "Cannot find module" errors when importing shared packages.
 
 ### Subsequent Runs
+
 Turbo caches the build outputs, so subsequent runs are much faster (typically < 100ms to restore from cache).
 
 ## Database Setup (Optional)
@@ -120,6 +124,7 @@ FairPathAdam/
 ### "Cannot find module" errors on backend start
 
 This happens when shared packages haven't been built yet. Solution:
+
 ```pwsh
 pnpm run build:packages
 ```
@@ -129,6 +134,7 @@ Then restart the backend. The `dev:all` command handles this automatically.
 ### Port already in use
 
 If ports 3000 or 4000 are occupied:
+
 ```pwsh
 # Find and kill processes using the ports (PowerShell)
 Get-Process -Id (Get-NetTCPConnection -LocalPort 3000,4000).OwningProcess | Stop-Process
@@ -141,6 +147,7 @@ Get-Process -Id (Get-NetTCPConnection -LocalPort 3000,4000).OwningProcess | Stop
 ### HMR / hot-update 404s in Next.js
 
 This is occasionally harmless. If it persists:
+
 ```pwsh
 # Clear Next.js cache
 Remove-Item -Recurse -Force apps/frontend/.next
@@ -150,6 +157,7 @@ pnpm --filter frontend dev
 ### Turbo cache issues
 
 If builds seem stale:
+
 ```pwsh
 # Clear Turbo cache
 Remove-Item -Recurse -Force .turbo

@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import { useTranslation } from 'next-i18next';
 
-const BACKEND_BASE = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
+const BACKEND_BASE =
+  process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
 
 interface CardTranslation {
   id?: string;
@@ -72,7 +73,9 @@ export default function AdminCards() {
     },
   });
 
-  const [formData, setFormData] = useState<CardFormData>(() => createInitialFormData());
+  const [formData, setFormData] = useState<CardFormData>(() =>
+    createInitialFormData(),
+  );
 
   function resetFormState() {
     setFormData(createInitialFormData());
@@ -103,21 +106,29 @@ export default function AdminCards() {
 
       const data = await res.json();
       // Normalize server response so UI always renders DB-backed values in consistent shapes.
-      const normalizedCards: Card[] = (data.cards || []).map((raw: Partial<Card>) => {
-        const rawTags = raw?.tags as unknown;
-        const tags: string[] = Array.isArray(rawTags)
-          ? rawTags.filter((tag): tag is string => typeof tag === 'string')
-          : typeof rawTags === 'string'
-            ? rawTags.split(',').map((tag) => tag.trim()).filter(Boolean)
-            : [];
+      const normalizedCards: Card[] = (data.cards || []).map(
+        (raw: Partial<Card>) => {
+          const rawTags = raw?.tags as unknown;
+          const tags: string[] = Array.isArray(rawTags)
+            ? rawTags.filter((tag): tag is string => typeof tag === 'string')
+            : typeof rawTags === 'string'
+              ? rawTags
+                  .split(',')
+                  .map((tag) => tag.trim())
+                  .filter(Boolean)
+              : [];
 
-        return {
-          ...raw,
-          tags,
-          payload: (raw?.payload as Record<string, unknown> | undefined) ?? {},
-          translations: Array.isArray(raw?.translations) ? raw.translations : [],
-        } as Card;
-      });
+          return {
+            ...raw,
+            tags,
+            payload:
+              (raw?.payload as Record<string, unknown> | undefined) ?? {},
+            translations: Array.isArray(raw?.translations)
+              ? raw.translations
+              : [],
+          } as Card;
+        },
+      );
       setCards(normalizedCards);
     } catch (err) {
       console.error('Failed to load cards:', err);
@@ -189,7 +200,9 @@ export default function AdminCards() {
 
       if (!res.ok) {
         const errData = await res.json();
-        throw new Error(errData.error || (editingCard ? 'update_failed' : 'create_failed'));
+        throw new Error(
+          errData.error || (editingCard ? 'update_failed' : 'create_failed'),
+        );
       }
 
       const successMsg = editingCard
@@ -237,14 +250,14 @@ export default function AdminCards() {
       setError(
         t('admin.cards.messages.deleteError', {
           message: err instanceof Error ? err.message : String(err),
-        })
+        }),
       );
     }
   }
 
   function handleEdit(card: Card) {
     setEditingCard(card);
-    
+
     const ruTranslation = card.translations?.find((t) => t.locale === 'ru');
     const kzTranslation = card.translations?.find((t) => t.locale === 'kz');
 
@@ -319,7 +332,9 @@ export default function AdminCards() {
       <section className={`${panelClass} space-y-4`}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-2">
-            <h1 className="text-3xl font-semibold text-white">{t('admin.cards.title')}</h1>
+            <h1 className="text-3xl font-semibold text-white">
+              {t('admin.cards.title')}
+            </h1>
             <p className={subtleText}>{t('admin.cards.subtitle')}</p>
           </div>
           <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center sm:justify-end">
@@ -332,16 +347,25 @@ export default function AdminCards() {
               className={`${selectClass} min-w-[200px]`}
             >
               <option value="">
-                {t('admin.cards.list.filter.all')} ({t('admin.cards.form.category')})
+                {t('admin.cards.list.filter.all')} (
+                {t('admin.cards.form.category')})
               </option>
-              <option value="HONESTY">{t('admin.cards.categories.HONESTY')}</option>
-              <option value="FAIRNESS">{t('admin.cards.categories.FAIRNESS')}</option>
-              <option value="RESPONSIBILITY">{t('admin.cards.categories.RESPONSIBILITY')}</option>
+              <option value="HONESTY">
+                {t('admin.cards.categories.HONESTY')}
+              </option>
+              <option value="FAIRNESS">
+                {t('admin.cards.categories.FAIRNESS')}
+              </option>
+              <option value="RESPONSIBILITY">
+                {t('admin.cards.categories.RESPONSIBILITY')}
+              </option>
             </select>
           </div>
         </div>
 
-        {successMessage ? <div className={successBanner}>{successMessage}</div> : null}
+        {successMessage ? (
+          <div className={successBanner}>{successMessage}</div>
+        ) : null}
         {error ? <div className={errorBanner}>{error}</div> : null}
       </section>
 
@@ -366,7 +390,9 @@ export default function AdminCards() {
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h2 className="text-xl font-semibold text-white">
-                    {editingCard ? t('admin.cards.form.update') : t('admin.cards.form.submit')}
+                    {editingCard
+                      ? t('admin.cards.form.update')
+                      : t('admin.cards.form.submit')}
                   </h2>
                 </div>
                 {editingCard ? (
@@ -380,13 +406,18 @@ export default function AdminCards() {
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div className="space-y-2">
                     <label className="text-sm font-medium text-slate-200">
-                      Card Key * <span className="text-xs text-slate-400">(unique identifier)</span>
+                      Card Key *{' '}
+                      <span className="text-xs text-slate-400">
+                        (unique identifier)
+                      </span>
                     </label>
                     <input
                       type="text"
                       required
                       value={formData.key}
-                      onChange={(event) => setFormData({ ...formData, key: event.target.value })}
+                      onChange={(event) =>
+                        setFormData({ ...formData, key: event.target.value })
+                      }
                       className={inputClass}
                       placeholder="e.g. honesty-example-1"
                     />
@@ -397,11 +428,20 @@ export default function AdminCards() {
                     </label>
                     <select
                       value={formData.category}
-                      onChange={(event) => setFormData({ ...formData, category: event.target.value })}
+                      onChange={(event) =>
+                        setFormData({
+                          ...formData,
+                          category: event.target.value,
+                        })
+                      }
                       className={selectClass}
                     >
-                      <option value="HONESTY">{t('admin.cards.categories.HONESTY')}</option>
-                      <option value="FAIRNESS">{t('admin.cards.categories.FAIRNESS')}</option>
+                      <option value="HONESTY">
+                        {t('admin.cards.categories.HONESTY')}
+                      </option>
+                      <option value="FAIRNESS">
+                        {t('admin.cards.categories.FAIRNESS')}
+                      </option>
                       <option value="RESPONSIBILITY">
                         {t('admin.cards.categories.RESPONSIBILITY')}
                       </option>
@@ -417,7 +457,10 @@ export default function AdminCards() {
                       max="5"
                       value={formData.difficulty}
                       onChange={(event) =>
-                        setFormData({ ...formData, difficulty: parseInt(event.target.value, 10) })
+                        setFormData({
+                          ...formData,
+                          difficulty: parseInt(event.target.value, 10),
+                        })
                       }
                       className={inputClass}
                     />
@@ -441,7 +484,10 @@ export default function AdminCards() {
                           ...formData,
                           translations: {
                             ...formData.translations,
-                            ru: { ...formData.translations.ru, title: event.target.value },
+                            ru: {
+                              ...formData.translations.ru,
+                              title: event.target.value,
+                            },
                           },
                         })
                       }
@@ -460,7 +506,10 @@ export default function AdminCards() {
                           ...formData,
                           translations: {
                             ...formData.translations,
-                            ru: { ...formData.translations.ru, body: event.target.value },
+                            ru: {
+                              ...formData.translations.ru,
+                              body: event.target.value,
+                            },
                           },
                         })
                       }
@@ -486,7 +535,10 @@ export default function AdminCards() {
                           ...formData,
                           translations: {
                             ...formData.translations,
-                            kz: { ...formData.translations.kz, title: event.target.value },
+                            kz: {
+                              ...formData.translations.kz,
+                              title: event.target.value,
+                            },
                           },
                         })
                       }
@@ -505,7 +557,10 @@ export default function AdminCards() {
                           ...formData,
                           translations: {
                             ...formData.translations,
-                            kz: { ...formData.translations.kz, body: event.target.value },
+                            kz: {
+                              ...formData.translations.kz,
+                              body: event.target.value,
+                            },
                           },
                         })
                       }
@@ -522,7 +577,10 @@ export default function AdminCards() {
                     type="url"
                     value={formData.imageUrl ?? ''}
                     onChange={(event) =>
-                      setFormData({ ...formData, imageUrl: event.target.value || null })
+                      setFormData({
+                        ...formData,
+                        imageUrl: event.target.value || null,
+                      })
                     }
                     placeholder={t('admin.cards.form.imageUrlPlaceholder')}
                     className={inputClass}
@@ -536,7 +594,9 @@ export default function AdminCards() {
                   <input
                     type="text"
                     value={formData.tags}
-                    onChange={(event) => setFormData({ ...formData, tags: event.target.value })}
+                    onChange={(event) =>
+                      setFormData({ ...formData, tags: event.target.value })
+                    }
                     className={inputClass}
                     placeholder="e.g. school, teamwork"
                   />
@@ -591,7 +651,10 @@ export default function AdminCards() {
                       onChange={(event) =>
                         setFormData({
                           ...formData,
-                          impactResponsibility: parseInt(event.target.value, 10),
+                          impactResponsibility: parseInt(
+                            event.target.value,
+                            10,
+                          ),
                         })
                       }
                       className={inputClass}
@@ -601,9 +664,15 @@ export default function AdminCards() {
 
                 <div className="flex flex-wrap gap-3">
                   <button type="submit" className={primaryButton}>
-                    {editingCard ? t('admin.cards.form.update') : t('admin.cards.form.submit')}
+                    {editingCard
+                      ? t('admin.cards.form.update')
+                      : t('admin.cards.form.submit')}
                   </button>
-                  <button type="button" onClick={closeModal} className={secondaryButton}>
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    className={secondaryButton}
+                  >
                     {t('admin.cards.form.cancel')}
                   </button>
                 </div>
@@ -615,7 +684,9 @@ export default function AdminCards() {
 
       <section className={panelClass}>
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xl font-semibold text-white">{t('admin.cards.list.title')}</h2>
+          <h2 className="text-xl font-semibold text-white">
+            {t('admin.cards.list.title')}
+          </h2>
           <span className="text-xs uppercase tracking-wide text-slate-400">
             {filteredCards.length} / {cards.length}
           </span>
@@ -657,18 +728,24 @@ export default function AdminCards() {
                       <span className={chipClass}>
                         {t('admin.cards.form.difficulty')}: {card.difficulty}
                       </span>
-                      <span className="text-xs text-slate-400">({card.key})</span>
+                      <span className="text-xs text-slate-400">
+                        ({card.key})
+                      </span>
                     </div>
 
                     <div className="space-y-2">
                       <div className="rounded-lg border border-sky-500/20 bg-sky-500/5 p-3">
-                        <p className="text-xs font-semibold text-sky-300 mb-1">🇷🇺 RU:</p>
+                        <p className="text-xs font-semibold text-sky-300 mb-1">
+                          🇷🇺 RU:
+                        </p>
                         <p className="text-sm leading-relaxed text-slate-200">
                           {getCardBody(card, 'ru')}
                         </p>
                       </div>
                       <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3">
-                        <p className="text-xs font-semibold text-emerald-300 mb-1">🇰🇿 KZ:</p>
+                        <p className="text-xs font-semibold text-emerald-300 mb-1">
+                          🇰🇿 KZ:
+                        </p>
                         <p className="text-sm leading-relaxed text-slate-200">
                           {getCardBody(card, 'kz')}
                         </p>
@@ -690,33 +767,47 @@ export default function AdminCards() {
                         <dt className="uppercase tracking-wide text-slate-500">
                           {t('admin.cards.form.impact.honesty')}
                         </dt>
-                        <dd className="text-sm text-slate-100">{card.impactHonesty}</dd>
+                        <dd className="text-sm text-slate-100">
+                          {card.impactHonesty}
+                        </dd>
                       </div>
                       <div>
                         <dt className="uppercase tracking-wide text-slate-500">
                           {t('admin.cards.form.impact.fairness')}
                         </dt>
-                        <dd className="text-sm text-slate-100">{card.impactFairness}</dd>
+                        <dd className="text-sm text-slate-100">
+                          {card.impactFairness}
+                        </dd>
                       </div>
                       <div>
                         <dt className="uppercase tracking-wide text-slate-500">
                           {t('admin.cards.form.impact.responsibility')}
                         </dt>
-                        <dd className="text-sm text-slate-100">{card.impactResponsibility}</dd>
+                        <dd className="text-sm text-slate-100">
+                          {card.impactResponsibility}
+                        </dd>
                       </div>
                     </dl>
                     {card.tags && card.tags.length > 0 ? (
                       <p className="text-xs uppercase tracking-wide text-slate-400">
                         {t('admin.cards.form.tags')}:{' '}
-                        {Array.isArray(card.tags) ? card.tags.join(', ') : card.tags}
+                        {Array.isArray(card.tags)
+                          ? card.tags.join(', ')
+                          : card.tags}
                       </p>
                     ) : null}
                   </div>
                   <div className="flex gap-2 sm:flex-col">
-                    <button onClick={() => handleEdit(card)} className={warningButton}>
+                    <button
+                      onClick={() => handleEdit(card)}
+                      className={warningButton}
+                    >
                       {t('admin.cards.actions.edit')}
                     </button>
-                    <button onClick={() => handleDelete(card.id)} className={dangerButton}>
+                    <button
+                      onClick={() => handleDelete(card.id)}
+                      className={dangerButton}
+                    >
                       {t('admin.cards.actions.delete')}
                     </button>
                   </div>

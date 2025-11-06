@@ -22,4 +22,7 @@ function FairPathApp({ Component, pageProps }: AppProps) {
 }
 
 // Explicitly cast to UserConfig so Turborepo-based builds hydrate the shared i18n instance.
-export default appWithTranslation(FairPathApp, nextI18NextConfig as unknown as UserConfig);
+export default appWithTranslation(
+  FairPathApp,
+  nextI18NextConfig as unknown as UserConfig,
+);

@@ -5,7 +5,10 @@ import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 
 export default function Home() {
   const { t } = useTranslation('common');
-  const faqItems = t('home.faq.items', { returnObjects: true }) as { question: string; answer: string }[];
+  const faqItems = t('home.faq.items', { returnObjects: true }) as {
+    question: string;
+    answer: string;
+  }[];
 
   return (
     <>
@@ -26,7 +29,9 @@ export default function Home() {
           <h1 className="text-3xl font-bold leading-tight tracking-tight sm:text-5xl">
             {t('home.title')}
           </h1>
-          <p className="max-w-3xl text-md text-slate-200 sm:text-lg">{t('home.description')}</p>
+          <p className="max-w-3xl text-md text-slate-200 sm:text-lg">
+            {t('home.description')}
+          </p>
 
           <div className="mt-4 flex gap-4">
             <Link
@@ -63,10 +68,15 @@ export default function Home() {
 
         {/* FAQ */}
         <section className="mx-auto mt-12 max-w-4xl px-4">
-          <h2 className="mb-4 text-center text-2xl font-semibold sm:text-3xl">{t('home.faq.title')}</h2>
+          <h2 className="mb-4 text-center text-2xl font-semibold sm:text-3xl">
+            {t('home.faq.title')}
+          </h2>
           <div className="space-y-3">
             {faqItems.map((item, idx) => (
-              <details key={idx} className="group rounded-lg border border-slate-700 bg-slate-900/70 p-4">
+              <details
+                key={idx}
+                className="group rounded-lg border border-slate-700 bg-slate-900/70 p-4"
+              >
                 <summary className="cursor-pointer text-left text-sm font-semibold text-slate-100 marker:text-primary">
                   {item.question}
                 </summary>
@@ -93,7 +103,7 @@ export default function Home() {
 export async function getStaticProps({ locale = 'ru' }) {
   return {
     props: {
-      ...(await serverSideTranslations(locale, ['common']))
-    }
+      ...(await serverSideTranslations(locale, ['common'])),
+    },
   };
 }

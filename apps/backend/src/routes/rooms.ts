@@ -1,5 +1,10 @@
 import { Router } from 'express';
-import type { RoundPhase, RoundVoteAllocations, RoundVoteValue, RoomConfigPatch } from '@fairpath/shared';
+import type {
+  RoundPhase,
+  RoundVoteAllocations,
+  RoundVoteValue,
+  RoomConfigPatch,
+} from '@fairpath/shared';
 import { requireAuth } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
 import {
@@ -26,7 +31,7 @@ import {
   submitAnswer as submitRoundAnswer,
   submitVote as submitRoundVote,
   advanceRoundPhase as advanceRoundPhaseSession,
-  getRoundState as getRoundSessionState
+  getRoundState as getRoundSessionState,
 } from '../services/roundSessionService';
 import snapshotsRouter from './snapshots';
 
@@ -67,7 +72,9 @@ router.get('/:roomId/state', requireAuth, async (req, res, next) => {
 
 router.post('/', requireAuth, async (req, res, next) => {
   try {
-    const { name, config } = req.body as Partial<CreateRoomInput> & { config?: RoomConfigPatch };
+    const { name, config } = req.body as Partial<CreateRoomInput> & {
+      config?: RoomConfigPatch;
+    };
 
     if (!name) {
       return res.status(400).json({ error: 'name required' });
@@ -87,7 +94,8 @@ router.post('/', requireAuth, async (req, res, next) => {
 
 router.post('/:roomId/join', requireAuth, async (req, res, next) => {
   try {
-    const { code, displayName, password, role } = req.body as Partial<JoinRoomInput>;
+    const { code, displayName, password, role } =
+      req.body as Partial<JoinRoomInput>;
 
     if (!req.params.roomId && !code) {
       return res.status(400).json({ error: 'room identifier required' });
@@ -113,7 +121,10 @@ router.post('/:roomId/join', requireAuth, async (req, res, next) => {
 
 router.post('/:roomId/leave', requireAuth, async (req, res, next) => {
   try {
-    const result = await leaveRoom({ roomId: req.params.roomId, userId: req.user!.id });
+    const result = await leaveRoom({
+      roomId: req.params.roomId,
+      userId: req.user!.id,
+    });
     res.status(200).json({ room: result.room, deleted: result.deleted });
   } catch (error) {
     next(error);
@@ -122,7 +133,10 @@ router.post('/:roomId/leave', requireAuth, async (req, res, next) => {
 
 router.delete('/:roomId', requireAuth, async (req, res, next) => {
   try {
-    const deleted = await deleteRoom({ roomId: req.params.roomId, userId: req.user!.id });
+    const deleted = await deleteRoom({
+      roomId: req.params.roomId,
+      userId: req.user!.id,
+    });
     res.status(200).json({ deleted });
   } catch (error: any) {
     if (typeof error.statusCode === 'number') {
@@ -139,7 +153,11 @@ router.post('/:roomId/ready', requireAuth, async (req, res, next) => {
       return res.status(400).json({ error: 'ready flag required' });
     }
 
-    const room = await toggleReady({ roomId: req.params.roomId, userId: req.user!.id, ready });
+    const room = await toggleReady({
+      roomId: req.params.roomId,
+      userId: req.user!.id,
+      ready,
+    });
     res.status(200).json({ room });
   } catch (error: any) {
     if (typeof error.statusCode === 'number') {
@@ -151,8 +169,13 @@ router.post('/:roomId/ready', requireAuth, async (req, res, next) => {
 
 router.post('/:roomId/start', requireAuth, async (req, res, next) => {
   try {
-    const room = await startRoom({ roomId: req.params.roomId, userId: req.user!.id });
-    const { getRoundState: getRoundSessionState } = await import('../services/roundSessionService');
+    const room = await startRoom({
+      roomId: req.params.roomId,
+      userId: req.user!.id,
+    });
+    const { getRoundState: getRoundSessionState } = await import(
+      '../services/roundSessionService'
+    );
     const round = getRoundSessionState(req.params.roomId);
     res.status(200).json({ room, round });
   } catch (error: any) {
@@ -165,7 +188,10 @@ router.post('/:roomId/start', requireAuth, async (req, res, next) => {
 
 router.post('/:roomId/end', requireAuth, async (req, res, next) => {
   try {
-    const room = await endRound({ roomId: req.params.roomId, userId: req.user!.id });
+    const room = await endRound({
+      roomId: req.params.roomId,
+      userId: req.user!.id,
+    });
     res.status(200).json({ room });
   } catch (error: any) {
     if (typeof error.statusCode === 'number') {
@@ -177,7 +203,10 @@ router.post('/:roomId/end', requireAuth, async (req, res, next) => {
 
 router.post('/:roomId/pause', requireAuth, async (req, res, next) => {
   try {
-    const room = await pauseRoom({ roomId: req.params.roomId, userId: req.user!.id });
+    const room = await pauseRoom({
+      roomId: req.params.roomId,
+      userId: req.user!.id,
+    });
     res.status(200).json({ room });
   } catch (error: any) {
     if (typeof error.statusCode === 'number') {
@@ -189,7 +218,10 @@ router.post('/:roomId/pause', requireAuth, async (req, res, next) => {
 
 router.post('/:roomId/resume', requireAuth, async (req, res, next) => {
   try {
-    const room = await resumeRoom({ roomId: req.params.roomId, userId: req.user!.id });
+    const room = await resumeRoom({
+      roomId: req.params.roomId,
+      userId: req.user!.id,
+    });
     res.status(200).json({ room });
   } catch (error: any) {
     if (typeof error.statusCode === 'number') {
@@ -202,7 +234,11 @@ router.post('/:roomId/resume', requireAuth, async (req, res, next) => {
 router.post('/:roomId/config', requireAuth, async (req, res, next) => {
   try {
     const patch = req.body as RoomConfigPatch;
-    const room = await updateRoomConfig({ roomId: req.params.roomId, userId: req.user!.id, patch });
+    const room = await updateRoomConfig({
+      roomId: req.params.roomId,
+      userId: req.user!.id,
+      patch,
+    });
     res.status(200).json({ room });
   } catch (error: any) {
     if (typeof error.statusCode === 'number') {
@@ -227,7 +263,10 @@ router.post('/:roomId/round/ensure', requireAuth, async (req, res, next) => {
 
 router.post('/:roomId/round/answer', requireAuth, async (req, res, next) => {
   try {
-    const { text, attachments } = req.body as { text?: string; attachments?: string[] };
+    const { text, attachments } = req.body as {
+      text?: string;
+      attachments?: string[];
+    };
     if (typeof text !== 'string' || text.trim().length === 0) {
       return res.status(400).json({ error: 'text_required' });
     }
@@ -239,7 +278,7 @@ router.post('/:roomId/round/answer', requireAuth, async (req, res, next) => {
       roundId: round.roundId,
       playerId: player.id,
       text,
-      attachments
+      attachments,
     });
 
     const updatedRound = getRoundSessionState(req.params.roomId) ?? round;
@@ -271,7 +310,9 @@ router.post('/:roomId/round/vote', requireAuth, async (req, res, next) => {
     }
 
     const player = await requireRoomPlayer(req.params.roomId, req.user!.id);
-    const round = getRoundSessionState(req.params.roomId) ?? (await ensureRoundSession(req.params.roomId));
+    const round =
+      getRoundSessionState(req.params.roomId) ??
+      (await ensureRoundSession(req.params.roomId));
 
     const { update, automation } = submitRoundVote(req.params.roomId, {
       roomId: req.params.roomId,
@@ -281,7 +322,7 @@ router.post('/:roomId/round/vote', requireAuth, async (req, res, next) => {
       value,
       comment: typeof comment === 'string' ? comment : null,
       weight,
-      allocations
+      allocations,
     });
 
     const updatedRound = getRoundSessionState(req.params.roomId) ?? round;
@@ -307,22 +348,33 @@ router.post('/:roomId/round/phase', requireAuth, async (req, res, next) => {
     }
 
     await requireRoomHost(req.params.roomId, req.user!.id);
-    const round = getRoundSessionState(req.params.roomId) ?? (await ensureRoundSession(req.params.roomId));
+    const round =
+      getRoundSessionState(req.params.roomId) ??
+      (await ensureRoundSession(req.params.roomId));
 
     const result = advanceRoundPhaseSession(req.params.roomId, {
       roomId: req.params.roomId,
       roundId: round.roundId,
       targetPhase,
       reason: typeof reason === 'string' ? reason : null,
-      force: Boolean(force)
+      force: Boolean(force),
     });
 
-    await syncRoomRoundPhase(req.params.roomId, result.state, result.phase.reason ?? null);
+    await syncRoomRoundPhase(
+      req.params.roomId,
+      result.state,
+      result.phase.reason ?? null,
+    );
     if (result.summary) {
-      await applyRoundOutcome(req.params.roomId, result.summary, result.results ?? null);
+      await applyRoundOutcome(
+        req.params.roomId,
+        result.summary,
+        result.results ?? null,
+      );
     }
 
-    const updatedRound = getRoundSessionState(req.params.roomId) ?? result.state;
+    const updatedRound =
+      getRoundSessionState(req.params.roomId) ?? result.state;
     const roomState = await getRoomState(req.params.roomId);
 
     res.status(200).json({
@@ -331,7 +383,7 @@ router.post('/:roomId/round/phase', requireAuth, async (req, res, next) => {
       results: result.results ?? null,
       automation: result.automation,
       round: updatedRound,
-      room: roomState
+      room: roomState,
     });
   } catch (error: any) {
     if (typeof error.statusCode === 'number') {
@@ -346,7 +398,10 @@ router.use('/:roomId/snapshots', snapshotsRouter);
 export default router;
 
 async function requireRoomHost(roomId: string, userId: string) {
-  const room = await prisma.room.findUnique({ where: { id: roomId }, select: { id: true, hostId: true } });
+  const room = await prisma.room.findUnique({
+    where: { id: roomId },
+    select: { id: true, hostId: true },
+  });
   if (!room) {
     throw httpError('room_not_found', 404);
   }

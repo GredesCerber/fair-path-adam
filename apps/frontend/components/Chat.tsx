@@ -34,7 +34,7 @@ export const Chat = ({ roomId }: ChatProps) => {
     const message: Message = {
       id: crypto.randomUUID(),
       author: t('chat.you'),
-      text: draft
+      text: draft,
     };
 
     setMessages((prev) => [...prev, message]);
@@ -59,7 +59,10 @@ export const Chat = ({ roomId }: ChatProps) => {
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />
-        <button className="rounded bg-primary px-3 py-2 text-sm font-semibold" onClick={sendMessage}>
+        <button
+          className="rounded bg-primary px-3 py-2 text-sm font-semibold"
+          onClick={sendMessage}
+        >
           {t('chat.send')}
         </button>
       </div>

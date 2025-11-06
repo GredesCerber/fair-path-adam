@@ -11,7 +11,7 @@ import type {
   RoomTimelineEvent,
   RoundAppeal,
   RoundAssignmentsPayload,
-  RoundState
+  RoundState,
 } from '@fairpath/shared';
 import { GameView } from '../GameView';
 
@@ -22,23 +22,26 @@ jest.mock('next-i18next', () => ({
         return `${key}:${options.name}`;
       }
       return key;
-    }
-  })
+    },
+  }),
 }));
 
 jest.mock('@fairpath/ui', () => ({
-  Button: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
+  Button: ({
+    children,
+    ...props
+  }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
     <button type="button" {...props}>
       {children}
     </button>
   ),
   Card: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
     <div {...props}>{children}</div>
-  )
+  ),
 }));
 
 jest.mock('../TimelinePanel', () => ({
-  TimelinePanel: () => null
+  TimelinePanel: () => null,
 }));
 
 function buildRound(overrides: Partial<RoundState> = {}): RoundState {
@@ -56,12 +59,30 @@ function buildRound(overrides: Partial<RoundState> = {}): RoundState {
       prompt: 'Prompt',
       category: 'HONESTY',
       difficulty: 'EASY',
-      locale: 'ru'
+      locale: 'ru',
     },
     participants: [
-      { playerId: 'player-host', displayName: 'Host', isHost: true, avatarUrl: null, order: 0 },
-      { playerId: 'player-1', displayName: 'Player 1', isHost: false, avatarUrl: null, order: 1 },
-      { playerId: 'player-2', displayName: 'Player 2', isHost: false, avatarUrl: null, order: 2 }
+      {
+        playerId: 'player-host',
+        displayName: 'Host',
+        isHost: true,
+        avatarUrl: null,
+        order: 0,
+      },
+      {
+        playerId: 'player-1',
+        displayName: 'Player 1',
+        isHost: false,
+        avatarUrl: null,
+        order: 1,
+      },
+      {
+        playerId: 'player-2',
+        displayName: 'Player 2',
+        isHost: false,
+        avatarUrl: null,
+        order: 2,
+      },
     ],
     phase: 'SCORING',
     phaseStartedAt: now,
@@ -76,8 +97,8 @@ function buildRound(overrides: Partial<RoundState> = {}): RoundState {
         minimumVotesToScore: 1,
         allowNegativeScores: false,
         voteWeights: { approve: 1, neutral: 0, reject: -1 },
-        virtueWeights: { honesty: 1, fairness: 1, responsibility: 1 }
-      }
+        virtueWeights: { honesty: 1, fairness: 1, responsibility: 1 },
+      },
     },
     answers: [
       {
@@ -86,8 +107,8 @@ function buildRound(overrides: Partial<RoundState> = {}): RoundState {
         text: 'Answer from player 2',
         createdAt: now,
         updatedAt: now,
-        isAnonymous: false
-      }
+        isAnonymous: false,
+      },
     ],
     votes: [],
     timeline: [],
@@ -96,7 +117,7 @@ function buildRound(overrides: Partial<RoundState> = {}): RoundState {
     summary: undefined,
     createdAt: now,
     updatedAt: now,
-    metadata: {}
+    metadata: {},
   } satisfies RoundState & Record<string, unknown>;
 }
 
@@ -113,7 +134,7 @@ const basePlayers: PlayerState[] = [
     status: 'ACTIVE',
     role: 'HOST',
     isHost: true,
-    isReady: true
+    isReady: true,
   },
   {
     id: 'player-1',
@@ -127,7 +148,7 @@ const basePlayers: PlayerState[] = [
     status: 'ACTIVE',
     role: 'PLAYER',
     isHost: false,
-    isReady: true
+    isReady: true,
   },
   {
     id: 'player-2',
@@ -141,8 +162,8 @@ const basePlayers: PlayerState[] = [
     status: 'ACTIVE',
     role: 'PLAYER',
     isHost: false,
-    isReady: true
-  }
+    isReady: true,
+  },
 ];
 
 const baseRoom: Room = {
@@ -173,7 +194,7 @@ const baseRoom: Room = {
     modifiers: [],
     autoAdvance: true,
     botEnabled: false,
-    turnTimerSec: 60
+    turnTimerSec: 60,
   },
   players: basePlayers,
   spectators: [],
@@ -181,7 +202,7 @@ const baseRoom: Room = {
   readyThreshold: 0,
   isPrivate: false,
   allowSpectators: true,
-  autoAdvance: true
+  autoAdvance: true,
 };
 
 const emptyAssignments: RoundAssignmentsPayload | null = null;
@@ -224,17 +245,22 @@ describe('GameView appeals workflow', () => {
           timelineLoading={false}
           answerStatus={{ isPending: false, error: null }}
           voteStatus={{ isPending: false, error: null, answeringId: null }}
-          appealStatus={{ isPending: false, error: null, answerId: null, appealId: null }}
+          appealStatus={{
+            isPending: false,
+            error: null,
+            answerId: null,
+            appealId: null,
+          }}
           onSubmitAnswer={async () => {}}
           onSubmitVote={async () => true}
           onSubmitAppeal={onSubmitAppeal}
           isHost={false}
-        />
+        />,
       );
     });
 
     const appealButton = Array.from(container.querySelectorAll('button')).find(
-      (button) => button.textContent === 'gameView.appeals.request'
+      (button) => button.textContent === 'gameView.appeals.request',
     );
     expect(appealButton).toBeDefined();
 
@@ -257,7 +283,7 @@ describe('GameView appeals workflow', () => {
       answerId: 'answer-1',
       playerId: 'player-2',
       status: 'PENDING',
-      submittedAt: new Date().toISOString()
+      submittedAt: new Date().toISOString(),
     };
 
     const round = buildRound({ appeals: [roundAppeal] });
@@ -284,18 +310,23 @@ describe('GameView appeals workflow', () => {
           timelineLoading={false}
           answerStatus={{ isPending: false, error: null }}
           voteStatus={{ isPending: false, error: null, answeringId: null }}
-          appealStatus={{ isPending: false, error: null, answerId: null, appealId: null }}
+          appealStatus={{
+            isPending: false,
+            error: null,
+            answerId: null,
+            appealId: null,
+          }}
           onSubmitAnswer={async () => {}}
           onSubmitVote={async () => true}
           onSubmitAppeal={async () => true}
           onResolveAppeal={onResolveAppeal}
           isHost={true}
-        />
+        />,
       );
     });
 
     const resolveButton = Array.from(container.querySelectorAll('button')).find(
-      (button) => button.textContent === 'gameView.appeals.resolve'
+      (button) => button.textContent === 'gameView.appeals.resolve',
     );
     expect(resolveButton).toBeDefined();
 
@@ -303,7 +334,12 @@ describe('GameView appeals workflow', () => {
       resolveButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
 
-    expect(onResolveAppeal).toHaveBeenCalledWith('appeal-1', 'RESOLVED', 'answer-1', 'Reviewed');
+    expect(onResolveAppeal).toHaveBeenCalledWith(
+      'appeal-1',
+      'RESOLVED',
+      'answer-1',
+      'Reviewed',
+    );
 
     await act(async () => {
       root.unmount();

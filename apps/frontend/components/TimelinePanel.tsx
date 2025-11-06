@@ -17,24 +17,44 @@ export function TimelinePanel({ events, loading = false }: TimelinePanelProps) {
   if (loading) {
     return (
       <section className="flex h-full flex-col gap-2 rounded-lg bg-slate-900/70 p-4 text-sm text-slate-200 shadow-md">
-        <header className="font-semibold text-slate-50">{translate('timeline.title', 'Timeline')}</header>
-        <p className="text-xs text-slate-400">{translate('timeline.loading', 'Loading...')}</p>
+        <header className="font-semibold text-slate-50">
+          {translate('timeline.title', 'Timeline')}
+        </header>
+        <p className="text-xs text-slate-400">
+          {translate('timeline.loading', 'Loading...')}
+        </p>
       </section>
     );
   }
 
   return (
     <section className="flex h-full flex-col gap-2 rounded-lg bg-slate-900/70 p-4 text-sm text-slate-200 shadow-md">
-      <header className="font-semibold text-slate-50">{translate('timeline.title', 'Timeline')}</header>
+      <header className="font-semibold text-slate-50">
+        {translate('timeline.title', 'Timeline')}
+      </header>
       {events.length === 0 ? (
-        <p className="text-xs text-slate-400">{translate('timeline.empty', 'No events yet — invite players or adjust settings.')}</p>
+        <p className="text-xs text-slate-400">
+          {translate(
+            'timeline.empty',
+            'No events yet — invite players or adjust settings.',
+          )}
+        </p>
       ) : (
         <ol className="grid gap-3 text-xs">
           {events.map((event) => {
-            const label = translate(`timeline.events.${event.type}`, event.type);
-            const createdAt = new Date(event.createdAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+            const label = translate(
+              `timeline.events.${event.type}`,
+              event.type,
+            );
+            const createdAt = new Date(event.createdAt).toLocaleTimeString(
+              locale,
+              { hour: '2-digit', minute: '2-digit' },
+            );
             return (
-              <li key={event.id} className="rounded-md border border-slate-800 bg-slate-900/50 p-3">
+              <li
+                key={event.id}
+                className="rounded-md border border-slate-800 bg-slate-900/50 p-3"
+              >
                 <div className="flex items-center justify-between text-[11px] uppercase tracking-wide text-slate-400">
                   <span>{label}</span>
                   <time dateTime={event.createdAt}>{createdAt}</time>
@@ -72,9 +92,16 @@ function renderPayload(event: RoomTimelineEvent, translate: TranslateFn) {
   return (
     <dl className="mt-2 grid gap-1 text-[11px] text-slate-300">
       {entries.map(([key, value]) => (
-        <div key={`${event.id}-${key}`} className="flex items-center justify-between gap-3">
-          <dt className="font-medium text-slate-400">{translate(`timeline.payload.keys.${key}`, formatKeyFallback(key))}</dt>
-          <dd className="max-w-[60%] truncate text-right text-slate-200">{formatValue(value, translate)}</dd>
+        <div
+          key={`${event.id}-${key}`}
+          className="flex items-center justify-between gap-3"
+        >
+          <dt className="font-medium text-slate-400">
+            {translate(`timeline.payload.keys.${key}`, formatKeyFallback(key))}
+          </dt>
+          <dd className="max-w-[60%] truncate text-right text-slate-200">
+            {formatValue(value, translate)}
+          </dd>
         </div>
       ))}
     </dl>

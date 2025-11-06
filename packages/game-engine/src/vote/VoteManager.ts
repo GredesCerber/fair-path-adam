@@ -8,7 +8,9 @@ export class VoteManager {
   }
 
   submitVote(vote: Vote): Vote[] {
-    this.votes = this.votes.filter((existing) => existing.voterId !== vote.voterId).concat(vote);
+    this.votes = this.votes
+      .filter((existing) => existing.voterId !== vote.voterId)
+      .concat(vote);
     return this.votes;
   }
 

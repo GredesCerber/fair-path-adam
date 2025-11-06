@@ -1,4 +1,10 @@
-import type { Card, Choice, GameState, PlayerState, Vote } from '@fairpath/shared';
+import type {
+  Card,
+  Choice,
+  GameState,
+  PlayerState,
+  Vote,
+} from '@fairpath/shared';
 
 export type PluginHookContext = {
   state: GameState;

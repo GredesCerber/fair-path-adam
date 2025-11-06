@@ -2,7 +2,7 @@ import { RoundEngine } from '../src';
 import type {
   RoundAssignmentsMap,
   RoundScenario,
-  RoundSettings
+  RoundSettings,
 } from '@fairpath/shared';
 
 describe('RoundEngine', () => {
@@ -14,8 +14,20 @@ describe('RoundEngine', () => {
     const clock = () => new Date(now);
 
     const participants = [
-      { playerId: 'player-1', displayName: 'Player 1', avatarUrl: undefined, isHost: true, order: 0 },
-      { playerId: 'player-2', displayName: 'Player 2', avatarUrl: undefined, isHost: false, order: 1 }
+      {
+        playerId: 'player-1',
+        displayName: 'Player 1',
+        avatarUrl: undefined,
+        isHost: true,
+        order: 0,
+      },
+      {
+        playerId: 'player-2',
+        displayName: 'Player 2',
+        avatarUrl: undefined,
+        isHost: false,
+        order: 1,
+      },
     ];
 
     const assignments: RoundAssignmentsMap = {
@@ -33,9 +45,9 @@ describe('RoundEngine', () => {
         impact: {
           honesty: 2,
           fairness: 1,
-          responsibility: 0
+          responsibility: 0,
         },
-        maxScore: 3
+        maxScore: 3,
       },
       'player-2': {
         cardId: 'card-2',
@@ -51,10 +63,10 @@ describe('RoundEngine', () => {
         impact: {
           honesty: 1,
           fairness: 1,
-          responsibility: 2
+          responsibility: 2,
         },
-        maxScore: 4
-      }
+        maxScore: 4,
+      },
     };
 
     const scenario: RoundScenario = {
@@ -66,33 +78,33 @@ describe('RoundEngine', () => {
       difficulty: 'EASY',
       locale: 'ru',
       metadata: {
-        assignmentsIssuedAt: initialNow.toISOString()
-      }
+        assignmentsIssuedAt: initialNow.toISOString(),
+      },
     };
 
     const settings: RoundSettings = {
       durations: {
         collectSec: 60,
         reviewSec: 90,
-        breakSec: 30
+        breakSec: 30,
       },
       allowSelfVote: true,
       allowComments: true,
-  revealAuthorsOnReview: true,
+      revealAuthorsOnReview: true,
       scoring: {
         minimumVotesToScore: 1,
         allowNegativeScores: false,
         voteWeights: {
           approve: 1,
           neutral: 0,
-          reject: -1
+          reject: -1,
         },
         virtueWeights: {
           honesty: 1,
           fairness: 1,
-          responsibility: 1
-        }
-      }
+          responsibility: 1,
+        },
+      },
     };
 
     const engine = new RoundEngine({
@@ -106,10 +118,10 @@ describe('RoundEngine', () => {
       settings,
       metadata: {
         assignments,
-        assignmentsIssuedAt: initialNow.toISOString()
+        assignmentsIssuedAt: initialNow.toISOString(),
       },
       clock,
-      idFactory
+      idFactory,
     });
 
     const advanceTime = (ms: number) => {
@@ -127,7 +139,7 @@ describe('RoundEngine', () => {
             roomId: state.roomId,
             roundId: state.roundId,
             playerId: participant.playerId,
-            text: `Answer from ${participant.playerId}`
+            text: `Answer from ${participant.playerId}`,
           });
         }
         engine.startReview();
@@ -140,23 +152,27 @@ describe('RoundEngine', () => {
             roomId: state.roomId,
             roundId: state.roundId,
             playerId: participant.playerId,
-            text: `Answer from ${participant.playerId}`
+            text: `Answer from ${participant.playerId}`,
           });
         }
         engine.startReview();
         // Submit all votes
         for (const participant of state.participants) {
-          const targetPlayerId = assignments[participant.playerId]?.targetPlayerId;
+          const targetPlayerId =
+            assignments[participant.playerId]?.targetPlayerId;
           if (targetPlayerId) {
-            const targetAnswer = state.answers.find((a) => a.authorId === targetPlayerId) || 
-              engine.getState().answers.find((a) => a.authorId === targetPlayerId);
+            const targetAnswer =
+              state.answers.find((a) => a.authorId === targetPlayerId) ||
+              engine
+                .getState()
+                .answers.find((a) => a.authorId === targetPlayerId);
             if (targetAnswer) {
               engine.submitVote({
                 roomId: state.roomId,
                 roundId: state.roundId,
                 playerId: participant.playerId,
                 answerId: targetAnswer.id,
-                value: 'APPROVE'
+                value: 'APPROVE',
               });
             }
           }
@@ -166,10 +182,10 @@ describe('RoundEngine', () => {
           roomId: state.roomId,
           roundId: state.roundId,
           targetPhase: 'SCORING',
-          force: true
+          force: true,
         });
       },
-      assignments
+      assignments,
     };
   }
 
@@ -178,10 +194,12 @@ describe('RoundEngine', () => {
     advanceToReview();
 
     const votingState = engine.getState();
-    const ownAnswer = votingState.answers.find((answer) => answer.authorId === 'player-1');
+    const ownAnswer = votingState.answers.find(
+      (answer) => answer.authorId === 'player-1',
+    );
     const assignedTarget = assignments['player-1'];
     const targetAnswer = votingState.answers.find(
-      (answer) => answer.authorId === assignedTarget.targetPlayerId
+      (answer) => answer.authorId === assignedTarget.targetPlayerId,
     );
 
     expect(ownAnswer).toBeDefined();
@@ -193,7 +211,7 @@ describe('RoundEngine', () => {
         roundId: votingState.roundId,
         playerId: 'player-1',
         answerId: ownAnswer!.id,
-        value: 'APPROVE'
+        value: 'APPROVE',
       });
     }).toThrowError('vote_assignment_mismatch');
 
@@ -202,14 +220,14 @@ describe('RoundEngine', () => {
       roundId: votingState.roundId,
       playerId: 'player-1',
       answerId: targetAnswer!.id,
-      value: 'APPROVE'
+      value: 'APPROVE',
     });
 
     expect(voteResult.votes).toHaveLength(1);
     expect(voteResult.votes[0]).toMatchObject({
       voterId: 'player-1',
       answerId: targetAnswer!.id,
-      value: 'APPROVE'
+      value: 'APPROVE',
     });
   });
 
@@ -220,7 +238,7 @@ describe('RoundEngine', () => {
     const votingState = engine.getState();
     const assignedTarget = assignments['player-1'];
     const targetAnswer = votingState.answers.find(
-      (answer) => answer.authorId === assignedTarget.targetPlayerId
+      (answer) => answer.authorId === assignedTarget.targetPlayerId,
     );
 
     expect(targetAnswer).toBeDefined();
@@ -234,15 +252,19 @@ describe('RoundEngine', () => {
       weight: 0,
       allocations: {
         honesty: 2,
-        fairness: 1
-      }
+        fairness: 1,
+      },
     });
 
-    const storedVote = payload.votes.find((vote) => vote.voterId === 'player-1');
+    const storedVote = payload.votes.find(
+      (vote) => vote.voterId === 'player-1',
+    );
     expect(storedVote).toBeDefined();
     expect(storedVote?.value).toBe('APPROVE');
     expect(storedVote?.weight).toBe(3);
-    expect(storedVote?.allocations).toEqual(expect.objectContaining({ honesty: 2, fairness: 1 }));
+    expect(storedVote?.allocations).toEqual(
+      expect.objectContaining({ honesty: 2, fairness: 1 }),
+    );
   });
 
   it('allows allocating across multiple virtues even when assignment maxScore is lower than impact sum', () => {
@@ -251,14 +273,14 @@ describe('RoundEngine', () => {
     assignments['player-1'].impact = {
       honesty: 1,
       fairness: 1,
-      responsibility: 0
+      responsibility: 0,
     };
     advanceToReview();
 
     const votingState = engine.getState();
     const assignedTarget = assignments['player-1'];
     const targetAnswer = votingState.answers.find(
-      (answer) => answer.authorId === assignedTarget.targetPlayerId
+      (answer) => answer.authorId === assignedTarget.targetPlayerId,
     );
 
     expect(targetAnswer).toBeDefined();
@@ -272,15 +294,19 @@ describe('RoundEngine', () => {
       weight: 0,
       allocations: {
         honesty: 1,
-        fairness: 1
-      }
+        fairness: 1,
+      },
     });
 
-    const storedVote = payload.votes.find((vote) => vote.voterId === 'player-1');
+    const storedVote = payload.votes.find(
+      (vote) => vote.voterId === 'player-1',
+    );
     expect(storedVote).toBeDefined();
     expect(storedVote?.value).toBe('APPROVE');
     expect(storedVote?.weight).toBe(2);
-    expect(storedVote?.allocations).toEqual(expect.objectContaining({ honesty: 1, fairness: 1 }));
+    expect(storedVote?.allocations).toEqual(
+      expect.objectContaining({ honesty: 1, fairness: 1 }),
+    );
   });
 
   it('shortens the review timer to five seconds once every assignment vote is submitted', () => {
@@ -291,8 +317,12 @@ describe('RoundEngine', () => {
     expect(reviewState.phase).toBe('REVIEW');
     const originalDeadline = Date.parse(reviewState.phaseEndsAt!);
 
-    const targetForPlayer1 = reviewState.answers.find((answer) => answer.authorId === 'player-2');
-    const targetForPlayer2 = reviewState.answers.find((answer) => answer.authorId === 'player-1');
+    const targetForPlayer1 = reviewState.answers.find(
+      (answer) => answer.authorId === 'player-2',
+    );
+    const targetForPlayer2 = reviewState.answers.find(
+      (answer) => answer.authorId === 'player-1',
+    );
 
     expect(targetForPlayer1).toBeDefined();
     expect(targetForPlayer2).toBeDefined();
@@ -303,7 +333,7 @@ describe('RoundEngine', () => {
       playerId: 'player-1',
       answerId: targetForPlayer1!.id,
       value: 'APPROVE',
-      weight: 1
+      weight: 1,
     });
 
     const afterFirstVote = engine.getState();
@@ -315,7 +345,7 @@ describe('RoundEngine', () => {
       playerId: 'player-2',
       answerId: targetForPlayer2!.id,
       value: 'APPROVE',
-      weight: 1
+      weight: 1,
     });
 
     const afterSecondVote = engine.getState();
@@ -325,8 +355,12 @@ describe('RoundEngine', () => {
     expect(shortenedDeadline).toBeLessThan(originalDeadline);
     expect(shortenedDeadline - updatedAtMs).toBeLessThanOrEqual(5_000);
     expect(shortenedDeadline - updatedAtMs).toBeGreaterThan(0);
-    expect(afterSecondVote.timers.review?.endsAt).toBe(afterSecondVote.phaseEndsAt);
-    expect(afterSecondVote.timers.review?.remainingMs).toBeLessThanOrEqual(5_000);
+    expect(afterSecondVote.timers.review?.endsAt).toBe(
+      afterSecondVote.phaseEndsAt,
+    );
+    expect(afterSecondVote.timers.review?.remainingMs).toBeLessThanOrEqual(
+      5_000,
+    );
   });
 
   it('reveals answers as review begins and tracks voting timer', () => {
@@ -338,24 +372,26 @@ describe('RoundEngine', () => {
       roomId: baseState.roomId,
       roundId: baseState.roundId,
       playerId: 'player-1',
-      text: 'Answer from player one'
+      text: 'Answer from player one',
     });
     engine.submitAnswer({
       roomId: baseState.roomId,
       roundId: baseState.roundId,
       playerId: 'player-2',
-      text: 'Answer from player two'
+      text: 'Answer from player two',
     });
 
     const collectingState = engine.getState();
     expect(collectingState.phase).toBe('COLLECTING');
-    expect(collectingState.answers.every((answer) => answer.revealedAt == null)).toBe(true);
+    expect(
+      collectingState.answers.every((answer) => answer.revealedAt == null),
+    ).toBe(true);
 
-  engine.startReview();
-  const reviewState = engine.getState();
-  expect(reviewState.phase).toBe('REVIEW');
-  expect(reviewState.answers.every((answer) => answer.revealedAt)).toBe(true);
-  expect(reviewState.timers.review).toBeDefined();
+    engine.startReview();
+    const reviewState = engine.getState();
+    expect(reviewState.phase).toBe('REVIEW');
+    expect(reviewState.answers.every((answer) => answer.revealedAt)).toBe(true);
+    expect(reviewState.timers.review).toBeDefined();
   });
 
   it('allows hosts to resolve pending appeals and records resolver metadata', () => {
@@ -363,7 +399,9 @@ describe('RoundEngine', () => {
     advanceToScoring();
 
     const scoringState = engine.getState();
-    const targetAnswer = scoringState.answers.find((answer) => answer.authorId === 'player-2');
+    const targetAnswer = scoringState.answers.find(
+      (answer) => answer.authorId === 'player-2',
+    );
     expect(targetAnswer).toBeDefined();
 
     const appeal = engine.submitAppeal({
@@ -371,7 +409,7 @@ describe('RoundEngine', () => {
       roundId: scoringState.roundId,
       answerId: targetAnswer!.id,
       playerId: 'player-2',
-      reason: 'please reconsider'
+      reason: 'please reconsider',
     });
 
     const resolved = engine.resolveAppeal({
@@ -380,7 +418,7 @@ describe('RoundEngine', () => {
       appealId: appeal.id,
       playerId: 'player-1',
       status: 'RESOLVED',
-      notes: 'Verified and approved'
+      notes: 'Verified and approved',
     });
 
     expect(resolved.status).toBe('RESOLVED');
@@ -390,16 +428,20 @@ describe('RoundEngine', () => {
     expect(resolved.resolvedAt).toBeDefined();
 
     const stateAfter = engine.getState();
-    const storedAppeal = stateAfter.appeals.find((item) => item.id === appeal.id);
+    const storedAppeal = stateAfter.appeals.find(
+      (item) => item.id === appeal.id,
+    );
     expect(storedAppeal?.status).toBe('RESOLVED');
     expect(storedAppeal?.resolvedBy).toBe('player-1');
 
-    const timelineEvent = stateAfter.timeline.find((event) => event.type === 'appeal_resolved');
+    const timelineEvent = stateAfter.timeline.find(
+      (event) => event.type === 'appeal_resolved',
+    );
     expect(timelineEvent).toBeDefined();
     expect(timelineEvent?.payload).toMatchObject({
       appealId: appeal.id,
       answerId: targetAnswer!.id,
-      status: 'RESOLVED'
+      status: 'RESOLVED',
     });
   });
 
@@ -416,7 +458,7 @@ describe('RoundEngine', () => {
       roomId: collectingState.roomId,
       roundId: collectingState.roundId,
       playerId: 'player-1',
-      text: 'First answer'
+      text: 'First answer',
     });
 
     const afterFirstAnswer = engine.getState();
@@ -427,7 +469,7 @@ describe('RoundEngine', () => {
       roomId: collectingState.roomId,
       roundId: collectingState.roundId,
       playerId: 'player-2',
-      text: 'Second answer'
+      text: 'Second answer',
     });
 
     const afterSecondAnswer = engine.getState();
@@ -447,7 +489,7 @@ describe('RoundEngine', () => {
       roomId: state.roomId,
       roundId: state.roundId,
       playerId: 'player-1',
-      text: 'First answer'
+      text: 'First answer',
     });
 
     advanceTime(30_000);
@@ -455,7 +497,7 @@ describe('RoundEngine', () => {
       roomId: state.roomId,
       roundId: state.roundId,
       playerId: 'player-2',
-      text: 'Second answer'
+      text: 'Second answer',
     });
 
     const afterCompletion = engine.getState();
@@ -466,7 +508,7 @@ describe('RoundEngine', () => {
       roomId: state.roomId,
       roundId: state.roundId,
       playerId: 'player-2',
-      text: 'Updated second answer'
+      text: 'Updated second answer',
     });
 
     const afterUpdate = engine.getState();

@@ -5,7 +5,13 @@ import { userProfileSelect } from './authService';
 
 type AgeCategoryValue = 'CHILD' | 'TEEN' | 'YOUNG_ADULT' | 'ADULT' | 'SENIOR';
 
-const ALLOWED_AGE_CATEGORIES = new Set<AgeCategoryValue>(['CHILD', 'TEEN', 'YOUNG_ADULT', 'ADULT', 'SENIOR']);
+const ALLOWED_AGE_CATEGORIES = new Set<AgeCategoryValue>([
+  'CHILD',
+  'TEEN',
+  'YOUNG_ADULT',
+  'ADULT',
+  'SENIOR',
+]);
 
 const BIO_LIMIT = 600;
 
@@ -18,7 +24,10 @@ function normalizeOptionalString(value: unknown): string | null | undefined {
 }
 
 export async function getUserProfile(userId: string) {
-  return prisma.user.findUnique({ where: { id: userId }, select: userProfileSelect });
+  return prisma.user.findUnique({
+    where: { id: userId },
+    select: userProfileSelect,
+  });
 }
 
 export type UpdateProfilePayload = {
@@ -31,15 +40,20 @@ export type UpdateProfilePayload = {
 
 type UserUpdateData = Parameters<typeof prisma.user.update>[0]['data'];
 
-export async function updateUserProfile(userId: string, payload: UpdateProfilePayload) {
+export async function updateUserProfile(
+  userId: string,
+  payload: UpdateProfilePayload,
+) {
   const data: UserUpdateData = {};
 
   if (payload.displayName !== undefined) {
     const trimmed = (payload.displayName ?? '').trim();
     if (!trimmed) {
-      throw Object.assign(new Error('display_name_required'), { statusCode: 400 });
+      throw Object.assign(new Error('display_name_required'), {
+        statusCode: 400,
+      });
     }
-  data.displayName = trimmed;
+    data.displayName = trimmed;
   }
 
   if (payload.nickname !== undefined) {
@@ -72,10 +86,15 @@ export async function updateUserProfile(userId: string, payload: UpdateProfilePa
   if (payload.ageCategory !== undefined) {
     if (payload.ageCategory === null) {
       data.ageCategory = null;
-    } else if (typeof payload.ageCategory === 'string' && ALLOWED_AGE_CATEGORIES.has(payload.ageCategory as AgeCategoryValue)) {
+    } else if (
+      typeof payload.ageCategory === 'string' &&
+      ALLOWED_AGE_CATEGORIES.has(payload.ageCategory as AgeCategoryValue)
+    ) {
       data.ageCategory = payload.ageCategory as AgeCategoryValue;
     } else {
-      throw Object.assign(new Error('invalid_age_category'), { statusCode: 400 });
+      throw Object.assign(new Error('invalid_age_category'), {
+        statusCode: 400,
+      });
     }
   }
 
@@ -84,13 +103,28 @@ export async function updateUserProfile(userId: string, payload: UpdateProfilePa
   }
 
   try {
-    return await prisma.user.update({ where: { id: userId }, data, select: userProfileSelect });
+    return await prisma.user.update({
+      where: { id: userId },
+      data,
+      select: userProfileSelect,
+    });
   } catch (error: unknown) {
-    if (error instanceof PrismaClientKnownRequestError && error.code === 'P2002') {
-      if (error.meta?.target && Array.isArray(error.meta.target) && error.meta.target.includes('nickname')) {
+    if (
+      error instanceof PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      if (
+        error.meta?.target &&
+        Array.isArray(error.meta.target) &&
+        error.meta.target.includes('nickname')
+      ) {
         throw Object.assign(new Error('nickname_taken'), { statusCode: 409 });
       }
-      if (error.meta?.target && Array.isArray(error.meta.target) && error.meta.target.includes('email')) {
+      if (
+        error.meta?.target &&
+        Array.isArray(error.meta.target) &&
+        error.meta.target.includes('email')
+      ) {
         throw Object.assign(new Error('email_in_use'), { statusCode: 409 });
       }
     }
@@ -98,7 +132,11 @@ export async function updateUserProfile(userId: string, payload: UpdateProfilePa
   }
 }
 
-export async function updateUserEmail(userId: string, email: string, currentPassword: string) {
+export async function updateUserEmail(
+  userId: string,
+  email: string,
+  currentPassword: string,
+) {
   const normalizedEmail = email.trim().toLowerCase();
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) {
@@ -115,17 +153,31 @@ export async function updateUserEmail(userId: string, email: string, currentPass
   }
 
   try {
-    return await prisma.user.update({ where: { id: userId }, data: { email: normalizedEmail }, select: userProfileSelect });
+    return await prisma.user.update({
+      where: { id: userId },
+      data: { email: normalizedEmail },
+      select: userProfileSelect,
+    });
   } catch (error: unknown) {
-    if (error instanceof PrismaClientKnownRequestError && error.code === 'P2002') {
+    if (
+      error instanceof PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
       throw Object.assign(new Error('email_in_use'), { statusCode: 409 });
     }
     throw error;
   }
 }
 
-export async function updateUserPassword(userId: string, currentPassword: string, newPassword: string) {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, passwordHash: true } });
+export async function updateUserPassword(
+  userId: string,
+  currentPassword: string,
+  newPassword: string,
+) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, passwordHash: true },
+  });
   if (!user) {
     throw Object.assign(new Error('user_not_found'), { statusCode: 404 });
   }

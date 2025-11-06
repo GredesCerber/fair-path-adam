@@ -6,8 +6,15 @@ import Image from 'next/image';
 import { useRouter } from 'next/router';
 import type { AgeCategory, User } from '@fairpath/shared';
 
-const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
-const AGE_OPTIONS: AgeCategory[] = ['CHILD', 'TEEN', 'YOUNG_ADULT', 'ADULT', 'SENIOR'];
+const backendUrl =
+  process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
+const AGE_OPTIONS: AgeCategory[] = [
+  'CHILD',
+  'TEEN',
+  'YOUNG_ADULT',
+  'ADULT',
+  'SENIOR',
+];
 
 interface GeneralFormState {
   displayName: string;
@@ -52,7 +59,8 @@ const defaultPasswordState: PasswordFormState = {
   confirmPassword: '',
 };
 
-const formatErrorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const formatErrorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
 
 export default function ProfilePage() {
   const { t } = useTranslation('common');
@@ -60,11 +68,15 @@ export default function ProfilePage() {
 
   const [profile, setProfile] = useState<User | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
-  const [profileError, setProfileError] = useState<ProfileErrorState | null>(null);
+  const [profileError, setProfileError] = useState<ProfileErrorState | null>(
+    null,
+  );
 
-  const [generalForm, setGeneralForm] = useState<GeneralFormState>(defaultGeneralState);
+  const [generalForm, setGeneralForm] =
+    useState<GeneralFormState>(defaultGeneralState);
   const [emailForm, setEmailForm] = useState<EmailFormState>(defaultEmailState);
-  const [passwordForm, setPasswordForm] = useState<PasswordFormState>(defaultPasswordState);
+  const [passwordForm, setPasswordForm] =
+    useState<PasswordFormState>(defaultPasswordState);
 
   const [generalStatus, setGeneralStatus] = useState<string | null>(null);
   const [emailStatus, setEmailStatus] = useState<string | null>(null);
@@ -75,7 +87,10 @@ export default function ProfilePage() {
   const [passwordLoading, setPasswordLoading] = useState(false);
 
   useEffect(() => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+    const token =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('accessToken')
+        : null;
     if (!token) {
       setProfileError({ key: 'not_authenticated' });
       setLoadingProfile(false);
@@ -103,7 +118,8 @@ export default function ProfilePage() {
 
         if (!res.ok) {
           const json = await res.json().catch(() => ({}));
-          const errorKey = typeof json.error === 'string' ? json.error : 'load_failed';
+          const errorKey =
+            typeof json.error === 'string' ? json.error : 'load_failed';
           setProfileError({ key: errorKey });
           return;
         }
@@ -122,7 +138,8 @@ export default function ProfilePage() {
           currentPassword: '',
         });
       } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') return;
+        if (error instanceof DOMException && error.name === 'AbortError')
+          return;
         const message = formatErrorMessage(error);
         console.error(error);
         setProfileError({ key: 'generic', message });
@@ -156,7 +173,10 @@ export default function ProfilePage() {
     setGeneralStatus(null);
     setGeneralLoading(true);
 
-    const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+    const token =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('accessToken')
+        : null;
     if (!token) {
       setGeneralStatus(t('profile.messages.authRequired'));
       setGeneralLoading(false);
@@ -183,8 +203,13 @@ export default function ProfilePage() {
 
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        const errorKey = typeof json.error === 'string' ? json.error : 'saveFailed';
-        setGeneralStatus(t(`profile.errors.${errorKey}`, { defaultValue: t('profile.errors.saveFailed') }));
+        const errorKey =
+          typeof json.error === 'string' ? json.error : 'saveFailed';
+        setGeneralStatus(
+          t(`profile.errors.${errorKey}`, {
+            defaultValue: t('profile.errors.saveFailed'),
+          }),
+        );
         return;
       }
 
@@ -201,7 +226,12 @@ export default function ProfilePage() {
     } catch (error) {
       const message = formatErrorMessage(error);
       console.error(error);
-      setGeneralStatus(t('profile.errors.generic', { defaultValue: `Error: ${message}`, message }));
+      setGeneralStatus(
+        t('profile.errors.generic', {
+          defaultValue: `Error: ${message}`,
+          message,
+        }),
+      );
     } finally {
       setGeneralLoading(false);
     }
@@ -212,7 +242,10 @@ export default function ProfilePage() {
     setEmailStatus(null);
     setEmailLoading(true);
 
-    const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+    const token =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('accessToken')
+        : null;
     if (!token) {
       setEmailStatus(t('profile.messages.authRequired'));
       setEmailLoading(false);
@@ -231,8 +264,13 @@ export default function ProfilePage() {
 
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        const errorKey = typeof json.error === 'string' ? json.error : 'saveFailed';
-        setEmailStatus(t(`profile.errors.${errorKey}`, { defaultValue: t('profile.errors.saveFailed') }));
+        const errorKey =
+          typeof json.error === 'string' ? json.error : 'saveFailed';
+        setEmailStatus(
+          t(`profile.errors.${errorKey}`, {
+            defaultValue: t('profile.errors.saveFailed'),
+          }),
+        );
         return;
       }
 
@@ -247,7 +285,12 @@ export default function ProfilePage() {
     } catch (error) {
       const message = formatErrorMessage(error);
       console.error(error);
-      setEmailStatus(t('profile.errors.generic', { defaultValue: `Error: ${message}`, message }));
+      setEmailStatus(
+        t('profile.errors.generic', {
+          defaultValue: `Error: ${message}`,
+          message,
+        }),
+      );
     } finally {
       setEmailLoading(false);
     }
@@ -262,7 +305,10 @@ export default function ProfilePage() {
       return;
     }
 
-    const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+    const token =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('accessToken')
+        : null;
     if (!token) {
       setPasswordStatus(t('profile.messages.authRequired'));
       return;
@@ -290,12 +336,22 @@ export default function ProfilePage() {
       }
 
       const json = await res.json().catch(() => ({}));
-      const errorKey = typeof json.error === 'string' ? json.error : 'saveFailed';
-      setPasswordStatus(t(`profile.errors.${errorKey}`, { defaultValue: t('profile.errors.saveFailed') }));
+      const errorKey =
+        typeof json.error === 'string' ? json.error : 'saveFailed';
+      setPasswordStatus(
+        t(`profile.errors.${errorKey}`, {
+          defaultValue: t('profile.errors.saveFailed'),
+        }),
+      );
     } catch (error) {
       const message = formatErrorMessage(error);
       console.error(error);
-      setPasswordStatus(t('profile.errors.generic', { defaultValue: `Error: ${message}`, message }));
+      setPasswordStatus(
+        t('profile.errors.generic', {
+          defaultValue: `Error: ${message}`,
+          message,
+        }),
+      );
     } finally {
       setPasswordLoading(false);
     }
@@ -333,15 +389,25 @@ export default function ProfilePage() {
       </header>
 
       <section className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-        <form className="rounded-lg border border-white/10 bg-slate-900 p-6" onSubmit={handleGeneralSubmit}>
-          <h2 className="text-xl font-semibold mb-4">{t('profile.general.title')}</h2>
+        <form
+          className="rounded-lg border border-white/10 bg-slate-900 p-6"
+          onSubmit={handleGeneralSubmit}
+        >
+          <h2 className="text-xl font-semibold mb-4">
+            {t('profile.general.title')}
+          </h2>
           <div className="grid gap-4">
             <label className="flex flex-col gap-2">
               <span>{t('profile.general.displayName')}</span>
               <input
                 className="rounded-md border border-white/10 bg-slate-800 p-2"
                 value={generalForm.displayName}
-                onChange={(event) => setGeneralForm((prev) => ({ ...prev, displayName: event.target.value }))}
+                onChange={(event) =>
+                  setGeneralForm((prev) => ({
+                    ...prev,
+                    displayName: event.target.value,
+                  }))
+                }
                 required
               />
             </label>
@@ -350,7 +416,12 @@ export default function ProfilePage() {
               <input
                 className="rounded-md border border-white/10 bg-slate-800 p-2"
                 value={generalForm.nickname}
-                onChange={(event) => setGeneralForm((prev) => ({ ...prev, nickname: event.target.value }))}
+                onChange={(event) =>
+                  setGeneralForm((prev) => ({
+                    ...prev,
+                    nickname: event.target.value,
+                  }))
+                }
                 placeholder={t('profile.general.nicknamePlaceholder') ?? ''}
               />
             </label>
@@ -359,7 +430,12 @@ export default function ProfilePage() {
               <input
                 className="rounded-md border border-white/10 bg-slate-800 p-2"
                 value={generalForm.avatarUrl}
-                onChange={(event) => setGeneralForm((prev) => ({ ...prev, avatarUrl: event.target.value }))}
+                onChange={(event) =>
+                  setGeneralForm((prev) => ({
+                    ...prev,
+                    avatarUrl: event.target.value,
+                  }))
+                }
                 placeholder={t('profile.general.avatarPlaceholder')}
               />
             </label>
@@ -368,7 +444,12 @@ export default function ProfilePage() {
               <select
                 className="rounded-md border border-white/10 bg-slate-800 p-2"
                 value={generalForm.ageCategory}
-                onChange={(event) => setGeneralForm((prev) => ({ ...prev, ageCategory: event.target.value }))}
+                onChange={(event) =>
+                  setGeneralForm((prev) => ({
+                    ...prev,
+                    ageCategory: event.target.value,
+                  }))
+                }
               >
                 <option value="">{t('profile.general.ageUnset')}</option>
                 {AGE_OPTIONS.map((option) => (
@@ -383,7 +464,12 @@ export default function ProfilePage() {
               <textarea
                 className="h-28 rounded-md border border-white/10 bg-slate-800 p-2"
                 value={generalForm.bio}
-                onChange={(event) => setGeneralForm((prev) => ({ ...prev, bio: event.target.value }))}
+                onChange={(event) =>
+                  setGeneralForm((prev) => ({
+                    ...prev,
+                    bio: event.target.value,
+                  }))
+                }
                 maxLength={600}
               />
             </label>
@@ -394,15 +480,21 @@ export default function ProfilePage() {
               type="submit"
               disabled={generalLoading}
             >
-              {generalLoading ? t('profile.general.saving') : t('profile.general.save')}
+              {generalLoading
+                ? t('profile.general.saving')
+                : t('profile.general.save')}
             </button>
-            {generalStatus ? <span className="text-sm text-slate-300">{generalStatus}</span> : null}
+            {generalStatus ? (
+              <span className="text-sm text-slate-300">{generalStatus}</span>
+            ) : null}
           </div>
         </form>
 
         <aside className="space-y-6">
           <div className="rounded-lg border border-white/10 bg-slate-900 p-6">
-            <h2 className="text-lg font-semibold mb-4">{t('profile.stats.title')}</h2>
+            <h2 className="text-lg font-semibold mb-4">
+              {t('profile.stats.title')}
+            </h2>
             {profile.avatarUrl ? (
               <Image
                 src={profile.avatarUrl}
@@ -417,28 +509,36 @@ export default function ProfilePage() {
                 <strong>{t('profile.stats.level')}:</strong> {stats?.level}
               </li>
               <li>
-                <strong>{t('profile.stats.gamesPlayed')}:</strong> {stats?.gamesPlayed}
+                <strong>{t('profile.stats.gamesPlayed')}:</strong>{' '}
+                {stats?.gamesPlayed}
               </li>
               <li>
-                <strong>{t('profile.stats.gamesWon')}:</strong> {stats?.gamesWon}
+                <strong>{t('profile.stats.gamesWon')}:</strong>{' '}
+                {stats?.gamesWon}
               </li>
               <li>
-                <strong>{t('profile.stats.roundsPlayed')}:</strong> {stats?.roundsPlayed}
+                <strong>{t('profile.stats.roundsPlayed')}:</strong>{' '}
+                {stats?.roundsPlayed}
               </li>
               <li>
-                <strong>{t('profile.stats.honestyPoints')}:</strong> {stats?.honestyPoints}
+                <strong>{t('profile.stats.honestyPoints')}:</strong>{' '}
+                {stats?.honestyPoints}
               </li>
               <li>
-                <strong>{t('profile.stats.fairnessPoints')}:</strong> {stats?.fairnessPoints}
+                <strong>{t('profile.stats.fairnessPoints')}:</strong>{' '}
+                {stats?.fairnessPoints}
               </li>
               <li>
-                <strong>{t('profile.stats.responsibilityPoints')}:</strong> {stats?.responsibilityPoints}
+                <strong>{t('profile.stats.responsibilityPoints')}:</strong>{' '}
+                {stats?.responsibilityPoints}
               </li>
               <li>
-                <strong>{t('profile.stats.reputation')}:</strong> {stats?.reputation}
+                <strong>{t('profile.stats.reputation')}:</strong>{' '}
+                {stats?.reputation}
               </li>
               <li>
-                <strong>{t('profile.stats.experience')}:</strong> {stats?.experiencePoints}
+                <strong>{t('profile.stats.experience')}:</strong>{' '}
+                {stats?.experiencePoints}
               </li>
             </ul>
           </div>
@@ -446,15 +546,22 @@ export default function ProfilePage() {
       </section>
 
       <section className="grid gap-6 lg:grid-cols-2">
-        <form className="rounded-lg border border-white/10 bg-slate-900 p-6" onSubmit={handleEmailSubmit}>
-          <h2 className="text-xl font-semibold mb-4">{t('profile.email.title')}</h2>
+        <form
+          className="rounded-lg border border-white/10 bg-slate-900 p-6"
+          onSubmit={handleEmailSubmit}
+        >
+          <h2 className="text-xl font-semibold mb-4">
+            {t('profile.email.title')}
+          </h2>
           <label className="flex flex-col gap-2">
             <span>{t('profile.email.address')}</span>
             <input
               className="rounded-md border border-white/10 bg-slate-800 p-2"
               type="email"
               value={emailForm.email}
-              onChange={(event) => setEmailForm((prev) => ({ ...prev, email: event.target.value }))}
+              onChange={(event) =>
+                setEmailForm((prev) => ({ ...prev, email: event.target.value }))
+              }
               required
             />
           </label>
@@ -464,27 +571,50 @@ export default function ProfilePage() {
               className="rounded-md border border-white/10 bg-slate-800 p-2"
               type="password"
               value={emailForm.currentPassword}
-              onChange={(event) => setEmailForm((prev) => ({ ...prev, currentPassword: event.target.value }))}
+              onChange={(event) =>
+                setEmailForm((prev) => ({
+                  ...prev,
+                  currentPassword: event.target.value,
+                }))
+              }
               required
             />
           </label>
           <div className="mt-4 flex items-center gap-3">
-            <button className="rounded-md bg-secondary px-4 py-2 font-semibold" type="submit" disabled={emailLoading}>
-              {emailLoading ? t('profile.email.saving') : t('profile.email.save')}
+            <button
+              className="rounded-md bg-secondary px-4 py-2 font-semibold"
+              type="submit"
+              disabled={emailLoading}
+            >
+              {emailLoading
+                ? t('profile.email.saving')
+                : t('profile.email.save')}
             </button>
-            {emailStatus ? <span className="text-sm text-slate-300">{emailStatus}</span> : null}
+            {emailStatus ? (
+              <span className="text-sm text-slate-300">{emailStatus}</span>
+            ) : null}
           </div>
         </form>
 
-        <form className="rounded-lg border border-white/10 bg-slate-900 p-6" onSubmit={handlePasswordSubmit}>
-          <h2 className="text-xl font-semibold mb-4">{t('profile.password.title')}</h2>
+        <form
+          className="rounded-lg border border-white/10 bg-slate-900 p-6"
+          onSubmit={handlePasswordSubmit}
+        >
+          <h2 className="text-xl font-semibold mb-4">
+            {t('profile.password.title')}
+          </h2>
           <label className="flex flex-col gap-2">
             <span>{t('profile.password.current')}</span>
             <input
               className="rounded-md border border-white/10 bg-slate-800 p-2"
               type="password"
               value={passwordForm.currentPassword}
-              onChange={(event) => setPasswordForm((prev) => ({ ...prev, currentPassword: event.target.value }))}
+              onChange={(event) =>
+                setPasswordForm((prev) => ({
+                  ...prev,
+                  currentPassword: event.target.value,
+                }))
+              }
               required
             />
           </label>
@@ -494,7 +624,12 @@ export default function ProfilePage() {
               className="rounded-md border border-white/10 bg-slate-800 p-2"
               type="password"
               value={passwordForm.newPassword}
-              onChange={(event) => setPasswordForm((prev) => ({ ...prev, newPassword: event.target.value }))}
+              onChange={(event) =>
+                setPasswordForm((prev) => ({
+                  ...prev,
+                  newPassword: event.target.value,
+                }))
+              }
               required
             />
           </label>
@@ -504,15 +639,28 @@ export default function ProfilePage() {
               className="rounded-md border border-white/10 bg-slate-800 p-2"
               type="password"
               value={passwordForm.confirmPassword}
-              onChange={(event) => setPasswordForm((prev) => ({ ...prev, confirmPassword: event.target.value }))}
+              onChange={(event) =>
+                setPasswordForm((prev) => ({
+                  ...prev,
+                  confirmPassword: event.target.value,
+                }))
+              }
               required
             />
           </label>
           <div className="mt-4 flex items-center gap-3">
-            <button className="rounded-md bg-accent px-4 py-2 font-semibold" type="submit" disabled={passwordLoading}>
-              {passwordLoading ? t('profile.password.saving') : t('profile.password.save')}
+            <button
+              className="rounded-md bg-accent px-4 py-2 font-semibold"
+              type="submit"
+              disabled={passwordLoading}
+            >
+              {passwordLoading
+                ? t('profile.password.saving')
+                : t('profile.password.save')}
             </button>
-            {passwordStatus ? <span className="text-sm text-slate-300">{passwordStatus}</span> : null}
+            {passwordStatus ? (
+              <span className="text-sm text-slate-300">{passwordStatus}</span>
+            ) : null}
           </div>
         </form>
       </section>
@@ -520,7 +668,10 @@ export default function ProfilePage() {
   );
 }
 
-export async function getStaticProps({ locale, defaultLocale }: GetStaticPropsContext) {
+export async function getStaticProps({
+  locale,
+  defaultLocale,
+}: GetStaticPropsContext) {
   const resolvedLocale = locale ?? defaultLocale ?? 'ru';
   return {
     props: {

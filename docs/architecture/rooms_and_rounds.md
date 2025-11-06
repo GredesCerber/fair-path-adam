@@ -4,12 +4,12 @@ This document is the single source of truth for how rooms behave end-to-end: who
 
 ## Roles & Participants
 
-| Role | Capabilities | Notes |
-| --- | --- | --- |
-| **Host** | Configure room, start/pause/resume/delete, transfer host | Always flagged `isHost = true` and counted as ready in the lobby |
-| **Player** | Toggle ready, submit answers, vote, receive scores | Max 8 concurrent; min ready threshold defaults to `config.minPlayers` |
-| **Spectator** | Read-only access to state, no voting | Disabled in MVP until `config.allowSpectators = true` is implemented |
-| **FairBot** | Auto-fills empty slots, can submit answers/votes on timeouts | Implemented via automation queue in `RoundSessionService` |
+| Role          | Capabilities                                                 | Notes                                                                 |
+| ------------- | ------------------------------------------------------------ | --------------------------------------------------------------------- |
+| **Host**      | Configure room, start/pause/resume/delete, transfer host     | Always flagged `isHost = true` and counted as ready in the lobby      |
+| **Player**    | Toggle ready, submit answers, vote, receive scores           | Max 8 concurrent; min ready threshold defaults to `config.minPlayers` |
+| **Spectator** | Read-only access to state, no voting                         | Disabled in MVP until `config.allowSpectators = true` is implemented  |
+| **FairBot**   | Auto-fills empty slots, can submit answers/votes on timeouts | Implemented via automation queue in `RoundSessionService`             |
 
 Every participant is tracked through `PlayerState` in `@fairpath/shared`. Keep that type aligned with Prisma models and socket payloads.
 
@@ -33,15 +33,15 @@ LOBBY → IN_PROGRESS ↔ PAUSED → FINISHED → ARCHIVED
 SETUP → PROMPT → COLLECTING → SHOWCASE → VOTING → SCORING → COMPLETE
 ```
 
-| Phase | Purpose | Transition Trigger |
-| --- | --- | --- |
-| **SETUP** | Select active lead, load card, initialise timers | Host `start` or auto-advance |
-| **PROMPT** | Broadcast scenario to all players | Immediate → `COLLECTING` |
-| **COLLECTING** | Gather answers (text + attachments) | All answers in or `collectTimerSec` expires |
-| **SHOWCASE** | Lead reviews anonymised answers | Lead confirmation or timer expiry |
-| **VOTING** | Everyone (except author) votes | All votes in or `voteTimerSec` expires |
-| **SCORING** | Compute results, virtue deltas, update scores | Scoring pipeline finishes |
-| **COMPLETE** | Buffer before next round; announce next lead | `advanceRound()` or round limit reached |
+| Phase          | Purpose                                          | Transition Trigger                          |
+| -------------- | ------------------------------------------------ | ------------------------------------------- |
+| **SETUP**      | Select active lead, load card, initialise timers | Host `start` or auto-advance                |
+| **PROMPT**     | Broadcast scenario to all players                | Immediate → `COLLECTING`                    |
+| **COLLECTING** | Gather answers (text + attachments)              | All answers in or `collectTimerSec` expires |
+| **SHOWCASE**   | Lead reviews anonymised answers                  | Lead confirmation or timer expiry           |
+| **VOTING**     | Everyone (except author) votes                   | All votes in or `voteTimerSec` expires      |
+| **SCORING**    | Compute results, virtue deltas, update scores    | Scoring pipeline finishes                   |
+| **COMPLETE**   | Buffer before next round; announce next lead     | `advanceRound()` or round limit reached     |
 
 `RoundState.phase` and `phaseVersion` must always move forward. Any manual override increments `phaseVersion` and emits `round:phase-changed`.
 
@@ -76,12 +76,12 @@ This iteration keeps базовый цикл фаз, но меняет сущн�
 
 ## Timers & Automation
 
-| Timer | Source Config | Default | Behaviour |
-| --- | --- | --- | --- |
-| Lobby ready | `readyTimerSec` | 60s | Optional countdown to auto-cancel start |
-| Collect answers | `collectTimerSec` (fallback `turnTimerSec`) | 120s | On expiry FairBot may inject answer; non-responsive players flagged |
-| Vote | `voteTimerSec` | 60s | Non-voters default to neutral weight |
-| Break/complete | `breakTimerSec` | 10–30s | Short buffer before next round |
+| Timer           | Source Config                               | Default | Behaviour                                                           |
+| --------------- | ------------------------------------------- | ------- | ------------------------------------------------------------------- |
+| Lobby ready     | `readyTimerSec`                             | 60s     | Optional countdown to auto-cancel start                             |
+| Collect answers | `collectTimerSec` (fallback `turnTimerSec`) | 120s    | On expiry FairBot may inject answer; non-responsive players flagged |
+| Vote            | `voteTimerSec`                              | 60s     | Non-voters default to neutral weight                                |
+| Break/complete  | `breakTimerSec`                             | 10–30s  | Short buffer before next round                                      |
 
 Timers are maintained server-side; clients receive `{ startedAt, expiresAt, remainingMs }`. Any override via `round:timer:override` must record a timeline event.
 

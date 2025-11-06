@@ -4,7 +4,7 @@ import type {
   GameRoundCollectingEventPayload,
   GameRoundReviewEventPayload,
   PlayerState,
-  Room
+  Room,
 } from '@fairpath/shared';
 
 describe('GameManager submissions', () => {
@@ -13,7 +13,10 @@ describe('GameManager submissions', () => {
   let manager: GameManager;
   let room: Room;
 
-  const makePlayer = (id: string, overrides: Partial<PlayerState> = {}): PlayerState => ({
+  const makePlayer = (
+    id: string,
+    overrides: Partial<PlayerState> = {},
+  ): PlayerState => ({
     id,
     userId: `${id}-user`,
     displayName: `Player ${id}`,
@@ -28,7 +31,7 @@ describe('GameManager submissions', () => {
     role: id === 'player-1' ? 'HOST' : 'PLAYER',
     isReady: true,
     isHost: id === 'player-1',
-    ...overrides
+    ...overrides,
   });
 
   beforeEach(() => {
@@ -44,13 +47,13 @@ describe('GameManager submissions', () => {
           justice: 1,
           responsibility: 1,
           category: 'ethics',
-          locale: 'ru'
-        }))
+          locale: 'ru',
+        })),
     });
 
     const players: PlayerState[] = [
       makePlayer('player-1', { position: 0 }),
-      makePlayer('player-2', { position: 1, role: 'PLAYER', isHost: false })
+      makePlayer('player-2', { position: 1, role: 'PLAYER', isHost: false }),
     ];
 
     room = {
@@ -83,7 +86,7 @@ describe('GameManager submissions', () => {
         botEnabled: false,
         turnTimerSec: 60,
         voteTimerSec: 45,
-        showcaseTimerSec: 45
+        showcaseTimerSec: 45,
       },
       players,
       spectators: [],
@@ -91,7 +94,7 @@ describe('GameManager submissions', () => {
       readyThreshold: 2,
       isPrivate: false,
       allowSpectators: true,
-      autoAdvance: true
+      autoAdvance: true,
     };
   });
 
@@ -111,7 +114,11 @@ describe('GameManager submissions', () => {
     await manager.startRound(room);
     collectingEvents.length = 0; // ignore initial event from startRound
 
-    const roundAfterFirst = manager.submitAnswer(room.id, 'player-1', 'First answer');
+    const roundAfterFirst = manager.submitAnswer(
+      room.id,
+      'player-1',
+      'First answer',
+    );
 
     expect(roundAfterFirst.answers).toHaveLength(1);
     expect(collectingEvents).toHaveLength(1);
@@ -119,7 +126,11 @@ describe('GameManager submissions', () => {
     expect(collectingEvents[0].round.answers[0].playerId).toBe('player-1');
 
     collectingEvents.length = 0;
-    const roundAfterSecond = manager.submitAnswer(room.id, 'player-2', 'Second answer');
+    const roundAfterSecond = manager.submitAnswer(
+      room.id,
+      'player-2',
+      'Second answer',
+    );
 
     expect(roundAfterSecond.answers).toHaveLength(2);
     expect(collectingEvents).toHaveLength(1);
@@ -144,7 +155,9 @@ describe('GameManager submissions', () => {
       throw new Error('Expected current round to be active');
     }
 
-    const assignment = currentRound.reviewAssignments.find((item) => item.reviewerId === 'player-1');
+    const assignment = currentRound.reviewAssignments.find(
+      (item) => item.reviewerId === 'player-1',
+    );
     if (!assignment) {
       throw new Error('Expected review assignment for player-1');
     }
@@ -153,7 +166,7 @@ describe('GameManager submissions', () => {
       reviewerId: assignment.reviewerId,
       answerId: assignment.answerId,
       justice: 0.7,
-      responsibility: 0.6
+      responsibility: 0.6,
     });
 
     expect(updatedRound.ratings).toHaveLength(1);
@@ -161,7 +174,9 @@ describe('GameManager submissions', () => {
     expect(reviewEvents[0].round.ratings).toHaveLength(1);
 
     // complete remaining rating to ensure finalization emits results
-    const otherAssignment = currentRound.reviewAssignments.find((item) => item.reviewerId === 'player-2');
+    const otherAssignment = currentRound.reviewAssignments.find(
+      (item) => item.reviewerId === 'player-2',
+    );
     if (!otherAssignment) {
       throw new Error('Expected review assignment for player-2');
     }
@@ -173,7 +188,7 @@ describe('GameManager submissions', () => {
       reviewerId: otherAssignment.reviewerId,
       answerId: otherAssignment.answerId,
       justice: 0.8,
-      responsibility: 0.9
+      responsibility: 0.9,
     });
 
     expect(finalizeSpy).toHaveBeenCalled();
@@ -186,13 +201,18 @@ describe('GameManager submissions', () => {
     manager.on('round:collecting', (payload) => collectingEvents.push(payload));
     manager.on('round:review', (payload) => reviewEvents.push(payload));
 
-    const host = makePlayer('player-1', { position: 0, role: 'HOST', isHost: true, displayName: 'Host' });
+    const host = makePlayer('player-1', {
+      position: 0,
+      role: 'HOST',
+      isHost: true,
+      displayName: 'Host',
+    });
     const bot = makePlayer('player-bot', {
       userId: BOT_USER_ID,
       displayName: 'FairBot',
       position: 1,
       role: 'PLAYER',
-      isHost: false
+      isHost: false,
     });
 
     room.players = [host, bot];
@@ -204,7 +224,11 @@ describe('GameManager submissions', () => {
     await manager.startRound(room);
 
     const latestCollecting = collectingEvents.at(-1);
-    expect(latestCollecting?.round.answers.some((answer) => answer.playerId === bot.id)).toBe(true);
+    expect(
+      latestCollecting?.round.answers.some(
+        (answer) => answer.playerId === bot.id,
+      ),
+    ).toBe(true);
 
     collectingEvents.length = 0;
 

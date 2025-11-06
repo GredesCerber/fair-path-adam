@@ -10,7 +10,14 @@ export interface RoomOverviewProps {
   botEnabled?: boolean;
 }
 
-export function RoomOverview({ hostName, status, phase, timers, timeline, botEnabled = false }: RoomOverviewProps) {
+export function RoomOverview({
+  hostName,
+  status,
+  phase,
+  timers,
+  timeline,
+  botEnabled = false,
+}: RoomOverviewProps) {
   const { t, i18n } = useTranslation('common');
   const locale = resolveLocale(i18n.language);
   const translate = (key: string, fallback: string) => {
@@ -21,18 +28,35 @@ export function RoomOverview({ hostName, status, phase, timers, timeline, botEna
   const statusLabel = formatStatus(status ?? 'LOBBY', translate);
   const phaseLabel = formatPhase(phase ?? 'LOBBY', translate);
 
-  const timerConfigs: Array<{ key: keyof RoomTimerState; labelKey: string; fallback: string }> = [
+  const timerConfigs: Array<{
+    key: keyof RoomTimerState;
+    labelKey: string;
+    fallback: string;
+  }> = [
     { key: 'ready', labelKey: 'roomOverview.timers.ready', fallback: 'Ready' },
-    { key: 'collect', labelKey: 'roomOverview.timers.collect', fallback: 'Collect' },
-    { key: 'review', labelKey: 'roomOverview.timers.review', fallback: 'Review' },
-    { key: 'break', labelKey: 'roomOverview.timers.break', fallback: 'Break' }
+    {
+      key: 'collect',
+      labelKey: 'roomOverview.timers.collect',
+      fallback: 'Collect',
+    },
+    {
+      key: 'review',
+      labelKey: 'roomOverview.timers.review',
+      fallback: 'Review',
+    },
+    { key: 'break', labelKey: 'roomOverview.timers.break', fallback: 'Break' },
   ];
 
   const timersList = timerConfigs
     .map(({ key, labelKey, fallback }) => {
       const timer = timers[key];
       if (!timer) return null;
-  return renderTimer(translate(labelKey, fallback), timer, locale, labelKey);
+      return renderTimer(
+        translate(labelKey, fallback),
+        timer,
+        locale,
+        labelKey,
+      );
     })
     .filter(Boolean);
 
@@ -41,7 +65,9 @@ export function RoomOverview({ hostName, status, phase, timers, timeline, botEna
   return (
     <section className="space-y-6 rounded-lg bg-slate-900/80 p-6 shadow-lg">
       <header className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold text-slate-100">{translate('roomOverview.title', 'Room overview')}</h2>
+        <h2 className="text-lg font-semibold text-slate-100">
+          {translate('roomOverview.title', 'Room overview')}
+        </h2>
         <p className="text-sm text-slate-400">
           {translate('roomOverview.statusLabel', 'Status:')}{' '}
           <span className="font-medium text-slate-200">{statusLabel}</span> ·{' '}
@@ -73,10 +99,18 @@ export function RoomOverview({ hostName, status, phase, timers, timeline, botEna
               ) : null}
               <div className="flex items-center justify-between text-xs">
                 <dt>{translate('roomOverview.bot.label', 'FairBot')}</dt>
-                <dd className={botEnabled ? 'text-emerald-300' : 'text-slate-400'}>
+                <dd
+                  className={botEnabled ? 'text-emerald-300' : 'text-slate-400'}
+                >
                   {botEnabled
-                    ? translate('roomOverview.bot.enabled', 'FairBot is active for this room.')
-                    : translate('roomOverview.bot.disabled', 'FairBot is currently disabled.')}
+                    ? translate(
+                        'roomOverview.bot.enabled',
+                        'FairBot is active for this room.',
+                      )
+                    : translate(
+                        'roomOverview.bot.disabled',
+                        'FairBot is currently disabled.',
+                      )}
                 </dd>
               </div>
             </dl>
@@ -101,14 +135,22 @@ export function RoomOverview({ hostName, status, phase, timers, timeline, botEna
             </h3>
             {latestTimeline ? (
               <div>
-                <p className="mt-2 font-medium text-slate-100">{formatEventType(latestTimeline.type, translate)}</p>
+                <p className="mt-2 font-medium text-slate-100">
+                  {formatEventType(latestTimeline.type, translate)}
+                </p>
                 <p className="mt-1 text-slate-400">
-                  {new Date(latestTimeline.createdAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
+                  {new Date(latestTimeline.createdAt).toLocaleTimeString(
+                    locale,
+                    { hour: '2-digit', minute: '2-digit' },
+                  )}
                 </p>
               </div>
             ) : (
               <p className="mt-2 text-slate-500">
-                {translate('roomOverview.timeline.empty', 'No events yet — waiting for activity.')}
+                {translate(
+                  'roomOverview.timeline.empty',
+                  'No events yet — waiting for activity.',
+                )}
               </p>
             )}
           </div>
@@ -118,9 +160,24 @@ export function RoomOverview({ hostName, status, phase, timers, timeline, botEna
               {translate('roomOverview.quickHelp.title', 'Quick tips')}
             </h3>
             <ul className="mt-2 space-y-2 text-slate-300">
-              <li>{translate('roomOverview.quickHelp.waiting', 'Mark yourself ready so the host can start sooner.')}</li>
-              <li>{translate('roomOverview.quickHelp.host', 'Hosts can review settings before starting via the “Settings” button.')}</li>
-              <li>{translate('roomOverview.quickHelp.share', 'Copy the room link from the browser bar and share it with friends.')}</li>
+              <li>
+                {translate(
+                  'roomOverview.quickHelp.waiting',
+                  'Mark yourself ready so the host can start sooner.',
+                )}
+              </li>
+              <li>
+                {translate(
+                  'roomOverview.quickHelp.host',
+                  'Hosts can review settings before starting via the “Settings” button.',
+                )}
+              </li>
+              <li>
+                {translate(
+                  'roomOverview.quickHelp.share',
+                  'Copy the room link from the browser bar and share it with friends.',
+                )}
+              </li>
             </ul>
           </div>
         </aside>
@@ -140,18 +197,34 @@ function resolveLocale(language: string) {
   }
 }
 
-function renderTimer(label: string, timer: { startedAt: string; expiresAt: string }, locale: string, key?: string) {
+function renderTimer(
+  label: string,
+  timer: { startedAt: string; expiresAt: string },
+  locale: string,
+  key?: string,
+) {
   const started = new Date(timer.startedAt);
   const expires = new Date(timer.expiresAt);
   const totalMs = expires.getTime() - started.getTime();
   const remainingMs = expires.getTime() - Date.now();
-  const progress = Math.max(0, Math.min(100, 100 - (remainingMs / totalMs) * 100));
+  const progress = Math.max(
+    0,
+    Math.min(100, 100 - (remainingMs / totalMs) * 100),
+  );
 
   return (
-    <div key={key} className="space-y-2 rounded-md border border-slate-800 bg-slate-900/60 p-3">
+    <div
+      key={key}
+      className="space-y-2 rounded-md border border-slate-800 bg-slate-900/60 p-3"
+    >
       <header className="flex items-center justify-between text-[11px] uppercase tracking-wide text-slate-500">
         <span>{label}</span>
-        <span>{expires.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</span>
+        <span>
+          {expires.toLocaleTimeString(locale, {
+            hour: '2-digit',
+            minute: '2-digit',
+          })}
+        </span>
       </header>
       <div className="h-2 rounded-full bg-slate-800">
         <div
@@ -173,7 +246,7 @@ function formatStatus(status: string, translate: TranslateFn): string {
     IN_GAME: 'In game',
     PAUSED: 'Paused',
     FINISHED: 'Finished',
-    LOBBY: 'Lobby'
+    LOBBY: 'Lobby',
   };
   return translate(`roomOverview.status.${status}`, fallback[status] ?? status);
 }
@@ -185,11 +258,14 @@ function formatPhase(phase: string, translate: TranslateFn): string {
     SCORING: 'Scoring',
     ADVANCE: 'Next turn',
     FINISHED: 'Finished',
-    LOBBY: 'Lobby'
+    LOBBY: 'Lobby',
   };
   return translate(`roomOverview.phase.${phase}`, fallback[phase] ?? phase);
 }
 
-function formatEventType(type: RoomTimelineEvent['type'], translate: TranslateFn): string {
+function formatEventType(
+  type: RoomTimelineEvent['type'],
+  translate: TranslateFn,
+): string {
   return translate(`timeline.events.${type}`, type);
 }

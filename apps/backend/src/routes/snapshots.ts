@@ -1,6 +1,10 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth';
-import { createSnapshot, listSnapshots, restoreSnapshot } from '../services/snapshotService';
+import {
+  createSnapshot,
+  listSnapshots,
+  restoreSnapshot,
+} from '../services/snapshotService';
 
 const snapshotsRouter = Router({ mergeParams: true });
 
@@ -8,7 +12,10 @@ snapshotsRouter.get('/', requireAuth, async (req, res, next) => {
   try {
     const { roomId } = req.params as { roomId: string };
     const limit = req.query.limit ? Number(req.query.limit) : 10;
-    const snapshots = await listSnapshots(roomId, Number.isNaN(limit) ? 10 : Math.min(limit, 50));
+    const snapshots = await listSnapshots(
+      roomId,
+      Number.isNaN(limit) ? 10 : Math.min(limit, 50),
+    );
     res.json({ snapshots });
   } catch (error) {
     next(error);
@@ -42,17 +49,28 @@ snapshotsRouter.post('/', requireAuth, async (req, res, next) => {
   }
 });
 
-snapshotsRouter.post('/:snapshotId/restore', requireAuth, async (req, res, next) => {
-  try {
-    const { roomId, snapshotId } = req.params as { roomId: string; snapshotId: string };
-    const result = await restoreSnapshot({ roomId, snapshotId, userId: req.user!.id });
-    res.status(200).json(result);
-  } catch (error: any) {
-    if (typeof error?.statusCode === 'number') {
-      return res.status(error.statusCode).json({ error: error.message });
+snapshotsRouter.post(
+  '/:snapshotId/restore',
+  requireAuth,
+  async (req, res, next) => {
+    try {
+      const { roomId, snapshotId } = req.params as {
+        roomId: string;
+        snapshotId: string;
+      };
+      const result = await restoreSnapshot({
+        roomId,
+        snapshotId,
+        userId: req.user!.id,
+      });
+      res.status(200).json(result);
+    } catch (error: any) {
+      if (typeof error?.statusCode === 'number') {
+        return res.status(error.statusCode).json({ error: error.message });
+      }
+      next(error);
     }
-    next(error);
-  }
-});
+  },
+);
 
 export default snapshotsRouter;

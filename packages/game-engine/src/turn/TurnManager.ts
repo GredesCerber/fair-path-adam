@@ -11,7 +11,7 @@ export class TurnManager {
     this.state = {
       order,
       index: 0,
-      round: 1
+      round: 1,
     };
   }
 
@@ -22,7 +22,7 @@ export class TurnManager {
     this.state = {
       ...this.state,
       index: nextIndex,
-      round: nextRound
+      round: nextRound,
     };
 
     return this.state;

@@ -31,9 +31,15 @@ export const Nav = () => {
 
     const applyStoredLocale = async () => {
       try {
-        const storedLocale = typeof window !== 'undefined' ? window.localStorage.getItem('preferredLocale') : null;
+        const storedLocale =
+          typeof window !== 'undefined'
+            ? window.localStorage.getItem('preferredLocale')
+            : null;
         if (storedLocale && storedLocale !== locale) {
-          await router.replace({ pathname, query }, asPath, { locale: storedLocale, scroll: false });
+          await router.replace({ pathname, query }, asPath, {
+            locale: storedLocale,
+            scroll: false,
+          });
         }
       } catch {}
 
@@ -69,7 +75,10 @@ export const Nav = () => {
         } catch {}
       }
       enableSkipRoomLeave();
-      await router.replace({ pathname, query }, asPath, { locale: nextLocale, scroll: false });
+      await router.replace({ pathname, query }, asPath, {
+        locale: nextLocale,
+        scroll: false,
+      });
     } finally {
       disableSkipRoomLeave();
       setIsSwitchingLocale(false);
@@ -82,7 +91,10 @@ export const Nav = () => {
   return (
     <nav className="mx-auto flex max-w-5xl items-center justify-between p-4">
       <div className="flex items-center gap-4">
-        <Link href="/" className="group flex items-center gap-3 font-bold text-lg">
+        <Link
+          href="/"
+          className="group flex items-center gap-3 font-bold text-lg"
+        >
           <Image
             src="/logo_1.svg"
             alt={t('nav.logoAlt')}
@@ -100,7 +112,10 @@ export const Nav = () => {
           {t('nav.docs')}
         </Link>
         {loggedIn && (
-          <Link href="/admin/cards" className="text-sm text-slate-300 hover:text-white">
+          <Link
+            href="/admin/cards"
+            className="text-sm text-slate-300 hover:text-white"
+          >
             {t('nav.cards')}
           </Link>
         )}
@@ -112,26 +127,40 @@ export const Nav = () => {
           onClick={handleLocaleToggle}
           disabled={isSwitchingLocale}
           className="rounded-md border border-white/20 px-3 py-1 text-sm text-slate-200 transition hover:border-white/40 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
-          aria-label={t('nav.localeToggle', { locale: nextLocale.toUpperCase() })}
+          aria-label={t('nav.localeToggle', {
+            locale: nextLocale.toUpperCase(),
+          })}
           title={t('nav.localeCurrent', { locale: locale.toUpperCase() })}
         >
           {locale.toUpperCase()}
         </button>
         {!loggedIn ? (
           <>
-            <Link href="/auth/login" className="text-sm text-slate-300 hover:text-white">
+            <Link
+              href="/auth/login"
+              className="text-sm text-slate-300 hover:text-white"
+            >
               {t('nav.login')}
             </Link>
-            <Link href="/auth/register" className="rounded-md bg-primary px-3 py-1 text-sm font-semibold">
+            <Link
+              href="/auth/register"
+              className="rounded-md bg-primary px-3 py-1 text-sm font-semibold"
+            >
               {t('nav.register')}
             </Link>
           </>
         ) : (
           <>
-            <Link href="/profile" className="text-sm text-slate-300 hover:text-white">
+            <Link
+              href="/profile"
+              className="text-sm text-slate-300 hover:text-white"
+            >
               {t('nav.profile')}
             </Link>
-            <button onClick={handleLogout} className="text-sm text-slate-300 hover:text-white">
+            <button
+              onClick={handleLogout}
+              className="text-sm text-slate-300 hover:text-white"
+            >
               {t('nav.logout')}
             </button>
           </>

@@ -18,7 +18,10 @@ import type {
   GameRoundScore,
   GameRoundSnapshot,
   GameVirtueCard,
+<<<<<<< HEAD
   VirtueCategory
+=======
+>>>>>>> origin/copilot/cleanup-docs-structure
 } from '@fairpath/shared';
 import type { PlayerState, Room } from '@fairpath/shared';
 import { listCards } from '../services/cardService';
@@ -28,7 +31,7 @@ const DEFAULT_CONFIG: GameConfig = {
   totalRounds: 3,
   answerDurationSec: 60,
   reviewDurationSec: 45,
-  locale: 'ru'
+  locale: 'ru',
 };
 
 export type GameManagerEventMap = {
@@ -86,7 +89,9 @@ type RoundAnswerInternal = {
   submittedAt: number;
 };
 
-type RoundReviewAssignmentInternal = GameRoundReviewAssignment & { assignedAt: number };
+type RoundReviewAssignmentInternal = GameRoundReviewAssignment & {
+  assignedAt: number;
+};
 
 type RoundRatingInternal = GameRoundRating & { updatedAtMs: number };
 
@@ -133,7 +138,8 @@ function clampUnit(value: number): number {
 }
 
 function resolveCardValue(value: unknown, fallback: number): number {
-  const numeric = typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  const numeric =
+    typeof value === 'number' && Number.isFinite(value) ? value : fallback;
   const rounded = Math.round(numeric);
   return clamp(rounded, 1, 6);
 }
@@ -167,10 +173,16 @@ type CardSource = {
   translations?: CardTranslationSource[];
 };
 
-async function defaultCardProvider({ room, playerCount, locale }: Parameters<CardProvider>[0]): Promise<GameVirtueCard[]> {
+async function defaultCardProvider({
+  room,
+  playerCount,
+  locale,
+}: Parameters<CardProvider>[0]): Promise<GameVirtueCard[]> {
   const resolvedLocale = (locale ?? 'ru').toLowerCase();
   const rawCards = await listCards();
-  const cards = (Array.isArray(rawCards) ? rawCards : []) as unknown as CardSource[];
+  const cards = (Array.isArray(rawCards)
+    ? rawCards
+    : []) as unknown as CardSource[];
   const shuffled = shuffle(cards);
   const mapped: GameVirtueCard[] = [];
 
@@ -178,10 +190,16 @@ async function defaultCardProvider({ room, playerCount, locale }: Parameters<Car
     if (mapped.length >= playerCount) {
       break;
     }
-    const translations = Array.isArray(card.translations) ? card.translations : [];
+    const translations = Array.isArray(card.translations)
+      ? card.translations
+      : [];
     const translation =
-      translations.find((item) => item.locale.toLowerCase() === resolvedLocale) ??
-      translations.find((item) => item.locale.toLowerCase().startsWith(resolvedLocale.slice(0, 2))) ??
+      translations.find(
+        (item) => item.locale.toLowerCase() === resolvedLocale,
+      ) ??
+      translations.find((item) =>
+        item.locale.toLowerCase().startsWith(resolvedLocale.slice(0, 2)),
+      ) ??
       translations[0];
 
     if (!translation) {
@@ -218,16 +236,22 @@ async function defaultCardProvider({ room, playerCount, locale }: Parameters<Car
       responsibility,
       category: card.category ?? undefined,
       locale: translation.locale,
+<<<<<<< HEAD
       guidance: rawGuidance ?? undefined,
       followUpQuestions: followUp && followUp.length > 0 ? followUp : undefined,
       translations: localizedTranslations.length > 0 ? localizedTranslations : undefined
     };
 
     mapped.push(cardItem);
+=======
+    });
+>>>>>>> origin/copilot/cleanup-docs-structure
   }
 
   if (mapped.length < playerCount) {
-    throw Object.assign(new Error('not_enough_cards'), { code: 'not_enough_cards' });
+    throw Object.assign(new Error('not_enough_cards'), {
+      code: 'not_enough_cards',
+    });
   }
 
   return mapped;
@@ -247,24 +271,35 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     this.now = options.now ?? (() => Date.now());
     this.defaultConfig = {
       ...DEFAULT_CONFIG,
-      ...(options.defaultConfig ?? {})
+      ...(options.defaultConfig ?? {}),
     };
     this.cardProvider = options.cardProvider ?? defaultCardProvider;
   }
 
-  async startRound(room: Room, configOverride?: Partial<GameConfig>): Promise<GameRoundSnapshot> {
+  async startRound(
+    room: Room,
+    configOverride?: Partial<GameConfig>,
+  ): Promise<GameRoundSnapshot> {
     const session = this.ensureSession(room, configOverride);
 
     if (session.currentRound && session.currentRound.phase !== 'complete') {
-      throw Object.assign(new Error('round_in_progress'), { code: 'round_in_progress' });
+      throw Object.assign(new Error('round_in_progress'), {
+        code: 'round_in_progress',
+      });
     }
 
     const roundNumber = (session.completedRounds.at(-1)?.roundNumber ?? 0) + 1;
     if (roundNumber > session.config.totalRounds) {
-      throw Object.assign(new Error('round_limit_reached'), { code: 'round_limit_reached' });
+      throw Object.assign(new Error('round_limit_reached'), {
+        code: 'round_limit_reached',
+      });
     }
 
-    const assignments = await this.buildRoundAssignments(session, room, roundNumber);
+    const assignments = await this.buildRoundAssignments(
+      session,
+      room,
+      roundNumber,
+    );
     const startedAt = this.now();
     const answerDeadline = startedAt + session.config.answerDurationSec * 1000;
 
@@ -277,7 +312,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       answers: [],
       reviewAssignments: [],
       ratings: [],
-      scores: []
+      scores: [],
     };
 
     session.currentRound = round;
@@ -294,19 +329,22 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     this.emit('round:start', {
       roomId: session.roomId,
       round: snapshot,
-      scoreboard
+      scoreboard,
     });
 
     this.emit('round:collecting', {
       roomId: session.roomId,
       round: snapshot,
       scoreboard,
-      deadline: toIso(round.answerDeadline)
+      deadline: toIso(round.answerDeadline),
     });
 
     this.autoSubmitPendingBotAnswers(session, round);
 
-    if (round.phase === 'answer' && round.answers.length >= round.assignments.length) {
+    if (
+      round.phase === 'answer' &&
+      round.answers.length >= round.assignments.length
+    ) {
       this.transitionToReview(session);
     }
 
@@ -328,12 +366,17 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     return this.toRoundSnapshot(round);
   }
 
-  async nextRound(room: Room, configOverride?: Partial<GameConfig>): Promise<GameRoundSnapshot | null> {
+  async nextRound(
+    room: Room,
+    configOverride?: Partial<GameConfig>,
+  ): Promise<GameRoundSnapshot | null> {
     const session = this.ensureSession(room, configOverride);
 
     const round = this.ensureActiveRound(session);
     if (round.phase !== 'results' && round.phase !== 'complete') {
-      throw Object.assign(new Error('round_not_completed'), { code: 'round_not_completed' });
+      throw Object.assign(new Error('round_not_completed'), {
+        code: 'round_not_completed',
+      });
     }
 
     if (round.phase !== 'complete') {
@@ -353,22 +396,36 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     return this.startRound(room, configOverride);
   }
 
-  submitAnswer(roomId: string, playerId: string, text: string): GameRoundSnapshot {
+  submitAnswer(
+    roomId: string,
+    playerId: string,
+    text: string,
+  ): GameRoundSnapshot {
     const session = this.getSession(roomId);
     const round = this.ensureActiveRound(session);
 
     if (round.phase !== 'answer') {
-      throw Object.assign(new Error('phase_not_collecting'), { code: 'phase_not_collecting' });
+      throw Object.assign(new Error('phase_not_collecting'), {
+        code: 'phase_not_collecting',
+      });
     }
 
-    const assignment = round.assignments.find((item) => item.playerId === playerId);
+    const assignment = round.assignments.find(
+      (item) => item.playerId === playerId,
+    );
     if (!assignment) {
-      throw Object.assign(new Error('player_not_assigned'), { code: 'player_not_assigned' });
+      throw Object.assign(new Error('player_not_assigned'), {
+        code: 'player_not_assigned',
+      });
     }
 
-    const alreadyAnswered = round.answers.find((answer) => answer.playerId === playerId);
+    const alreadyAnswered = round.answers.find(
+      (answer) => answer.playerId === playerId,
+    );
     if (alreadyAnswered) {
-      throw Object.assign(new Error('answer_already_submitted'), { code: 'answer_already_submitted' });
+      throw Object.assign(new Error('answer_already_submitted'), {
+        code: 'answer_already_submitted',
+      });
     }
 
     const now = this.now();
@@ -378,12 +435,12 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       playerId,
       cardId: assignment.card.id,
       text: text.trim(),
-      submittedAt: now
+      submittedAt: now,
     });
 
     session.updatedAt = now;
 
-  this.autoSubmitPendingBotAnswers(session, round);
+    this.autoSubmitPendingBotAnswers(session, round);
 
     const snapshot = this.toRoundSnapshot(round);
     const scoreboard = this.getScoreboardArray(session);
@@ -392,7 +449,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       roomId: session.roomId,
       round: snapshot,
       scoreboard,
-      deadline: toIso(round.answerDeadline)
+      deadline: toIso(round.answerDeadline),
     });
 
     if (round.answers.length >= round.assignments.length) {
@@ -405,20 +462,31 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
 
   submitRating(
     roomId: string,
-    payload: { reviewerId: string; answerId: string; justice: number; responsibility: number }
+    payload: {
+      reviewerId: string;
+      answerId: string;
+      justice: number;
+      responsibility: number;
+    },
   ): GameRoundSnapshot {
     const session = this.getSession(roomId);
     const round = this.ensureActiveRound(session);
 
     if (round.phase !== 'review') {
-      throw Object.assign(new Error('phase_not_review'), { code: 'phase_not_review' });
+      throw Object.assign(new Error('phase_not_review'), {
+        code: 'phase_not_review',
+      });
     }
 
     const assignment = round.reviewAssignments.find(
-      (item) => item.reviewerId === payload.reviewerId && item.answerId === payload.answerId
+      (item) =>
+        item.reviewerId === payload.reviewerId &&
+        item.answerId === payload.answerId,
     );
     if (!assignment) {
-      throw Object.assign(new Error('review_assignment_missing'), { code: 'review_assignment_missing' });
+      throw Object.assign(new Error('review_assignment_missing'), {
+        code: 'review_assignment_missing',
+      });
     }
 
     const targetCard =
@@ -427,7 +495,9 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     const maxResponsibility = targetCard?.responsibility ?? 1;
 
     const existing = round.ratings.find(
-      (rating) => rating.reviewerId === payload.reviewerId && rating.answerId === payload.answerId
+      (rating) =>
+        rating.reviewerId === payload.reviewerId &&
+        rating.answerId === payload.answerId,
     );
     if (existing) {
       existing.justice = clampRating(payload.justice, maxJustice);
@@ -445,13 +515,16 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         responsibility: clampRating(payload.responsibility, maxResponsibility),
         submittedAt: toIso(now),
         updatedAt: toIso(now),
-        updatedAtMs: now
+        updatedAtMs: now,
       });
     }
 
     this.autoSubmitPendingBotRatings(session, round);
 
-    if (round.ratings.length >= round.reviewAssignments.length && round.reviewAssignments.length > 0) {
+    if (
+      round.ratings.length >= round.reviewAssignments.length &&
+      round.reviewAssignments.length > 0
+    ) {
       this.finalizeRound(session);
       return this.toRoundSnapshot(round);
     }
@@ -464,7 +537,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       round: snapshot,
       scoreboard,
       assignments: round.reviewAssignments,
-      deadline: round.reviewDeadline ? toIso(round.reviewDeadline) : undefined
+      deadline: round.reviewDeadline ? toIso(round.reviewDeadline) : undefined,
     });
 
     return snapshot;
@@ -474,12 +547,16 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     const session = this.getSession(payload.roomId);
     const round = this.findRoundByNumber(session, payload.roundNumber);
     if (!round) {
-      throw Object.assign(new Error('round_not_found'), { code: 'round_not_found' });
+      throw Object.assign(new Error('round_not_found'), {
+        code: 'round_not_found',
+      });
     }
 
     const rating = round.ratings.find((item) => item.id === payload.ratingId);
     if (!rating) {
-      throw Object.assign(new Error('rating_not_found'), { code: 'rating_not_found' });
+      throw Object.assign(new Error('rating_not_found'), {
+        code: 'rating_not_found',
+      });
     }
 
     const answer = round.answers.find((item) => item.id === rating.answerId) ?? null;
@@ -500,14 +577,14 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     this.recalculateRoundScores(session, round);
     this.updateScoreboard(session);
 
-  const snapshot = this.toRoundSnapshot(round);
+    const snapshot = this.toRoundSnapshot(round);
     const scoreboard = this.getScoreboardArray(session);
 
     this.emit('round:results', {
       roomId: session.roomId,
       round: snapshot,
       scoreboard,
-      roundScoreboard: round.scores
+      roundScoreboard: round.scores,
     });
 
     if (session.phase === 'finalPhase' && session.finalResults) {
@@ -534,17 +611,30 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     this.sessions.delete(roomId);
   }
 
-  private ensureSession(room: Room, configOverride?: Partial<GameConfig>): GameSession {
+  private ensureSession(
+    room: Room,
+    configOverride?: Partial<GameConfig>,
+  ): GameSession {
     let session = this.sessions.get(room.id);
     const mergedConfig: GameConfig = {
       ...this.defaultConfig,
       ...(configOverride ?? {}),
-      totalRounds: configOverride?.totalRounds ?? this.defaultConfig.totalRounds ?? DEFAULT_CONFIG.totalRounds,
+      totalRounds:
+        configOverride?.totalRounds ??
+        this.defaultConfig.totalRounds ??
+        DEFAULT_CONFIG.totalRounds,
       answerDurationSec:
-        configOverride?.answerDurationSec ?? this.defaultConfig.answerDurationSec ?? DEFAULT_CONFIG.answerDurationSec,
+        configOverride?.answerDurationSec ??
+        this.defaultConfig.answerDurationSec ??
+        DEFAULT_CONFIG.answerDurationSec,
       reviewDurationSec:
-        configOverride?.reviewDurationSec ?? this.defaultConfig.reviewDurationSec ?? DEFAULT_CONFIG.reviewDurationSec,
-      locale: configOverride?.locale ?? this.defaultConfig.locale ?? DEFAULT_CONFIG.locale
+        configOverride?.reviewDurationSec ??
+        this.defaultConfig.reviewDurationSec ??
+        DEFAULT_CONFIG.reviewDurationSec,
+      locale:
+        configOverride?.locale ??
+        this.defaultConfig.locale ??
+        DEFAULT_CONFIG.locale,
     };
 
     if (!session) {
@@ -560,7 +650,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         timer: null,
         startedAt: 0,
         updatedAt: this.now(),
-        finalResults: null
+        finalResults: null,
       };
       this.sessions.set(room.id, session);
     } else {
@@ -576,16 +666,19 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
 
   private syncPlayers(session: GameSession, players: PlayerState[]) {
     const existingIds = new Set(session.players.keys());
-    const ordered = [...players].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+    const ordered = [...players].sort(
+      (a, b) => (a.position ?? 0) - (b.position ?? 0),
+    );
 
     ordered.forEach((player, index) => {
       const record: GamePlayer = {
         id: player.id,
         userId: player.userId,
-        displayName: player.displayName ?? player.nickname ?? `Player ${index + 1}`,
+        displayName:
+          player.displayName ?? player.nickname ?? `Player ${index + 1}`,
         avatarUrl: player.avatarUrl ?? null,
         order: player.position ?? index,
-        isBot: player.userId === BOT_USER_ID || player.role === 'BOT'
+        isBot: player.userId === BOT_USER_ID || player.role === 'BOT',
       };
       session.players.set(player.id, record);
       existingIds.delete(player.id);
@@ -594,12 +687,16 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     existingIds.forEach((id) => session.players.delete(id));
   }
 
-  private async buildRoundAssignments(session: GameSession, room: Room, roundNumber: number) {
+  private async buildRoundAssignments(
+    session: GameSession,
+    room: Room,
+    roundNumber: number,
+  ) {
     const cards = await this.cardProvider({
       room,
       roundNumber,
       playerCount: session.players.size,
-      locale: session.config.locale
+      locale: session.config.locale,
     });
 
     const shuffledPlayers = shuffle([...session.players.values()]);
@@ -620,7 +717,10 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     session.timer = setTimeout(() => {
       try {
         const current = this.ensureActiveRound(session);
-        if (current.roundNumber === round.roundNumber && current.phase === 'answer') {
+        if (
+          current.roundNumber === round.roundNumber &&
+          current.phase === 'answer'
+        ) {
           this.transitionToReview(session);
         }
       } catch (error) {
@@ -641,7 +741,10 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     session.timer = setTimeout(() => {
       try {
         const current = this.ensureActiveRound(session);
-        if (current.roundNumber === round.roundNumber && current.phase === 'review') {
+        if (
+          current.roundNumber === round.roundNumber &&
+          current.phase === 'review'
+        ) {
           this.finalizeRound(session);
         }
       } catch (error) {
@@ -681,7 +784,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       round: snapshot,
       scoreboard,
       assignments: round.reviewAssignments,
-      deadline: round.reviewDeadline ? toIso(round.reviewDeadline) : undefined
+      deadline: round.reviewDeadline ? toIso(round.reviewDeadline) : undefined,
     });
 
     this.autoSubmitPendingBotRatings(session, round);
@@ -716,7 +819,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       roomId: session.roomId,
       round: snapshot,
       scoreboard,
-      roundScoreboard: round.scores
+      roundScoreboard: round.scores,
     });
 
     if (round.roundNumber >= session.config.totalRounds) {
@@ -725,23 +828,29 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
   }
 
   private recalculateRoundScores(session: GameSession, round: RoundInternal) {
-  const scoreByPlayer = new Map<string, GameRoundScore>();
+    const scoreByPlayer = new Map<string, GameRoundScore>();
 
-    const answersByPlayer = new Map(round.answers.map((answer) => [answer.playerId, answer] as const));
+    const answersByPlayer = new Map(
+      round.answers.map((answer) => [answer.playerId, answer] as const),
+    );
 
     for (const assignment of round.assignments) {
       const answer = answersByPlayer.get(assignment.playerId);
-      const ratings = round.ratings.filter((rating) => rating.answerId === answer?.id);
+      const ratings = round.ratings.filter(
+        (rating) => rating.answerId === answer?.id,
+      );
 
       const averageJustice = ratings.length
         ? ratings.reduce((sum, item) => sum + item.justice, 0) / ratings.length
         : 0;
       const averageResponsibility = ratings.length
-        ? ratings.reduce((sum, item) => sum + item.responsibility, 0) / ratings.length
+        ? ratings.reduce((sum, item) => sum + item.responsibility, 0) /
+          ratings.length
         : 0;
 
       const justiceScore = averageJustice * assignment.card.justice;
-      const responsibilityScore = averageResponsibility * assignment.card.responsibility;
+      const responsibilityScore =
+        averageResponsibility * assignment.card.responsibility;
       const totalPoints = justiceScore + responsibilityScore;
 
       scoreByPlayer.set(assignment.playerId, {
@@ -755,7 +864,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         justiceScore,
         responsibilityScore,
         totalPoints,
-        ratingsCount: ratings.length
+        ratingsCount: ratings.length,
       });
     }
 
@@ -766,7 +875,11 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
   private updateScoreboard(session: GameSession) {
     const rounds: RoundInternal[] = [];
     rounds.push(...session.completedRounds);
-    if (session.currentRound && (session.currentRound.phase === 'results' || session.currentRound.phase === 'complete')) {
+    if (
+      session.currentRound &&
+      (session.currentRound.phase === 'results' ||
+        session.currentRound.phase === 'complete')
+    ) {
       rounds.push(session.currentRound);
     }
 
@@ -780,7 +893,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         totalPoints: 0,
         justiceTotal: 0,
         responsibilityTotal: 0,
-        rounds: []
+        rounds: [],
       });
     }
 
@@ -793,7 +906,12 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         accumulator.totalPoints += score.totalPoints;
         accumulator.justiceTotal += score.justiceScore;
         accumulator.responsibilityTotal += score.responsibilityScore;
-        accumulator.rounds = [...accumulator.rounds.filter((item) => item.roundNumber !== score.roundNumber), score];
+        accumulator.rounds = [
+          ...accumulator.rounds.filter(
+            (item) => item.roundNumber !== score.roundNumber,
+          ),
+          score,
+        ];
       }
     }
 
@@ -814,43 +932,66 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       roomId: session.roomId,
       scoreboard,
       titles,
-      rounds: rounds.map((round) => this.toRoundSnapshot(round))
+      rounds: rounds.map((round) => this.toRoundSnapshot(round)),
     };
 
     this.emit('game:finalResults', {
       roomId: session.roomId,
-      results: session.finalResults
+      results: session.finalResults,
     });
   }
 
-  private determineTitles(scoreboard: GameScoreboardEntry[]): GamePlayerTitle[] {
-  const titles: GamePlayerTitle[] = [];
+  private determineTitles(
+    scoreboard: GameScoreboardEntry[],
+  ): GamePlayerTitle[] {
+    const titles: GamePlayerTitle[] = [];
     if (scoreboard.length === 0) {
       return titles;
     }
 
     const maxJustice = Math.max(...scoreboard.map((item) => item.justiceTotal));
-    const maxResponsibility = Math.max(...scoreboard.map((item) => item.responsibilityTotal));
+    const maxResponsibility = Math.max(
+      ...scoreboard.map((item) => item.responsibilityTotal),
+    );
     const maxTotal = Math.max(...scoreboard.map((item) => item.totalPoints));
 
     scoreboard
       .filter((item) => item.justiceTotal === maxJustice)
-      .forEach((item) => titles.push({ type: 'most-just', playerId: item.playerId, value: item.justiceTotal }));
+      .forEach((item) =>
+        titles.push({
+          type: 'most-just',
+          playerId: item.playerId,
+          value: item.justiceTotal,
+        }),
+      );
 
     scoreboard
       .filter((item) => item.responsibilityTotal === maxResponsibility)
       .forEach((item) =>
-        titles.push({ type: 'most-responsible', playerId: item.playerId, value: item.responsibilityTotal })
+        titles.push({
+          type: 'most-responsible',
+          playerId: item.playerId,
+          value: item.responsibilityTotal,
+        }),
       );
 
     scoreboard
       .filter((item) => item.totalPoints === maxTotal)
-      .forEach((item) => titles.push({ type: 'best-answer', playerId: item.playerId, value: item.totalPoints }));
+      .forEach((item) =>
+        titles.push({
+          type: 'best-answer',
+          playerId: item.playerId,
+          value: item.totalPoints,
+        }),
+      );
 
     return titles;
   }
 
-  private getPlayer(session: GameSession, playerId: string): GamePlayer | undefined {
+  private getPlayer(
+    session: GameSession,
+    playerId: string,
+  ): GamePlayer | undefined {
     return session.players.get(playerId);
   }
 
@@ -907,17 +1048,26 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
 
   private generateBotRatingValues(
     round: RoundInternal,
-    assignment: RoundReviewAssignmentInternal
+    assignment: RoundReviewAssignmentInternal,
   ): { justice: number; responsibility: number } {
-    const answer = round.answers.find((item) => item.id === assignment.answerId) ?? null;
+    const answer =
+      round.answers.find((item) => item.id === assignment.answerId) ?? null;
     const targetCard = answer
-      ? round.assignments.find((item) => item.playerId === answer.playerId)?.card ?? null
+      ? (round.assignments.find((item) => item.playerId === answer.playerId)
+          ?.card ?? null)
       : null;
 
+<<<<<<< HEAD
     const maxJustice = targetCard?.justice ?? 1;
     const maxResponsibility = targetCard?.responsibility ?? 1;
     const baseJustice = maxJustice * 0.6;
     const baseResponsibility = maxResponsibility * 0.6;
+=======
+    const baseJustice = targetCard ? clampUnit(targetCard.justice / 6) : 0.6;
+    const baseResponsibility = targetCard
+      ? clampUnit(targetCard.responsibility / 6)
+      : 0.6;
+>>>>>>> origin/copilot/cleanup-docs-structure
     const isSelfReview = answer?.playerId === assignment.reviewerId;
 
     const applyVariation = (base: number, cap: number, spreadRatio = 0.2) =>
@@ -925,18 +1075,31 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
 
     if (isSelfReview) {
       return {
+<<<<<<< HEAD
         justice: applyVariation(maxJustice * 0.5, maxJustice, 0.1),
         responsibility: applyVariation(maxResponsibility * 0.5, maxResponsibility, 0.1)
+=======
+        justice: applyVariation(0.5, 0.1),
+        responsibility: applyVariation(0.5, 0.1),
+>>>>>>> origin/copilot/cleanup-docs-structure
       };
     }
 
     return {
+<<<<<<< HEAD
       justice: applyVariation(baseJustice, maxJustice),
       responsibility: applyVariation(baseResponsibility, maxResponsibility)
+=======
+      justice: applyVariation(baseJustice),
+      responsibility: applyVariation(baseResponsibility),
+>>>>>>> origin/copilot/cleanup-docs-structure
     };
   }
 
-  private autoSubmitPendingBotAnswers(session: GameSession, round: RoundInternal): boolean {
+  private autoSubmitPendingBotAnswers(
+    session: GameSession,
+    round: RoundInternal,
+  ): boolean {
     if (round.phase !== 'answer') {
       return false;
     }
@@ -948,7 +1111,9 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         continue;
       }
 
-      const alreadyAnswered = round.answers.some((answer) => answer.playerId === assignment.playerId);
+      const alreadyAnswered = round.answers.some(
+        (answer) => answer.playerId === assignment.playerId,
+      );
       if (alreadyAnswered) {
         continue;
       }
@@ -960,7 +1125,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         playerId: assignment.playerId,
         cardId: assignment.card.id,
         text: this.generateBotAnswerText(assignment.card),
-        submittedAt: now
+        submittedAt: now,
       });
       session.updatedAt = now;
       changed = true;
@@ -974,14 +1139,17 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         roomId: session.roomId,
         round: snapshot,
         scoreboard,
-        deadline: toIso(round.answerDeadline)
+        deadline: toIso(round.answerDeadline),
       });
     }
 
     return changed;
   }
 
-  private autoSubmitPendingBotRatings(session: GameSession, round: RoundInternal): boolean {
+  private autoSubmitPendingBotRatings(
+    session: GameSession,
+    round: RoundInternal,
+  ): boolean {
     if (round.phase !== 'review' || round.reviewAssignments.length === 0) {
       return false;
     }
@@ -994,7 +1162,9 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       }
 
       const existing = round.ratings.find(
-        (rating) => rating.reviewerId === assignment.reviewerId && rating.answerId === assignment.answerId
+        (rating) =>
+          rating.reviewerId === assignment.reviewerId &&
+          rating.answerId === assignment.answerId,
       );
       if (existing) {
         continue;
@@ -1011,7 +1181,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         responsibility: values.responsibility,
         submittedAt: toIso(now),
         updatedAt: toIso(now),
-        updatedAtMs: now
+        updatedAtMs: now,
       });
       session.updatedAt = now;
       changed = true;
@@ -1026,14 +1196,19 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         round: snapshot,
         scoreboard,
         assignments: round.reviewAssignments,
-        deadline: round.reviewDeadline ? toIso(round.reviewDeadline) : undefined
+        deadline: round.reviewDeadline
+          ? toIso(round.reviewDeadline)
+          : undefined,
       });
     }
 
     return changed;
   }
 
-  private distributeAnswers(session: GameSession, round: RoundInternal): RoundReviewAssignmentInternal[] {
+  private distributeAnswers(
+    session: GameSession,
+    round: RoundInternal,
+  ): RoundReviewAssignmentInternal[] {
     const assignments: RoundReviewAssignmentInternal[] = [];
     if (round.answers.length === 0) {
       return assignments;
@@ -1042,10 +1217,14 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     const answersPool = shuffle([...round.answers]);
     const players = shuffle([...session.players.values()]);
 
-    const answerById = new Map(answersPool.map((answer) => [answer.id, answer] as const));
+    const answerById = new Map(
+      answersPool.map((answer) => [answer.id, answer] as const),
+    );
 
     players.forEach((player) => {
-      const candidateIndex = answersPool.findIndex((answer) => answer.playerId !== player.id);
+      const candidateIndex = answersPool.findIndex(
+        (answer) => answer.playerId !== player.id,
+      );
       let assigned: RoundAnswerInternal | undefined;
 
       if (candidateIndex >= 0) {
@@ -1053,7 +1232,9 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       } else if (answersPool.length > 0) {
         assigned = answersPool.shift();
       } else {
-        assigned = round.answers.find((answer) => answer.playerId !== player.id);
+        assigned = round.answers.find(
+          (answer) => answer.playerId !== player.id,
+        );
       }
 
       if (!assigned) {
@@ -1066,7 +1247,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         answerId: assigned.id,
         roundNumber: round.roundNumber,
         cardId: assigned.cardId,
-        assignedAt: this.now()
+        assignedAt: this.now(),
       });
 
       if (!answerById.has(assigned.id)) {
@@ -1076,7 +1257,8 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
 
     if (assignments.length < session.players.size && round.answers.length > 0) {
       const remainingPlayers = [...session.players.keys()].filter(
-        (playerId) => !assignments.some((assignment) => assignment.reviewerId === playerId)
+        (playerId) =>
+          !assignments.some((assignment) => assignment.reviewerId === playerId),
       );
       const answers = [...answerById.values()];
       remainingPlayers.forEach((playerId, index) => {
@@ -1090,7 +1272,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
           answerId: answer.id,
           roundNumber: round.roundNumber,
           cardId: answer.cardId,
-          assignedAt: this.now()
+          assignedAt: this.now(),
         });
       });
     }
@@ -1112,7 +1294,9 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
 
   private ensureActiveRound(session: GameSession): RoundInternal {
     if (!session.currentRound) {
-      throw Object.assign(new Error('round_not_active'), { code: 'round_not_active' });
+      throw Object.assign(new Error('round_not_active'), {
+        code: 'round_not_active',
+      });
     }
     return session.currentRound;
   }
@@ -1120,7 +1304,9 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
   private getSession(roomId: string): GameSession {
     const session = this.sessions.get(roomId);
     if (!session) {
-      throw Object.assign(new Error('game_not_started'), { code: 'game_not_started' });
+      throw Object.assign(new Error('game_not_started'), {
+        code: 'game_not_started',
+      });
     }
     return session;
   }
@@ -1131,23 +1317,28 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       phase: round.phase,
       startedAt: toIso(round.startedAt),
       answerDeadline: toIso(round.answerDeadline),
-      reviewDeadline: round.reviewDeadline ? toIso(round.reviewDeadline) : undefined,
+      reviewDeadline: round.reviewDeadline
+        ? toIso(round.reviewDeadline)
+        : undefined,
       completedAt: round.completedAt ? toIso(round.completedAt) : undefined,
-      assignments: round.assignments.map((item) => ({ playerId: item.playerId, card: item.card })),
+      assignments: round.assignments.map((item) => ({
+        playerId: item.playerId,
+        card: item.card,
+      })),
       answers: round.answers.map((item) => ({
         id: item.id,
         roundNumber: item.roundNumber,
         playerId: item.playerId,
         cardId: item.cardId,
         text: item.text,
-        submittedAt: toIso(item.submittedAt)
+        submittedAt: toIso(item.submittedAt),
       })),
       reviewAssignments: round.reviewAssignments.map((item) => ({
         id: item.id,
         reviewerId: item.reviewerId,
         answerId: item.answerId,
         roundNumber: item.roundNumber,
-        cardId: item.cardId
+        cardId: item.cardId,
       })),
       ratings: round.ratings.map((item) => ({
         id: item.id,
@@ -1159,11 +1350,14 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         submittedAt: item.submittedAt,
         updatedAt: item.updatedAt,
         appealedBy: item.appealedBy,
-        appealReason: item.appealReason
+        appealReason: item.appealReason,
       })),
       scores: round.scores,
+<<<<<<< HEAD
       activeAppeal: null,
       appealHistory: []
+=======
+>>>>>>> origin/copilot/cleanup-docs-structure
     };
   }
 
@@ -1173,20 +1367,33 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       hostId: session.hostId,
       phase: session.phase,
       config: session.config,
-      currentRound: session.currentRound ? this.toRoundSnapshot(session.currentRound) : null,
-      completedRounds: session.completedRounds.map((round) => this.toRoundSnapshot(round)),
+      currentRound: session.currentRound
+        ? this.toRoundSnapshot(session.currentRound)
+        : null,
+      completedRounds: session.completedRounds.map((round) =>
+        this.toRoundSnapshot(round),
+      ),
       scoreboard: this.getScoreboardArray(session),
       finalResults: session.finalResults,
-      startedAt: session.startedAt ? toIso(session.startedAt) : toIso(session.updatedAt),
-      updatedAt: toIso(session.updatedAt)
+      startedAt: session.startedAt
+        ? toIso(session.startedAt)
+        : toIso(session.updatedAt),
+      updatedAt: toIso(session.updatedAt),
     };
   }
 
-  private findRoundByNumber(session: GameSession, roundNumber: number): RoundInternal | null {
+  private findRoundByNumber(
+    session: GameSession,
+    roundNumber: number,
+  ): RoundInternal | null {
     if (session.currentRound?.roundNumber === roundNumber) {
       return session.currentRound;
     }
-    return session.completedRounds.find((round) => round.roundNumber === roundNumber) ?? null;
+    return (
+      session.completedRounds.find(
+        (round) => round.roundNumber === roundNumber,
+      ) ?? null
+    );
   }
 
   private clearTimer(session: GameSession) {

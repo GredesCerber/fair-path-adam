@@ -5,7 +5,7 @@ import type {
   RoomDeletedPayload,
   RoomStatePayload,
   RoomTimelineEvent,
-  SyncBundlePayload
+  SyncBundlePayload,
 } from '@fairpath/shared';
 import socketClient from './socket';
 import { disableSkipRoomLeave, isSkipRoomLeaveEnabled } from './sessionFlags';
@@ -14,7 +14,9 @@ type SocketAckSuccess<T> = { ok: true; data: T };
 type SocketAckError = { ok: false; error: { code: string; message?: string } };
 type SocketAck<T> = SocketAckSuccess<T> | SocketAckError | undefined;
 
-function isRoomStateAck(ack: SocketAck<unknown>): ack is SocketAckSuccess<RoomStatePayload> {
+function isRoomStateAck(
+  ack: SocketAck<unknown>,
+): ack is SocketAckSuccess<RoomStatePayload> {
   return Boolean(ack && ack.ok === true);
 }
 
@@ -36,18 +38,23 @@ export function useRoomState(roomId?: string | null) {
       return () => {};
     }
 
-  activeRoomId.current = roomId;
+    activeRoomId.current = roomId;
     setLoading(true);
     setError(null);
     setDeletion(null);
-  disableSkipRoomLeave();
+    disableSkipRoomLeave();
 
-    const resolveJoinErrorMessage = (error?: { code?: string; message?: string }) => {
+    const resolveJoinErrorMessage = (error?: {
+      code?: string;
+      message?: string;
+    }) => {
       if (!error) {
         return t('rooms.errors.joinFailed');
       }
 
-      const candidates = [error.message, error.code].filter((value): value is string => Boolean(value));
+      const candidates = [error.message, error.code].filter(
+        (value): value is string => Boolean(value),
+      );
       for (const key of candidates) {
         const translation = t(`rooms.errors.${key}`);
         if (translation !== `rooms.errors.${key}`) {
@@ -83,9 +90,9 @@ export function useRoomState(roomId?: string | null) {
             ...prev.room,
             config: {
               ...(prev.room.config ?? {}),
-              ...payload.config
-            }
-          }
+              ...payload.config,
+            },
+          },
         };
       });
     };
@@ -119,20 +126,28 @@ export function useRoomState(roomId?: string | null) {
         return;
       }
 
-      socketClient.emit('room:join', { roomId: targetRoomId }, (ack: SocketAck<RoomStatePayload>) => {
-        if (ack && isRoomStateAck(ack)) {
-          applyRoomState(ack.data as RoomStatePayload | SyncBundlePayload);
-          return;
-        }
-        setLoading(false);
-        setError(resolveJoinErrorMessage(ack?.error));
-      });
+      socketClient.emit(
+        'room:join',
+        { roomId: targetRoomId },
+        (ack: SocketAck<RoomStatePayload>) => {
+          if (ack && isRoomStateAck(ack)) {
+            applyRoomState(ack.data as RoomStatePayload | SyncBundlePayload);
+            return;
+          }
+          setLoading(false);
+          setError(resolveJoinErrorMessage(ack?.error));
+        },
+      );
 
-      socketClient.emit('sync:request', { roomId: targetRoomId }, (ack: SocketAck<SyncBundlePayload>) => {
-        if (ack && isRoomStateAck(ack)) {
-          applyRoomState(ack.data as RoomStatePayload | SyncBundlePayload);
-        }
-      });
+      socketClient.emit(
+        'sync:request',
+        { roomId: targetRoomId },
+        (ack: SocketAck<SyncBundlePayload>) => {
+          if (ack && isRoomStateAck(ack)) {
+            applyRoomState(ack.data as RoomStatePayload | SyncBundlePayload);
+          }
+        },
+      );
     };
 
     attemptJoin();
@@ -159,12 +174,20 @@ export function useRoomState(roomId?: string | null) {
     loading,
     error,
     deletion,
-    deleted: Boolean(deletion)
+    deleted: Boolean(deletion),
   } as const;
 }
 
-export function normalizeRoomStatePayload(payload: RoomStatePayload | SyncBundlePayload) {
-  if (payload && typeof payload === 'object' && 'room' in payload && payload.room && 'room' in (payload as SyncBundlePayload).room) {
+export function normalizeRoomStatePayload(
+  payload: RoomStatePayload | SyncBundlePayload,
+) {
+  if (
+    payload &&
+    typeof payload === 'object' &&
+    'room' in payload &&
+    payload.room &&
+    'room' in (payload as SyncBundlePayload).room
+  ) {
     const bundle = payload as SyncBundlePayload;
     const roomState = bundle.room;
     const timeline = bundle.timeline ?? roomState.timeline ?? [];
@@ -174,6 +197,6 @@ export function normalizeRoomStatePayload(payload: RoomStatePayload | SyncBundle
   const roomState = payload as RoomStatePayload;
   return {
     state: roomState,
-    timeline: roomState.timeline ?? []
+    timeline: roomState.timeline ?? [],
   };
 }

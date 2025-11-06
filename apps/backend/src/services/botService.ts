@@ -1,16 +1,10 @@
 import bcrypt from 'bcryptjs';
 import type {
-<<<<<<< HEAD
   RoundAssignmentsMap,
   RoundState,
   RoundVoteValue,
   RoundScenario,
-  VirtueCategory
-=======
-  RoundState,
-  RoundVoteValue,
-  RoundScenario,
->>>>>>> origin/copilot/cleanup-docs-structure
+  VirtueCategory,
 } from '@fairpath/shared';
 import { prisma } from '../lib/prisma';
 

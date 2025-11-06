@@ -18,10 +18,7 @@ import type {
   GameRoundScore,
   GameRoundSnapshot,
   GameVirtueCard,
-<<<<<<< HEAD
-  VirtueCategory
-=======
->>>>>>> origin/copilot/cleanup-docs-structure
+  VirtueCategory,
 } from '@fairpath/shared';
 import type { PlayerState, Room } from '@fairpath/shared';
 import { listCards } from '../services/cardService';
@@ -206,15 +203,15 @@ async function defaultCardProvider({
       continue;
     }
 
-    const justice = resolveCardValue(card.impactFairness ?? 3, 3);
-    const responsibility = resolveCardValue(card.impactResponsibility ?? 3, 3);
-
-    const payload = card.payload && typeof card.payload === 'object' ? card.payload : {};
+    const payload =
+      card.payload && typeof card.payload === 'object' ? card.payload : {};
     const rawGuidance =
       typeof (payload as { guidance?: unknown }).guidance === 'string'
         ? ((payload as { guidance: string }).guidance ?? '').trim()
         : undefined;
-    const followUp = Array.isArray((payload as { followUpQuestions?: unknown }).followUpQuestions)
+    const followUp = Array.isArray(
+      (payload as { followUpQuestions?: unknown }).followUpQuestions,
+    )
       ? (payload as { followUpQuestions: unknown[] }).followUpQuestions
           .map((item) => (typeof item === 'string' ? item.trim() : String(item)))
           .filter((item) => item.length > 0)
@@ -224,11 +221,14 @@ async function defaultCardProvider({
       .map((item) => ({
         locale: item.locale,
         title: item.title,
-        description: item.body
+        description: item.body,
       }))
       .filter((item) => Boolean(item.title) && Boolean(item.description));
 
-    const cardItem: GameVirtueCard = {
+    const justice = resolveCardValue(card.impactFairness ?? 3, 3);
+    const responsibility = resolveCardValue(card.impactResponsibility ?? 3, 3);
+
+    mapped.push({
       id: card.id,
       title: translation.title,
       description: translation.body,
@@ -236,16 +236,12 @@ async function defaultCardProvider({
       responsibility,
       category: card.category ?? undefined,
       locale: translation.locale,
-<<<<<<< HEAD
       guidance: rawGuidance ?? undefined,
-      followUpQuestions: followUp && followUp.length > 0 ? followUp : undefined,
-      translations: localizedTranslations.length > 0 ? localizedTranslations : undefined
-    };
-
-    mapped.push(cardItem);
-=======
+      followUpQuestions:
+        followUp && followUp.length > 0 ? followUp : undefined,
+      translations:
+        localizedTranslations.length > 0 ? localizedTranslations : undefined,
     });
->>>>>>> origin/copilot/cleanup-docs-structure
   }
 
   if (mapped.length < playerCount) {
@@ -490,7 +486,8 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     }
 
     const targetCard =
-      round.assignments.find((item) => item.card.id === assignment.cardId)?.card ?? null;
+      round.assignments.find((item) => item.card.id === assignment.cardId)
+        ?.card ?? null;
     const maxJustice = targetCard?.justice ?? 1;
     const maxResponsibility = targetCard?.responsibility ?? 1;
 
@@ -501,7 +498,10 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     );
     if (existing) {
       existing.justice = clampRating(payload.justice, maxJustice);
-      existing.responsibility = clampRating(payload.responsibility, maxResponsibility);
+      existing.responsibility = clampRating(
+        payload.responsibility,
+        maxResponsibility,
+      );
       existing.updatedAt = toIso(this.now());
       existing.updatedAtMs = this.now();
     } else {
@@ -512,7 +512,10 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         answerId: payload.answerId,
         reviewerId: payload.reviewerId,
         justice: clampRating(payload.justice, maxJustice),
-        responsibility: clampRating(payload.responsibility, maxResponsibility),
+        responsibility: clampRating(
+          payload.responsibility,
+          maxResponsibility,
+        ),
         submittedAt: toIso(now),
         updatedAt: toIso(now),
         updatedAtMs: now,
@@ -568,7 +571,10 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
 
     const now = this.now();
     rating.justice = clampRating(payload.justice, maxJustice);
-    rating.responsibility = clampRating(payload.responsibility, maxResponsibility);
+    rating.responsibility = clampRating(
+      payload.responsibility,
+      maxResponsibility,
+    );
     rating.appealedBy = payload.updatedBy;
     rating.appealReason = payload.reason;
     rating.updatedAt = toIso(now);
@@ -1012,27 +1018,41 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     const categoryMapRu: Record<VirtueCategory, string> = {
       HONESTY: 'Чтобы сохранить честность,',
       FAIRNESS: 'Для справедливости,',
-      RESPONSIBILITY: 'Чтобы проявить ответственность,'
+      RESPONSIBILITY: 'Чтобы проявить ответственность,',
     };
     const categoryMapKz: Record<VirtueCategory, string> = {
       HONESTY: 'Шындықты сақтау үшін',
       FAIRNESS: 'Әділдік үшін',
-      RESPONSIBILITY: 'Жауапкершілікті көрсету үшін'
+      RESPONSIBILITY: 'Жауапкершілікті көрсету үшін',
     };
     const prefix = (isKz ? categoryMapKz : categoryMapRu)[category] ?? '';
 
     const guidance =
-      typeof cardWithExtras.guidance === 'string' ? cardWithExtras.guidance.trim() : '';
-    const baseText = guidance.length > 0 ? guidance : card.description ?? card.title ?? '';
+      typeof cardWithExtras.guidance === 'string'
+        ? cardWithExtras.guidance.trim()
+        : '';
+    const baseText =
+      guidance.length > 0
+        ? guidance
+        : card.description?.trim() ?? card.title?.trim() ?? '';
     const normalizedBase = baseText.replace(/\s+/g, ' ').trim();
-    const withPrefix = prefix ? `${prefix} ${normalizedBase}`.trim() : normalizedBase;
+    const withPrefix = prefix
+      ? `${prefix} ${normalizedBase}`.trim()
+      : normalizedBase;
 
     const followUps = Array.isArray(cardWithExtras.followUpQuestions)
-      ? cardWithExtras.followUpQuestions.filter((item: string) => item.trim().length > 0)
+      ? cardWithExtras.followUpQuestions.filter(
+          (item: string) => item.trim().length > 0,
+        )
       : [];
 
     if (followUps.length === 0) {
-      return withPrefix.length > 0 ? withPrefix : isKz ? 'Бұл жағдайды адал шешемін.' : 'Предлагаю обсудить честное решение.';
+      if (withPrefix.length > 0) {
+        return withPrefix;
+      }
+      return isKz
+        ? 'Бұл жағдайды адал шешемін.'
+        : 'Предлагаю обсудить честное решение.';
     }
 
     const label = isKz ? 'Қосымша талқылаймыз:' : 'Дополнительно обсудим:';
@@ -1053,46 +1073,39 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     const answer =
       round.answers.find((item) => item.id === assignment.answerId) ?? null;
     const targetCard = answer
-      ? (round.assignments.find((item) => item.playerId === answer.playerId)
-          ?.card ?? null)
+      ? round.assignments.find((item) => item.playerId === answer.playerId)
+          ?.card ?? null
       : null;
 
-<<<<<<< HEAD
     const maxJustice = targetCard?.justice ?? 1;
     const maxResponsibility = targetCard?.responsibility ?? 1;
     const baseJustice = maxJustice * 0.6;
     const baseResponsibility = maxResponsibility * 0.6;
-=======
-    const baseJustice = targetCard ? clampUnit(targetCard.justice / 6) : 0.6;
-    const baseResponsibility = targetCard
-      ? clampUnit(targetCard.responsibility / 6)
-      : 0.6;
->>>>>>> origin/copilot/cleanup-docs-structure
     const isSelfReview = answer?.playerId === assignment.reviewerId;
 
-    const applyVariation = (base: number, cap: number, spreadRatio = 0.2) =>
-      clampRating(base + (Math.random() - 0.5) * spreadRatio * cap, cap);
+    const applyVariation = (
+      base: number,
+      cap: number,
+      spreadRatio = 0.2,
+    ) => clampRating(base + (Math.random() - 0.5) * spreadRatio * cap, cap);
 
     if (isSelfReview) {
       return {
-<<<<<<< HEAD
         justice: applyVariation(maxJustice * 0.5, maxJustice, 0.1),
-        responsibility: applyVariation(maxResponsibility * 0.5, maxResponsibility, 0.1)
-=======
-        justice: applyVariation(0.5, 0.1),
-        responsibility: applyVariation(0.5, 0.1),
->>>>>>> origin/copilot/cleanup-docs-structure
+        responsibility: applyVariation(
+          maxResponsibility * 0.5,
+          maxResponsibility,
+          0.1,
+        ),
       };
     }
 
     return {
-<<<<<<< HEAD
       justice: applyVariation(baseJustice, maxJustice),
-      responsibility: applyVariation(baseResponsibility, maxResponsibility)
-=======
-      justice: applyVariation(baseJustice),
-      responsibility: applyVariation(baseResponsibility),
->>>>>>> origin/copilot/cleanup-docs-structure
+      responsibility: applyVariation(
+        baseResponsibility,
+        maxResponsibility,
+      ),
     };
   }
 
@@ -1353,11 +1366,8 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         appealReason: item.appealReason,
       })),
       scores: round.scores,
-<<<<<<< HEAD
       activeAppeal: null,
-      appealHistory: []
-=======
->>>>>>> origin/copilot/cleanup-docs-structure
+      appealHistory: [],
     };
   }
 

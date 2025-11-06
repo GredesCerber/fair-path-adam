@@ -316,16 +316,6 @@ export function useGameFlow(roomId?: string | null) {
     if (!room) {
       return;
     }
-    setLoading(true);
-<<<<<<< HEAD
-    socketClient.emit('game:syncFlow', { roomId: room }, (ack: SocketAck<GameFlowStatePayload>) => {
-      if (ack && ack.ok) {
-        const payload = ack.data;
-        if (payload.roomId === roomRef.current) {
-          stateRef.current = payload.state;
-          setState(payload.state);
-          setDeadline(resolveDeadline(payload.state.currentRound, payload.state.phase));
-=======
     socketClient.emit(
       'game:syncFlow',
       { roomId: room },
@@ -335,11 +325,12 @@ export function useGameFlow(roomId?: string | null) {
           if (payload.roomId === roomRef.current) {
             stateRef.current = payload.state;
             setState(payload.state);
-            setDeadline(payload.state.currentRound?.answerDeadline ?? null);
+            setDeadline(
+              resolveDeadline(payload.state.currentRound, payload.state.phase),
+            );
           }
         } else if (ack?.error) {
           setError(ack.error.message ?? ack.error.code);
->>>>>>> origin/copilot/cleanup-docs-structure
         }
         setLoading(false);
       },

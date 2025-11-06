@@ -57,25 +57,13 @@ export type GameFlowPhase =
   | 'resultsPhase'
   | 'finalPhase';
 export type GameRoundPhase = 'answer' | 'review' | 'results' | 'complete';
-export interface GameVirtueCard {
-<<<<<<< HEAD
-    id: string;
-    title: string;
-    description: string;
-    justice: number;
-    responsibility: number;
-    category?: string;
-    locale?: string;
-    guidance?: string | null;
-    followUpQuestions?: string[];
-    translations?: GameVirtueCardTranslation[];
+export interface GameVirtueCardTranslation {
+  locale: string;
+  title: string;
+  description: string;
 }
 
-export interface GameVirtueCardTranslation {
-    locale: string;
-    title: string;
-    description: string;
-=======
+export interface GameVirtueCard {
   id: string;
   title: string;
   description: string;
@@ -83,7 +71,9 @@ export interface GameVirtueCardTranslation {
   responsibility: number;
   category?: string;
   locale?: string;
->>>>>>> origin/copilot/cleanup-docs-structure
+  guidance?: string | null;
+  followUpQuestions?: string[];
+  translations?: GameVirtueCardTranslation[];
 }
 export interface GameRoundAssignment {
   playerId: string;

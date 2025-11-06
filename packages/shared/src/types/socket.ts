@@ -51,14 +51,8 @@ import type {
   SyncRequestPayload,
   ToggleReadyCommand,
   TransferHostCommand,
-<<<<<<< HEAD
   TurnAssignedPayload,
-  UpdateRoomConfigCommand
-=======
-  RetractAnswerCommand,
-  OverrideTimerCommand,
-  GameSyncRequest,
->>>>>>> origin/copilot/cleanup-docs-structure
+  UpdateRoomConfigCommand,
 } from './rooms';
 import type {
   GameAppealAdvanceCommand,
@@ -118,24 +112,6 @@ export interface ClientToServerEvents {
     ack?: SocketAck<AnswerSubmittedPayload>,
   ) => void;
   'answer:retract': (payload: RetractAnswerCommand, ack?: SocketAck) => void;
-<<<<<<< HEAD
-  'vote:submit': (payload: SubmitVoteRequest, ack?: SocketAck<VotesUpdatedPayload>) => void;
-  'round:phase:advance': (payload: AdvanceRoundPhaseCommand, ack?: SocketAck<RoundPhaseChangedEventPayload>) => void;
-  'round:sync': (payload: RoundSyncRequest, ack?: SocketAck<RoundState>) => void;
-  'round:timer:override': (payload: OverrideTimerCommand, ack?: SocketAck) => void;
-  'round:appeal': (payload: RoundAppealRequestPayload, ack?: SocketAck<RoundAppealSubmittedPayload>) => void;
-  'round:appeal:resolve': (payload: RoundAppealResolvePayload, ack?: SocketAck<RoundAppealUpdatedPayload>) => void;
-  'round:appeal:comment': (payload: RoundAppealCommentCommand, ack?: SocketAck<RoundAppealDiscussionPayload>) => void;
-  'round:appeal:vote': (payload: RoundAppealVoteCommand, ack?: SocketAck<RoundAppealVotePayload>) => void;
-  'round:appeal:advance': (payload: RoundAppealAdvanceCommand, ack?: SocketAck<RoundAppealStageChangedPayload>) => void;
-  'sync:request': (payload: SyncRequestPayload, ack?: SocketAck<SyncBundlePayload>) => void;
-  'game:submit-choice': (payload: SubmitChoiceRequest, ack?: SocketAck<GameStatePayload>) => void;
-  'game:sync': (payload: GameSyncRequest, ack?: SocketAck<GameStatePayload>) => void;
-  'game:startRound': (payload: GameStartRoundCommand, ack?: SocketAck<GameRoundLifecycleEventPayload>) => void;
-  'game:endRound': (payload: GameEndRoundCommand, ack?: SocketAck<GameRoundResultsEventPayload>) => void;
-  'game:nextRound': (payload: GameNextRoundCommand, ack?: SocketAck<GameRoundLifecycleEventPayload | null>) => void;
-  'game:submitAnswer': (payload: GameSubmitAnswerCommand, ack?: SocketAck<GameRoundLifecycleEventPayload>) => void;
-=======
   'vote:submit': (
     payload: SubmitVoteRequest,
     ack?: SocketAck<VotesUpdatedPayload>,
@@ -159,6 +135,18 @@ export interface ClientToServerEvents {
   'round:appeal:resolve': (
     payload: RoundAppealResolvePayload,
     ack?: SocketAck<RoundAppealUpdatedPayload>,
+  ) => void;
+  'round:appeal:comment': (
+    payload: RoundAppealCommentCommand,
+    ack?: SocketAck<RoundAppealDiscussionPayload>,
+  ) => void;
+  'round:appeal:vote': (
+    payload: RoundAppealVoteCommand,
+    ack?: SocketAck<RoundAppealVotePayload>,
+  ) => void;
+  'round:appeal:advance': (
+    payload: RoundAppealAdvanceCommand,
+    ack?: SocketAck<RoundAppealStageChangedPayload>,
   ) => void;
   'sync:request': (
     payload: SyncRequestPayload,
@@ -188,7 +176,6 @@ export interface ClientToServerEvents {
     payload: GameSubmitAnswerCommand,
     ack?: SocketAck<GameRoundLifecycleEventPayload>,
   ) => void;
->>>>>>> origin/copilot/cleanup-docs-structure
   'game:submitRating': (
     payload: GameSubmitRatingCommand,
     ack?: SocketAck<
@@ -199,20 +186,30 @@ export interface ClientToServerEvents {
     payload: GameRatingAppealPayload,
     ack?: SocketAck<GameRoundResultsEventPayload>,
   ) => void;
+  'game:appeal:start': (
+    payload: GameAppealStartCommand,
+    ack?: SocketAck<GameAppealSessionPayload>,
+  ) => void;
+  'game:appeal:comment': (
+    payload: GameAppealCommentCommand,
+    ack?: SocketAck<GameAppealDiscussionEventPayload>,
+  ) => void;
+  'game:appeal:vote': (
+    payload: GameAppealVoteCommand,
+    ack?: SocketAck<GameAppealVoteEventPayload>,
+  ) => void;
+  'game:appeal:advance': (
+    payload: GameAppealAdvanceCommand,
+    ack?: SocketAck<GameAppealStageEventPayload>,
+  ) => void;
+  'game:appeal:resolve': (
+    payload: GameAppealResolveCommand,
+    ack?: SocketAck<GameAppealResolvedEventPayload>,
+  ) => void;
   'game:syncFlow': (
     payload: { roomId: string },
     ack?: SocketAck<GameFlowStatePayload>,
   ) => void;
-<<<<<<< HEAD
-  'game:appeal': (payload: GameRatingAppealPayload, ack?: SocketAck<GameRoundResultsEventPayload>) => void;
-  'game:appeal:start': (payload: GameAppealStartCommand, ack?: SocketAck<GameAppealSessionPayload>) => void;
-  'game:appeal:comment': (payload: GameAppealCommentCommand, ack?: SocketAck<GameAppealDiscussionEventPayload>) => void;
-  'game:appeal:vote': (payload: GameAppealVoteCommand, ack?: SocketAck<GameAppealVoteEventPayload>) => void;
-  'game:appeal:advance': (payload: GameAppealAdvanceCommand, ack?: SocketAck<GameAppealStageEventPayload>) => void;
-  'game:appeal:resolve': (payload: GameAppealResolveCommand, ack?: SocketAck<GameAppealResolvedEventPayload>) => void;
-  'game:syncFlow': (payload: { roomId: string }, ack?: SocketAck<GameFlowStatePayload>) => void;
-=======
->>>>>>> origin/copilot/cleanup-docs-structure
   'auth:refresh': (payload: AuthRefreshCommand, ack?: SocketAck) => void;
   'heartbeat:ping': (
     payload: { lastEventId?: string },

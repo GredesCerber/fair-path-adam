@@ -461,25 +461,13 @@ export default function GameRoomPage() {
       { roomId },
       (ack: SocketAck<RoomStatePayload>) => {
         setStartPending(false);
-
-<<<<<<< HEAD
-      if (!ack || !ack.ok) {
-        const message = ack?.error?.message ?? t('rooms.errors.startFailed');
-        setStartError(message);
-        return;
-      }
-    });
-=======
         if (!ack || !ack.ok) {
           const message = ack?.error?.message ?? t('rooms.errors.startFailed');
           setStartError(message);
           return;
         }
-
-        openGameWindow(roomId);
       },
     );
->>>>>>> origin/copilot/cleanup-docs-structure
   }, [isHost, roomId, startPending, t]);
 
   const handleConfigUpdate = useCallback(
@@ -904,12 +892,8 @@ export default function GameRoomPage() {
             roundId: roundState.roundId,
             playerId: self.id,
             answerId,
-<<<<<<< HEAD
             tone: 'calm',
             ...(reason !== undefined ? { reason } : {})
-=======
-            ...(reason !== undefined ? { reason } : {}),
->>>>>>> origin/copilot/cleanup-docs-structure
           },
           (ack: SocketAck<RoundAppealSubmittedPayload>) => {
             if (!ack || !ack.ok) {

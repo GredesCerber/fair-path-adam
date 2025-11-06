@@ -268,23 +268,22 @@ export function GameFlowView({
   const currentRoundPhase = currentRound?.phase ?? null;
 
   const selfId = self?.id ?? null;
-<<<<<<< HEAD
-  const selfAssignment = useMemo(() => resolveCard(assignments, selfId), [assignments, selfId]);
-  const localizedSelfAssignment = useMemo(
-    () => localizeCard(selfAssignment, currentLanguage),
-    [selfAssignment, currentLanguage]
-  );
-  const existingAnswer = useMemo(() => resolveExistingAnswer(currentRound, selfId), [currentRound, selfId]);
-=======
   const selfAssignment = useMemo(
     () => resolveCard(assignments, selfId),
     [assignments, selfId],
+  );
+  const localizedSelfAssignment = useMemo(
+    () => localizeCard(selfAssignment, currentLanguage),
+    [selfAssignment, currentLanguage],
+  );
+  const displayedSelfAssignment = useMemo(
+    () => localizedSelfAssignment ?? selfAssignment,
+    [localizedSelfAssignment, selfAssignment],
   );
   const existingAnswer = useMemo(
     () => resolveExistingAnswer(currentRound, selfId),
     [currentRound, selfId],
   );
->>>>>>> origin/copilot/cleanup-docs-structure
   const reviewAssignment = useMemo(
     () => resolveReviewAssignment(currentRound, selfId),
     [currentRound, selfId],
@@ -314,17 +313,11 @@ export function GameFlowView({
   const responsibilityMax = localizedReviewCard?.responsibility ?? reviewCard?.responsibility ?? 1;
 
   const [answerDraft, setAnswerDraft] = useState('');
-<<<<<<< HEAD
-  const [justiceValue, setJusticeValue] = useState(() => clampRatingToCard(existingRating?.justice, justiceMax));
-  const [responsibilityValue, setResponsibilityValue] = useState(() =>
-    clampRatingToCard(existingRating?.responsibility, responsibilityMax)
-=======
-  const [justiceValue, setJusticeValue] = useState(
-    existingRating?.justice ?? 0.5,
+  const [justiceValue, setJusticeValue] = useState(() =>
+    clampRatingToCard(existingRating?.justice, justiceMax),
   );
-  const [responsibilityValue, setResponsibilityValue] = useState(
-    existingRating?.responsibility ?? 0.5,
->>>>>>> origin/copilot/cleanup-docs-structure
+  const [responsibilityValue, setResponsibilityValue] = useState(() =>
+    clampRatingToCard(existingRating?.responsibility, responsibilityMax),
   );
   const [appealRequested, setAppealRequested] = useState(false);
 
@@ -347,17 +340,8 @@ export function GameFlowView({
     if (!currentRound || !existingAnswerId) {
       return null;
     }
-<<<<<<< HEAD
     return currentRound.ratings.find((rating) => rating.answerId === existingAnswerId) ?? null;
   }, [currentRound, existingAnswerId]);
-=======
-    return (
-      currentRound.ratings.find(
-        (rating) => rating.answerId === existingAnswer.id,
-      ) ?? null
-    );
-  }, [currentRound, existingAnswer?.id]);
->>>>>>> origin/copilot/cleanup-docs-structure
 
   const titles: TitleMap = useMemo(
     () => ({
@@ -583,28 +567,20 @@ export function GameFlowView({
               <Card className="border border-slate-700/60 bg-slate-900/60 text-slate-200">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-<<<<<<< HEAD
-                    <h3 className="text-base font-semibold mb-1">{t('gameFlow.answerCardTitle')}</h3>
-                    {localizedSelfAssignment ? (
-                      <>
-                        <p className="text-lg font-semibold text-emerald-300">{localizedSelfAssignment.title}</p>
-                        <p className="text-sm text-slate-300 mt-2 whitespace-pre-wrap">{localizedSelfAssignment.description}</p>
-=======
                     <h3 className="text-base font-semibold mb-1">
                       {t('gameFlow.answerCardTitle')}
                     </h3>
-                    {selfAssignment ? (
+                    {displayedSelfAssignment ? (
                       <>
                         <p className="text-lg font-semibold text-emerald-300">
-                          {selfAssignment.title}
+                          {displayedSelfAssignment.title}
                         </p>
                         <p className="text-sm text-slate-300 mt-2 whitespace-pre-wrap">
-                          {selfAssignment.description}
+                          {displayedSelfAssignment.description}
                         </p>
->>>>>>> origin/copilot/cleanup-docs-structure
                         <div className="mt-3 flex gap-3 text-xs text-slate-400">
-                          <span>⚖ {localizedSelfAssignment.justice}</span>
-                          <span>🤝 {localizedSelfAssignment.responsibility}</span>
+                          <span>⚖ {displayedSelfAssignment.justice}</span>
+                          <span>🤝 {displayedSelfAssignment.responsibility}</span>
                         </div>
                       </>
                     ) : (
@@ -711,11 +687,7 @@ export function GameFlowView({
                               disabled={ratingStatus.isPending}
                             />
                             <span className="text-xs text-slate-400">
-<<<<<<< HEAD
                               {justiceValue.toFixed(1)} / {justiceMax}
-=======
-                              {justiceValue.toFixed(1)}
->>>>>>> origin/copilot/cleanup-docs-structure
                             </span>
                           </label>
                           <label className="flex flex-col gap-2 text-sm text-slate-200">
@@ -734,11 +706,7 @@ export function GameFlowView({
                               disabled={ratingStatus.isPending}
                             />
                             <span className="text-xs text-slate-400">
-<<<<<<< HEAD
                               {responsibilityValue.toFixed(1)} / {responsibilityMax}
-=======
-                              {responsibilityValue.toFixed(1)}
->>>>>>> origin/copilot/cleanup-docs-structure
                             </span>
                           </label>
                         </div>

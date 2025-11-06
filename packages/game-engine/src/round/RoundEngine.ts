@@ -39,16 +39,12 @@ type TimelinePayload = Record<string, unknown>;
 type TimerSlot = 'collect' | 'review' | 'break';
 
 const EARLY_COMPLETION_BUFFER_MS = 5_000;
-<<<<<<< HEAD
-const VIRTUE_KEYS: Array<keyof RoundAssignmentDetails['impact']> = ['honesty', 'fairness', 'responsibility'];
-const ALLOWED_APPEAL_TONES: RoundAppealTone[] = ['calm', 'diplomatic', 'firm'];
-=======
 const VIRTUE_KEYS: Array<keyof RoundAssignmentDetails['impact']> = [
   'honesty',
   'fairness',
   'responsibility',
 ];
->>>>>>> origin/copilot/cleanup-docs-structure
+const ALLOWED_APPEAL_TONES: RoundAppealTone[] = ['calm', 'diplomatic', 'firm'];
 
 export class RoundEngine {
   private state: RoundState;
@@ -431,6 +427,11 @@ export class RoundEngine {
     this.ensurePhase(['SCORING', 'COMPLETE']);
     this.ensureParticipant(command.playerId);
 
+    const requestedTone = command.tone;
+    const tone: RoundAppealTone = ALLOWED_APPEAL_TONES.includes(requestedTone)
+      ? requestedTone
+      : 'calm';
+
     const answer = this.state.answers.find(
       (item) => item.id === command.answerId,
     );
@@ -456,10 +457,17 @@ export class RoundEngine {
       id: this.nextId('appeal'),
       roundId: this.state.roundId,
       answerId: command.answerId,
+      ratingId: command.ratingId,
       playerId: command.playerId,
+      tone,
       reason: command.reason ?? null,
+      stage: 'DISCUSSION',
       status: 'PENDING',
       submittedAt: timestamp,
+      discussion: [],
+      votes: [],
+      discussionEndsAt: null,
+      votingEndsAt: null,
     };
 
     const appeals = [...this.state.appeals, appeal];
@@ -499,6 +507,7 @@ export class RoundEngine {
     const updated: RoundAppeal = {
       ...existing,
       status: command.status,
+      stage: 'RESOLVED',
       resolvedAt: timestamp,
       resolutionNotes: command.notes ?? null,
       resolvedBy: resolver.playerId,

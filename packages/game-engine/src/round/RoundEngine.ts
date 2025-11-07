@@ -11,6 +11,13 @@ import type {
   RoundAppealTone,
   RoundAppealRequestPayload,
   RoundAppealResolvePayload,
+  RoundAppealCommentCommand,
+  RoundAppealVoteCommand,
+  RoundAppealAdvanceCommand,
+  RoundAppealDiscussionMessage,
+  RoundAppealVote,
+  RoundAppealVoteChoice,
+  RoundAppealStage,
   RoundResultsPayload,
   RoundScoreDelta,
   RoundState,
@@ -524,6 +531,217 @@ export class RoundEngine {
         status: updated.status,
       },
       resolver.playerId,
+      timestamp,
+    );
+
+    return updated;
+  }
+
+  addAppealComment(command: RoundAppealCommentCommand): RoundAppeal {
+    this.ensurePhase(['SCORING', 'COMPLETE']);
+    const author = this.ensureParticipant(command.authorId);
+
+    const appeals = [...this.state.appeals];
+    const index = appeals.findIndex((item) => item.id === command.appealId);
+    if (index < 0) {
+      throw Object.assign(new Error('appeal_not_found'), {
+        statusCode: 404,
+        code: 'appeal_not_found',
+      });
+    }
+
+    const existing = appeals[index];
+    if (existing.status !== 'PENDING') {
+      throw Object.assign(new Error('appeal_already_resolved'), {
+        statusCode: 400,
+        code: 'appeal_already_resolved',
+      });
+    }
+
+    const timestamp = this.nowIso();
+    const message: RoundAppealDiscussionMessage = {
+      id: this.nextId('msg'),
+      authorId: author.playerId,
+      authorDisplayName: author.displayName ?? null,
+      message: command.message,
+      createdAt: timestamp,
+    };
+
+    const updated: RoundAppeal = {
+      ...existing,
+      discussion: [...existing.discussion, message],
+    };
+
+    appeals[index] = updated;
+    this.updateState({ appeals }, timestamp);
+    this.appendTimeline(
+      'appeal_commented',
+      {
+        appealId: updated.id,
+        authorId: author.playerId,
+        messageId: message.id,
+      },
+      author.playerId,
+      timestamp,
+    );
+
+    return updated;
+  }
+
+  addAppealVote(command: RoundAppealVoteCommand): RoundAppeal {
+    this.ensurePhase(['SCORING', 'COMPLETE']);
+    const voter = this.ensureParticipant(command.voterId);
+
+    const appeals = [...this.state.appeals];
+    const index = appeals.findIndex((item) => item.id === command.appealId);
+    if (index < 0) {
+      throw Object.assign(new Error('appeal_not_found'), {
+        statusCode: 404,
+        code: 'appeal_not_found',
+      });
+    }
+
+    const existing = appeals[index];
+    if (existing.status !== 'PENDING') {
+      throw Object.assign(new Error('appeal_already_resolved'), {
+        statusCode: 400,
+        code: 'appeal_already_resolved',
+      });
+    }
+
+    if (existing.stage !== 'VOTING') {
+      throw Object.assign(new Error('appeal_not_in_voting_stage'), {
+        statusCode: 400,
+        code: 'appeal_not_in_voting_stage',
+      });
+    }
+
+    // Prevent appellant from voting on their own appeal
+    if (existing.playerId === voter.playerId) {
+      throw Object.assign(new Error('cannot_vote_on_own_appeal'), {
+        statusCode: 403,
+        code: 'cannot_vote_on_own_appeal',
+      });
+    }
+
+    const timestamp = this.nowIso();
+    const votes = [...existing.votes];
+    const existingVoteIndex = votes.findIndex((v) => v.voterId === voter.playerId);
+
+    const vote: RoundAppealVote = {
+      voterId: voter.playerId,
+      choice: command.choice,
+      submittedAt: timestamp,
+    };
+
+    if (existingVoteIndex >= 0) {
+      votes[existingVoteIndex] = vote;
+    } else {
+      votes.push(vote);
+    }
+
+    // Calculate vote summary
+    const summary: Record<RoundAppealVoteChoice, number> = {
+      INCREASE: 0,
+      KEEP: 0,
+      DECREASE: 0,
+    };
+    for (const v of votes) {
+      summary[v.choice]++;
+    }
+
+    const updated: RoundAppeal = {
+      ...existing,
+      votes,
+      voteSummary: summary,
+    };
+
+    appeals[index] = updated;
+    this.updateState({ appeals }, timestamp);
+    this.appendTimeline(
+      'appeal_voted',
+      {
+        appealId: updated.id,
+        voterId: voter.playerId,
+        choice: command.choice,
+      },
+      voter.playerId,
+      timestamp,
+    );
+
+    return updated;
+  }
+
+  advanceAppealStage(command: RoundAppealAdvanceCommand): RoundAppeal {
+    this.ensurePhase(['SCORING', 'COMPLETE']);
+    const actor = this.ensureParticipant(command.actorId);
+
+    // Only host can advance appeal stages
+    if (actor.playerId !== this.state.hostId) {
+      throw Object.assign(new Error('only_host_can_advance_appeal'), {
+        statusCode: 403,
+        code: 'only_host_can_advance_appeal',
+      });
+    }
+
+    const appeals = [...this.state.appeals];
+    const index = appeals.findIndex((item) => item.id === command.appealId);
+    if (index < 0) {
+      throw Object.assign(new Error('appeal_not_found'), {
+        statusCode: 404,
+        code: 'appeal_not_found',
+      });
+    }
+
+    const existing = appeals[index];
+    if (existing.status !== 'PENDING') {
+      throw Object.assign(new Error('appeal_already_resolved'), {
+        statusCode: 400,
+        code: 'appeal_already_resolved',
+      });
+    }
+
+    const timestamp = this.nowIso();
+    const now = this.clock();
+    const deadlineSeconds = command.deadlineSeconds ?? 60; // Default 60 seconds
+
+    let discussionEndsAt = existing.discussionEndsAt;
+    let votingEndsAt = existing.votingEndsAt;
+
+    if (command.targetStage === 'VOTING') {
+      // Transition from DISCUSSION to VOTING
+      if (existing.stage !== 'DISCUSSION') {
+        throw Object.assign(new Error('invalid_stage_transition'), {
+          statusCode: 400,
+          code: 'invalid_stage_transition',
+          message: `Cannot transition from ${existing.stage} to VOTING`,
+        });
+      }
+      discussionEndsAt = null; // Clear discussion deadline
+      votingEndsAt = this.computeDeadlineFrom(now, deadlineSeconds);
+    } else if (command.targetStage === 'DISCUSSION') {
+      // Set or extend discussion deadline
+      discussionEndsAt = this.computeDeadlineFrom(now, deadlineSeconds);
+    }
+
+    const updated: RoundAppeal = {
+      ...existing,
+      stage: command.targetStage,
+      discussionEndsAt,
+      votingEndsAt,
+    };
+
+    appeals[index] = updated;
+    this.updateState({ appeals }, timestamp);
+    this.appendTimeline(
+      'appeal_stage_changed',
+      {
+        appealId: updated.id,
+        stage: command.targetStage,
+        discussionEndsAt,
+        votingEndsAt,
+      },
+      actor.playerId,
       timestamp,
     );
 

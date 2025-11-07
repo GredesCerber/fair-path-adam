@@ -158,6 +158,8 @@ describe('gameFlowService', () => {
       reviewAssignments: [],
       ratings: [],
       scores: [],
+      activeAppeal: null,
+      appealHistory: [],
     };
 
     scoreboard = room.players.map((player) => ({

@@ -295,7 +295,10 @@ export type RoundTimelineEventType =
   | 'round_completed'
   | 'moderation_action'
   | 'appeal_submitted'
-  | 'appeal_resolved';
+  | 'appeal_resolved'
+  | 'appeal_commented'
+  | 'appeal_voted'
+  | 'appeal_stage_changed';
 
 export interface RoundTimelineEvent<TPayload = Record<string, unknown>> {
   id: string;

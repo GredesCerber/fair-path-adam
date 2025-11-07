@@ -6,8 +6,14 @@ import type {
   RoundAppeal,
   RoundAppealRequestPayload,
   RoundAppealResolvePayload,
+  RoundAppealCommentCommand,
+  RoundAppealVoteCommand,
+  RoundAppealAdvanceCommand,
   RoundAppealSubmittedPayload,
   RoundAppealUpdatedPayload,
+  RoundAppealDiscussionPayload,
+  RoundAppealVotePayload,
+  RoundAppealStageChangedPayload,
   RoundAnswer,
   RoundAssignmentDetails,
   RoundAssignmentsMap,
@@ -150,6 +156,21 @@ export type AppealSubmissionResult = {
 
 export type AppealResolutionResult = {
   update: RoundAppealUpdatedPayload;
+  automation: RoundAutomationSnapshot[];
+};
+
+export type AppealCommentResult = {
+  payload: RoundAppealDiscussionPayload;
+  automation: RoundAutomationSnapshot[];
+};
+
+export type AppealVoteResult = {
+  payload: RoundAppealVotePayload;
+  automation: RoundAutomationSnapshot[];
+};
+
+export type AppealStageAdvanceResult = {
+  payload: RoundAppealStageChangedPayload;
   automation: RoundAutomationSnapshot[];
 };
 
@@ -503,6 +524,96 @@ export function resolveAppeal(
     appeal,
   };
   return { update, automation };
+}
+
+export function addAppealComment(
+  roomId: string,
+  command: RoundAppealCommentCommand,
+): AppealCommentResult {
+  const engine = getEngineOrThrow(roomId);
+  const state = engine.getState();
+  ensureRound(command.roundId, state);
+
+  const appeal = engine.addAppealComment(command);
+  triggerBotAutomation(roomId);
+  const session = sessions.get(roomId);
+  if (session) {
+    schedulePhaseTimer(roomId, session);
+    maybeAutoAdvanceExpiredPhase(roomId, session);
+  }
+  const automation = drainAutomationQueue(roomId);
+  const nextState = engine.getState();
+  
+  const message = appeal.discussion[appeal.discussion.length - 1];
+  const payload: RoundAppealDiscussionPayload = {
+    roomId,
+    roundId: nextState.roundId,
+    appealId: appeal.id,
+    message,
+  };
+  return { payload, automation };
+}
+
+export function addAppealVote(
+  roomId: string,
+  command: RoundAppealVoteCommand,
+): AppealVoteResult {
+  const engine = getEngineOrThrow(roomId);
+  const state = engine.getState();
+  ensureRound(command.roundId, state);
+
+  const appeal = engine.addAppealVote(command);
+  triggerBotAutomation(roomId);
+  const session = sessions.get(roomId);
+  if (session) {
+    schedulePhaseTimer(roomId, session);
+    maybeAutoAdvanceExpiredPhase(roomId, session);
+  }
+  const automation = drainAutomationQueue(roomId);
+  const nextState = engine.getState();
+  
+  const vote = appeal.votes.find((v) => v.voterId === command.voterId);
+  if (!vote) {
+    throw new Error('Vote not found after submission');
+  }
+  
+  const payload: RoundAppealVotePayload = {
+    roomId,
+    roundId: nextState.roundId,
+    appealId: appeal.id,
+    vote,
+    summary: appeal.voteSummary ?? { INCREASE: 0, KEEP: 0, DECREASE: 0 },
+  };
+  return { payload, automation };
+}
+
+export function advanceAppealStage(
+  roomId: string,
+  command: RoundAppealAdvanceCommand,
+): AppealStageAdvanceResult {
+  const engine = getEngineOrThrow(roomId);
+  const state = engine.getState();
+  ensureRound(command.roundId, state);
+
+  const appeal = engine.advanceAppealStage(command);
+  triggerBotAutomation(roomId);
+  const session = sessions.get(roomId);
+  if (session) {
+    schedulePhaseTimer(roomId, session);
+    maybeAutoAdvanceExpiredPhase(roomId, session);
+  }
+  const automation = drainAutomationQueue(roomId);
+  const nextState = engine.getState();
+  
+  const payload: RoundAppealStageChangedPayload = {
+    roomId,
+    roundId: nextState.roundId,
+    appealId: appeal.id,
+    stage: appeal.stage,
+    discussionEndsAt: appeal.discussionEndsAt ?? null,
+    votingEndsAt: appeal.votingEndsAt ?? null,
+  };
+  return { payload, automation };
 }
 
 export function advanceRoundPhase(

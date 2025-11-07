@@ -465,6 +465,7 @@ describe('roundSessionService appeals moderation', () => {
       roundId: initialState.roundId,
       answerId: botAnswer.submission.answer.id,
       playerId: 'player-bot',
+      tone: 'calm',
       reason: 'Need reconsideration',
     });
 

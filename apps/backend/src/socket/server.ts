@@ -46,6 +46,9 @@ import {
   submitVote as submitRoundVote,
   submitAppeal as submitRoundAppeal,
   resolveAppeal as resolveRoundAppeal,
+  addAppealComment as addRoundAppealComment,
+  addAppealVote as addRoundAppealVote,
+  advanceAppealStage as advanceRoundAppealStage,
   advanceRoundPhase as advanceRoundPhaseSession,
   resolveNextHost,
   getPendingAutomation,
@@ -507,6 +510,97 @@ export function registerSocketServer(server: http.Server) {
         sendAck(ack, update);
       } catch (err) {
         handleSocketError(socket, ack, err, 'appeal_resolve_failed');
+      }
+    });
+
+    socket.on('round:appeal:comment', async (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        await assertPlayerMembership(payload.roomId, userId, payload.authorId);
+        const state = getRoundSessionState(payload.roomId);
+        if (!state) {
+          throw Object.assign(new Error('round_not_started'), {
+            statusCode: 409,
+            code: 'round_not_started',
+          });
+        }
+        if (state.roundId !== payload.roundId) {
+          throw Object.assign(new Error('round_mismatch'), {
+            statusCode: 409,
+            code: 'round_mismatch',
+          });
+        }
+        const { payload: discussionPayload, automation } = addRoundAppealComment(
+          payload.roomId,
+          payload,
+        );
+        emitRoundState(io, payload.roomId);
+        io.to(payload.roomId).emit('round:appeal-commented', discussionPayload);
+        emitAutomationSnapshots(io, payload.roomId, automation);
+        sendAck(ack, discussionPayload);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'appeal_comment_failed');
+      }
+    });
+
+    socket.on('round:appeal:vote', async (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        await assertPlayerMembership(payload.roomId, userId, payload.voterId);
+        const state = getRoundSessionState(payload.roomId);
+        if (!state) {
+          throw Object.assign(new Error('round_not_started'), {
+            statusCode: 409,
+            code: 'round_not_started',
+          });
+        }
+        if (state.roundId !== payload.roundId) {
+          throw Object.assign(new Error('round_mismatch'), {
+            statusCode: 409,
+            code: 'round_mismatch',
+          });
+        }
+        const { payload: votePayload, automation } = addRoundAppealVote(
+          payload.roomId,
+          payload,
+        );
+        emitRoundState(io, payload.roomId);
+        io.to(payload.roomId).emit('round:appeal-voted', votePayload);
+        emitAutomationSnapshots(io, payload.roomId, automation);
+        sendAck(ack, votePayload);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'appeal_vote_failed');
+      }
+    });
+
+    socket.on('round:appeal:advance', async (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        await assertHostUser(payload.roomId, userId);
+        await assertPlayerMembership(payload.roomId, userId, payload.actorId);
+        const state = getRoundSessionState(payload.roomId);
+        if (!state) {
+          throw Object.assign(new Error('round_not_started'), {
+            statusCode: 409,
+            code: 'round_not_started',
+          });
+        }
+        if (state.roundId !== payload.roundId) {
+          throw Object.assign(new Error('round_mismatch'), {
+            statusCode: 409,
+            code: 'round_mismatch',
+          });
+        }
+        const { payload: stagePayload, automation } = advanceRoundAppealStage(
+          payload.roomId,
+          payload,
+        );
+        emitRoundState(io, payload.roomId);
+        io.to(payload.roomId).emit('round:appeal-stage', stagePayload);
+        emitAutomationSnapshots(io, payload.roomId, automation);
+        sendAck(ack, stagePayload);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'appeal_advance_failed');
       }
     });
 

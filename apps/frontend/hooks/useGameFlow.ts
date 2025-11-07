@@ -248,6 +248,80 @@ export function useGameFlow(roomId?: string | null) {
       setDeadline(null);
     };
 
+    const handleAppealSession = (payload: {
+      roomId: string;
+      roundNumber: number;
+      appeal: any;
+    }) => {
+      if (payload.roomId !== roomRef.current) {
+        return;
+      }
+      // Update the current round with the active appeal
+      ensureState(payload.roomId, (draft) => {
+        if (draft.currentRound && draft.currentRound.roundNumber === payload.roundNumber) {
+          return {
+            ...draft,
+            currentRound: {
+              ...draft.currentRound,
+              activeAppeal: payload.appeal,
+            },
+          };
+        }
+        return draft;
+      });
+    };
+
+    const handleAppealUpdate = (payload: {
+      roomId: string;
+      roundNumber: number;
+      appeal: any;
+    }) => {
+      if (payload.roomId !== roomRef.current) {
+        return;
+      }
+      // Update the current round with the updated appeal
+      ensureState(payload.roomId, (draft) => {
+        if (draft.currentRound && draft.currentRound.roundNumber === payload.roundNumber) {
+          return {
+            ...draft,
+            currentRound: {
+              ...draft.currentRound,
+              activeAppeal: payload.appeal,
+            },
+          };
+        }
+        return draft;
+      });
+    };
+
+    const handleAppealResolved = (payload: {
+      roomId: string;
+      roundNumber: number;
+      appeal: any;
+      scoreboard: any[];
+      roundScoreboard: any[];
+    }) => {
+      if (payload.roomId !== roomRef.current) {
+        return;
+      }
+      // Move appeal to history and clear active appeal
+      ensureState(payload.roomId, (draft) => {
+        if (draft.currentRound && draft.currentRound.roundNumber === payload.roundNumber) {
+          return {
+            ...draft,
+            currentRound: {
+              ...draft.currentRound,
+              activeAppeal: null,
+              appealHistory: [...(draft.currentRound.appealHistory || []), payload.appeal],
+              scores: payload.roundScoreboard,
+            },
+            scoreboard: payload.scoreboard.length > 0 ? payload.scoreboard : draft.scoreboard,
+          };
+        }
+        return draft;
+      });
+    };
+
     const handleError = (payload: { code: string; message?: string }) => {
       if (!payload.code.startsWith('game_')) {
         return;
@@ -288,6 +362,11 @@ export function useGameFlow(roomId?: string | null) {
     socketClient.on('round:review', handleRoundReview);
     socketClient.on('round:results', handleRoundResults);
     socketClient.on('game:finalResults', handleFinalResults);
+    socketClient.on('game:appeal-session', handleAppealSession);
+    socketClient.on('game:appeal-commented', handleAppealUpdate);
+    socketClient.on('game:appeal-voted', handleAppealUpdate);
+    socketClient.on('game:appeal-stage', handleAppealUpdate);
+    socketClient.on('game:appeal-resolved', handleAppealResolved);
     socketClient.on('error', handleError);
 
     requestSync(roomId);
@@ -299,6 +378,11 @@ export function useGameFlow(roomId?: string | null) {
       socketClient.off('round:review', handleRoundReview);
       socketClient.off('round:results', handleRoundResults);
       socketClient.off('game:finalResults', handleFinalResults);
+      socketClient.off('game:appeal-session', handleAppealSession);
+      socketClient.off('game:appeal-commented', handleAppealUpdate);
+      socketClient.off('game:appeal-voted', handleAppealUpdate);
+      socketClient.off('game:appeal-stage', handleAppealUpdate);
+      socketClient.off('game:appeal-resolved', handleAppealResolved);
       socketClient.off('error', handleError);
     };
   }, [ensureState, reset, roomId]);

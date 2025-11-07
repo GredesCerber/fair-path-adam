@@ -19,6 +19,11 @@ import type {
   RoundAutomationSnapshot,
   GameRoundLifecycleEventPayload,
   GameRoundResultsEventPayload,
+  GameAppealSessionPayload,
+  GameAppealDiscussionEventPayload,
+  GameAppealVoteEventPayload,
+  GameAppealStageEventPayload,
+  GameAppealResolvedEventPayload,
 } from '@fairpath/shared';
 import {
   createRoom,
@@ -727,6 +732,236 @@ export function registerSocketServer(server: http.Server) {
         sendAck(ack, result);
       } catch (err) {
         handleSocketError(socket, ack, err, 'game_appeal_failed');
+      }
+    });
+
+    socket.on('game:appeal:start', async (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        await assertPlayerMembership(payload.roomId, userId, payload.playerId);
+        
+        // Ensure we have a round session for the current round
+        const room = await getRoomState(payload.roomId);
+        if (!room) {
+          throw Object.assign(new Error('room_not_found'), {
+            statusCode: 404,
+            code: 'room_not_found',
+          });
+        }
+        const roundState = await ensureRoundSession(room.id);
+        
+        const appealPayload = {
+          roomId: payload.roomId,
+          roundId: roundState.roundId,
+          answerId: payload.answerId,
+          ratingId: undefined,
+          playerId: payload.playerId,
+          tone: payload.tone,
+          reason: payload.reason ?? null,
+        };
+        
+        const { submission, automation } = submitRoundAppeal(
+          payload.roomId,
+          appealPayload,
+        );
+        
+        const result: GameAppealSessionPayload = {
+          roomId: payload.roomId,
+          roundNumber: payload.roundNumber,
+          appeal: submission.appeal,
+        };
+        
+        emitRoundState(io, payload.roomId);
+        io.to(payload.roomId).emit('game:appeal-session', result);
+        emitAutomationSnapshots(io, payload.roomId, automation);
+        sendAck(ack, result);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'game_appeal_start_failed');
+      }
+    });
+
+    socket.on('game:appeal:comment', async (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        await assertPlayerMembership(payload.roomId, userId, payload.authorId);
+        
+        const roundState = getRoundSessionState(payload.roomId);
+        if (!roundState) {
+          throw Object.assign(new Error('round_not_started'), {
+            statusCode: 409,
+            code: 'round_not_started',
+          });
+        }
+        
+        const commentCommand = {
+          roomId: payload.roomId,
+          roundId: roundState.roundId,
+          appealId: payload.appealId,
+          authorId: payload.authorId,
+          message: payload.message,
+        };
+        
+        const { payload: discussionPayload, automation } = addRoundAppealComment(
+          payload.roomId,
+          commentCommand,
+        );
+        
+        const result: GameAppealDiscussionEventPayload = {
+          roomId: payload.roomId,
+          roundNumber: payload.roundNumber,
+          appealId: payload.appealId,
+          message: discussionPayload.message,
+        };
+        
+        emitRoundState(io, payload.roomId);
+        io.to(payload.roomId).emit('game:appeal-commented', result);
+        emitAutomationSnapshots(io, payload.roomId, automation);
+        sendAck(ack, result);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'game_appeal_comment_failed');
+      }
+    });
+
+    socket.on('game:appeal:vote', async (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        await assertPlayerMembership(payload.roomId, userId, payload.voterId);
+        
+        const roundState = getRoundSessionState(payload.roomId);
+        if (!roundState) {
+          throw Object.assign(new Error('round_not_started'), {
+            statusCode: 409,
+            code: 'round_not_started',
+          });
+        }
+        
+        const voteCommand = {
+          roomId: payload.roomId,
+          roundId: roundState.roundId,
+          appealId: payload.appealId,
+          voterId: payload.voterId,
+          choice: payload.choice,
+        };
+        
+        const { payload: votePayload, automation } = addRoundAppealVote(
+          payload.roomId,
+          voteCommand,
+        );
+        
+        const result: GameAppealVoteEventPayload = {
+          roomId: payload.roomId,
+          roundNumber: payload.roundNumber,
+          appealId: payload.appealId,
+          vote: votePayload.vote,
+          summary: votePayload.summary,
+        };
+        
+        emitRoundState(io, payload.roomId);
+        io.to(payload.roomId).emit('game:appeal-voted', result);
+        emitAutomationSnapshots(io, payload.roomId, automation);
+        sendAck(ack, result);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'game_appeal_vote_failed');
+      }
+    });
+
+    socket.on('game:appeal:advance', async (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        await assertHostUser(payload.roomId, userId);
+        await assertPlayerMembership(payload.roomId, userId, payload.actorId);
+        
+        const roundState = getRoundSessionState(payload.roomId);
+        if (!roundState) {
+          throw Object.assign(new Error('round_not_started'), {
+            statusCode: 409,
+            code: 'round_not_started',
+          });
+        }
+        
+        const advanceCommand = {
+          roomId: payload.roomId,
+          roundId: roundState.roundId,
+          appealId: payload.appealId,
+          actorId: payload.actorId,
+          targetStage: payload.targetStage,
+          deadlineSeconds: payload.deadlineSeconds,
+        };
+        
+        const { payload: stagePayload, automation } = advanceRoundAppealStage(
+          payload.roomId,
+          advanceCommand,
+        );
+        
+        const result: GameAppealStageEventPayload = {
+          roomId: payload.roomId,
+          roundNumber: payload.roundNumber,
+          appealId: payload.appealId,
+          stage: stagePayload.stage,
+          discussionEndsAt: stagePayload.discussionEndsAt,
+          votingEndsAt: stagePayload.votingEndsAt,
+        };
+        
+        emitRoundState(io, payload.roomId);
+        io.to(payload.roomId).emit('game:appeal-stage', result);
+        emitAutomationSnapshots(io, payload.roomId, automation);
+        sendAck(ack, result);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'game_appeal_advance_failed');
+      }
+    });
+
+    socket.on('game:appeal:resolve', async (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        await assertHostUser(payload.roomId, userId);
+        await assertPlayerMembership(payload.roomId, userId, payload.actorId);
+        
+        const roundState = getRoundSessionState(payload.roomId);
+        if (!roundState) {
+          throw Object.assign(new Error('round_not_started'), {
+            statusCode: 409,
+            code: 'round_not_started',
+          });
+        }
+        
+        const resolvePayload = {
+          roomId: payload.roomId,
+          roundId: roundState.roundId,
+          appealId: payload.appealId,
+          playerId: payload.actorId,
+          status: payload.status,
+          finalJustice: payload.finalJustice,
+          finalResponsibility: payload.finalResponsibility,
+          finalScore: payload.finalScore ?? null,
+          notes: payload.notes ?? null,
+        };
+        
+        const { update, automation } = resolveRoundAppeal(
+          payload.roomId,
+          resolvePayload,
+        );
+        
+        // Get updated round state and scoreboard
+        const updatedRoundState = getRoundSessionState(payload.roomId);
+        if (!updatedRoundState) {
+          throw new Error('round_state_missing_after_resolve');
+        }
+        
+        const result: GameAppealResolvedEventPayload = {
+          roomId: payload.roomId,
+          roundNumber: payload.roundNumber,
+          appeal: update.appeal,
+          scoreboard: [], // TODO: Get actual scoreboard from GameManager
+          roundScoreboard: updatedRoundState.scores ?? [],
+        };
+        
+        emitRoundState(io, payload.roomId);
+        io.to(payload.roomId).emit('game:appeal-resolved', result);
+        emitAutomationSnapshots(io, payload.roomId, automation);
+        sendAck(ack, result);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'game_appeal_resolve_failed');
       }
     });
 

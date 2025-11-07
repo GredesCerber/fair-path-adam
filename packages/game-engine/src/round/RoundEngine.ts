@@ -558,6 +558,13 @@ export class RoundEngine {
       });
     }
 
+    if (existing.stage !== 'DISCUSSION') {
+      throw Object.assign(new Error('comments_only_in_discussion_stage'), {
+        statusCode: 400,
+        code: 'comments_only_in_discussion_stage',
+      });
+    }
+
     const timestamp = this.nowIso();
     const message: RoundAppealDiscussionMessage = {
       id: this.nextId('msg'),
@@ -720,7 +727,14 @@ export class RoundEngine {
       discussionEndsAt = null; // Clear discussion deadline
       votingEndsAt = this.computeDeadlineFrom(now, deadlineSeconds);
     } else if (command.targetStage === 'DISCUSSION') {
-      // Set or extend discussion deadline
+      // Only allow setting/extending discussion deadline if already in DISCUSSION
+      if (existing.stage !== 'DISCUSSION') {
+        throw Object.assign(new Error('invalid_stage_transition'), {
+          statusCode: 400,
+          code: 'invalid_stage_transition',
+          message: `Cannot transition from ${existing.stage} back to DISCUSSION`,
+        });
+      }
       discussionEndsAt = this.computeDeadlineFrom(now, deadlineSeconds);
     }
 

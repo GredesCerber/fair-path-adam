@@ -9,6 +9,9 @@ import type {
   GameRoundResultsEventPayload,
   GameRoundReviewEventPayload,
   GameRoundSnapshot,
+  GameScoreboardEntry,
+  GameRoundScore,
+  RoundAppeal,
 } from '@fairpath/shared';
 import socketClient from '../lib/socket';
 
@@ -251,7 +254,7 @@ export function useGameFlow(roomId?: string | null) {
     const handleAppealSession = (payload: {
       roomId: string;
       roundNumber: number;
-      appeal: any;
+      appeal: RoundAppeal;
     }) => {
       if (payload.roomId !== roomRef.current) {
         return;
@@ -274,7 +277,7 @@ export function useGameFlow(roomId?: string | null) {
     const handleAppealUpdate = (payload: {
       roomId: string;
       roundNumber: number;
-      appeal: any;
+      appeal: RoundAppeal;
     }) => {
       if (payload.roomId !== roomRef.current) {
         return;
@@ -297,9 +300,9 @@ export function useGameFlow(roomId?: string | null) {
     const handleAppealResolved = (payload: {
       roomId: string;
       roundNumber: number;
-      appeal: any;
-      scoreboard: any[];
-      roundScoreboard: any[];
+      appeal: RoundAppeal;
+      scoreboard: GameScoreboardEntry[];
+      roundScoreboard: GameRoundScore[];
     }) => {
       if (payload.roomId !== roomRef.current) {
         return;

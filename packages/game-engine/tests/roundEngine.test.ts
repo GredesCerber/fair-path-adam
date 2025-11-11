@@ -409,6 +409,7 @@ describe('RoundEngine', () => {
       roundId: scoringState.roundId,
       answerId: targetAnswer!.id,
       playerId: 'player-2',
+      tone: 'calm',
       reason: 'please reconsider',
     });
 

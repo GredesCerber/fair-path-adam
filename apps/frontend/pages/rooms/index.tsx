@@ -12,7 +12,7 @@ import type {
 import RoomCreateForm from '../../components/RoomCreateForm';
 
 const BACKEND_BASE =
-  process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
+  process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4250';
 
 type Room = RoomListItem;
 

@@ -741,20 +741,67 @@ export function registerSocketServer(server: http.Server) {
         await assertPlayerMembership(payload.roomId, userId, payload.playerId);
         
         // Ensure we have a round session for the current round
-        const room = await getRoomState(payload.roomId);
-        if (!room) {
+        const roomState = await getRoomState(payload.roomId);
+        if (!roomState) {
           throw Object.assign(new Error('room_not_found'), {
             statusCode: 404,
             code: 'room_not_found',
           });
         }
-        const roundState = await ensureRoundSession(room.id);
-        
+        let roundState = await ensureRoundSession(roomState.room.id);
+
+        if (
+          roundState.phase !== 'SCORING' &&
+          roundState.phase !== 'COMPLETE'
+        ) {
+          const transitions: RoundState['phase'][] = [];
+          if (roundState.phase === 'COLLECTING') {
+            transitions.push('REVIEW');
+          }
+          transitions.push('SCORING');
+
+          for (const targetPhase of transitions) {
+            try {
+              advanceRoundPhaseSession(payload.roomId, {
+                roomId: payload.roomId,
+                roundId: roundState.roundId,
+                targetPhase,
+                force: true,
+                reason: 'appeal_auto_sync',
+              });
+            } catch {
+              break;
+            }
+
+            const refreshedState = getRoundSessionState(payload.roomId);
+            if (refreshedState && refreshedState.roundId === roundState.roundId) {
+              roundState = refreshedState;
+            }
+
+            if (
+              roundState.phase === 'SCORING' ||
+              roundState.phase === 'COMPLETE'
+            ) {
+              break;
+            }
+          }
+        }
+
+        if (
+          roundState.phase !== 'SCORING' &&
+          roundState.phase !== 'COMPLETE'
+        ) {
+          throw Object.assign(new Error('round_not_ready_for_appeal'), {
+            statusCode: 409,
+            code: 'round_not_ready_for_appeal',
+          });
+        }
+
         const appealPayload = {
           roomId: payload.roomId,
           roundId: roundState.roundId,
           answerId: payload.answerId,
-          ratingId: undefined,
+          ratingId: payload.ratingId ?? undefined,
           playerId: payload.playerId,
           tone: payload.tone,
           reason: payload.reason ?? null,
@@ -948,12 +995,21 @@ export function registerSocketServer(server: http.Server) {
           throw new Error('round_state_missing_after_resolve');
         }
         
+        const { state: flowState } = await syncGameFlowState(payload.roomId);
+        const activeRound =
+          flowState.currentRound &&
+          flowState.currentRound.roundNumber === payload.roundNumber
+            ? flowState.currentRound
+            : flowState.completedRounds.find(
+                (round) => round.roundNumber === payload.roundNumber,
+              ) ?? null;
+
         const result: GameAppealResolvedEventPayload = {
           roomId: payload.roomId,
           roundNumber: payload.roundNumber,
           appeal: update.appeal,
-          scoreboard: [], // TODO: Get actual scoreboard from GameManager
-          roundScoreboard: updatedRoundState.scores ?? [],
+          scoreboard: flowState.scoreboard ?? [],
+          roundScoreboard: activeRound?.scores ?? [],
         };
         
         emitRoundState(io, payload.roomId);

@@ -2,7 +2,7 @@ import type { Config } from 'jest';
 
 const config: Config = {
   preset: 'ts-jest',
-  testEnvironment: 'node',
+  testEnvironment: 'jsdom',
   roots: ['<rootDir>/packages', '<rootDir>/apps'],
   moduleNameMapper: {
     '^@fairpath/shared/(.*)$': '<rootDir>/packages/shared/src/$1',
@@ -20,7 +20,7 @@ const config: Config = {
   transform: {
     '^.+\\.(ts|tsx)$': [
       'ts-jest',
-      { tsconfig: '<rootDir>/tsconfig.base.json' },
+      { tsconfig: '<rootDir>/tsconfig.jest.json' },
     ],
   },
 };

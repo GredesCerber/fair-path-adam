@@ -626,6 +626,75 @@
     "appealButton": "Подать апелляцию",
     "appealPending": "Отправляем...",
     "appealSubmitted": "Апелляция отправлена. Ожидаем решения.",
+    "appealPanel": {
+      "title": "Апелляция",
+      "stageLabel": "Стадия: {{stage}}",
+      "statusLabel": "Статус: {{status}}",
+      "timerLabel": "До завершения: {{time}}",
+      "timerExpired": "Время этапа истекло",
+      "unknownPlayer": "неизвестный участник",
+      "appellant": "Инициатор: {{name}}",
+      "toneLabel": "Тон: {{tone}}",
+      "tones": {
+        "calm": "спокойный",
+        "diplomatic": "дипломатичный",
+        "firm": "уверенный"
+      },
+      "reasonLabel": "Причина",
+      "reasonEmpty": "Причина не указана",
+      "submittedScore": "Исходная оценка: {{value}}",
+      "proposedScore": "Предлагаемая оценка: {{value}}",
+      "resolvedScore": "Итоговая оценка: {{value}}",
+      "cardHeading": "Карточка",
+      "answerHeading": "Обжалуемый ответ",
+      "discussionHeading": "Обсуждение",
+      "noMessages": "Сообщений пока нет — начните обсуждение.",
+      "addMessagePlaceholder": "Добавьте комментарий...",
+      "sendMessage": "Отправить",
+      "messagePending": "Отправляем...",
+      "votesHeading": "Голосование",
+      "voteDescription": "Выберите, что должно произойти с оценкой.",
+      "voteDisabledAppellant": "Инициатор не голосует в собственной апелляции.",
+      "voteAction": {
+        "INCREASE": "Повысить",
+        "KEEP": "Оставить",
+        "DECREASE": "Понизить"
+      },
+      "voteSummaryLabel": "Итоги голосования",
+      "voteCount": "Голосов: {{count}}",
+      "advanceHeading": "Переход к голосованию",
+      "advanceDeadlineLabel": "Новый таймер (сек)",
+      "advancePending": "Переводим...",
+      "advanceToVoting": "Перевести в голосование",
+      "resolveHeading": "Решение хоста",
+      "resolveInputs": {
+        "finalJustice": "Финальная ⚖",
+        "finalResponsibility": "Финальная 🤝",
+        "finalScore": "Финальный балл"
+      },
+      "notesLabel": "Комментарий",
+      "resolvePending": "Сохраняем...",
+      "resolveAccept": "Подтвердить пересмотр",
+      "resolveReject": "Отклонить апелляцию",
+      "formError": "Ошибка: {{message}}",
+      "resolutionNotesHeading": "Комментарий к решению",
+      "stage": {
+        "DISCUSSION": "Обсуждение",
+        "VOTING": "Голосование",
+        "RESOLVED": "Завершена"
+      },
+      "status": {
+        "PENDING": "На рассмотрении",
+        "RESOLVED": "Решена",
+        "REJECTED": "Отклонена"
+      }
+    },
+    "appealHistory": {
+      "title": "История апелляций",
+      "resolvedBy": "Решение принял: {{name}}",
+      "reason": "Причина: {{reason}}",
+      "notes": "Комментарий: {{notes}}"
+    },
     "columns": {
       "player": "Игрок",
       "card": "Карточка",
@@ -643,7 +712,44 @@
       "generic": "Ошибка: {{message}}",
       "missingPlayer": "Не удалось определить вашего игрока.",
       "answerTooShort": "Ответ должен содержать не менее 5 символов.",
-      "missingAssignment": "Не удалось найти назначенный ответ."
+      "missingAssignment": "Не удалось найти назначенный ответ.",
+      "commentEmpty": "Введите сообщение для обсуждения.",
+      "hostOnly": "Только хост может выполнить это действие."
+    }
+  },
+  "roomUiV2": {
+    "topBar": {
+      "subtitle": "Комната · код {{code}}",
+      "roundMeta": "Раунд {{current}} из {{total}}",
+      "roundMetaSingle": "Раунд {{current}}",
+      "roundMetaUnknown": "Количество раундов уточняется",
+      "timerActive": "Осталось {{time}}",
+      "timerPaused": "Таймер на паузе",
+      "timerExpired": "Время вышло",
+      "phase": {
+        "idle": "Ожидание",
+        "answerPhase": "Ответы",
+        "reviewPhase": "Обсуждение и оценка",
+        "resultsPhase": "Итоги",
+        "finalPhase": "Финал"
+      }
+    },
+    "playerList": {
+      "title": "Участники",
+      "empty": "Игроков пока нет",
+      "spectatorsTitle": "Зрители",
+      "badges": {
+        "host": "Хост",
+        "ready": "Готов",
+        "offline": "Не в комнате",
+        "disconnected": "Отключён",
+        "spectator": "Зритель"
+      }
+    },
+    "placeholder": {
+      "title": "Комната в новом интерфейсе",
+      "description": "Мы постепенно переносим игровой экран. Пока доступны основные сведения и список участников.",
+      "helper": "Нужно вернуть старый экран? Выключите фичу Room UI V2 в настройках фич-флагов."
     }
   },
   "admin": {

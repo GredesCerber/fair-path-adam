@@ -222,6 +222,8 @@ export interface ServerToClientEvents {
   'room:player-joined': (payload: RoomPlayerEventPayload) => void;
   'room:player-left': (payload: RoomPlayerEventPayload) => void;
   'room:player-status': (payload: RoomPlayerStatusPayload) => void;
+  'room:phase-changed': (payload: RoomPhaseChangedPayload) => void;
+  'room:state': (payload: RoomStatePayload) => void;
   'room:timeline': (payload: RoomTimelineEvent[]) => void;
   'turn:assigned': (payload: TurnAssignedPayload) => void;
   'vote:updated': (payload: RoomVoteUpdatedPayload) => void;

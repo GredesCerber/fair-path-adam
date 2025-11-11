@@ -335,7 +335,7 @@ export const GameView = ({
     },
     [onResolveAppeal, t],
   );
-  const answers = useMemo(() => round?.answers ?? [], [round?.answers]);
+  const answers = round?.answers ?? [];
 
   const assignmentMap = useMemo<
     RoundAssignmentsPayload['assignments'] | null

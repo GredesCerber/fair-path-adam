@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { Card } from '@fairpath/ui';
-import { socketClient } from '../lib/socket';
 
 interface Message {
   id: string;
@@ -13,21 +12,12 @@ export interface ChatProps {
   roomId: string;
 }
 
-// @todo: Replace with backend-delivered chat stream.
-export const Chat = ({ roomId }: ChatProps) => {
+// @todo: Replace with backend-delivered chat stream once socket contract is defined.
+// roomId currently unused while chat operates purely on the client stub.
+export const Chat = ({ roomId: _roomId }: ChatProps) => {
   const { t } = useTranslation('common');
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
-
-  useEffect(() => {
-    socketClient.on('chat:message', (message: Message) => {
-      setMessages((prev) => [...prev, message]);
-    });
-
-    return () => {
-      socketClient.off('chat:message');
-    };
-  }, []);
 
   const sendMessage = () => {
     if (!draft.trim()) return;
@@ -38,7 +28,6 @@ export const Chat = ({ roomId }: ChatProps) => {
     };
 
     setMessages((prev) => [...prev, message]);
-    socketClient.emit('chat:message', { roomId, text: draft });
     setDraft('');
   };
 

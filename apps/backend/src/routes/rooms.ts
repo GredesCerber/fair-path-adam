@@ -5,7 +5,7 @@ import type {
   RoundVoteValue,
   RoomConfigPatch,
 } from '@fairpath/shared';
-import { requireAuth } from '../middleware/auth';
+import { attachAuthUser, requireAuth } from '../middleware/auth';
 import { prisma } from '../lib/prisma';
 import {
   createRoom,
@@ -70,7 +70,7 @@ router.get('/:roomId/state', requireAuth, async (req, res, next) => {
   }
 });
 
-router.post('/', requireAuth, async (req, res, next) => {
+router.post('/', attachAuthUser, async (req, res, next) => {
   try {
     const { name, config } = req.body as Partial<CreateRoomInput> & {
       config?: RoomConfigPatch;

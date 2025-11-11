@@ -111,7 +111,7 @@ if (typeof window === 'undefined') {
     const isDev = process.env.NODE_ENV !== 'production';
     if (isDev) {
       // Prefer the backend dev server when running Next locally on :3000.
-      resolvedBackend = 'http://localhost:4000';
+      resolvedBackend = 'http://localhost:4250';
     } else {
       resolvedBackend = window.location.origin;
     }

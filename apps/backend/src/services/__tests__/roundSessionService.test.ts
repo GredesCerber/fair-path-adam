@@ -77,27 +77,45 @@ const mockGenerateBotVoteWeight = generateBotVoteWeight as jest.MockedFunction<
 const SAMPLE_CARDS = [
   {
     id: 'card-1',
-    title: 'Honesty Scenario',
-    body: 'Describe how you handle a lost wallet.',
-    locale: 'ru',
     category: 'HONESTY',
     difficulty: 1,
     impactHonesty: 2,
     impactFairness: 1,
     impactResponsibility: 0,
     payload: null,
+    translations: [
+      {
+        locale: 'ru',
+        title: 'Honesty Scenario',
+        body: 'Describe how you handle a lost wallet.',
+      },
+      {
+        locale: 'kz',
+        title: 'Adaldyk Scenario',
+        body: 'Aitynyz, jogalgan amiyan kalai kaitarasyz.',
+      },
+    ],
   },
   {
     id: 'card-2',
-    title: 'Responsibility Scenario',
-    body: 'Describe how you help your team meet a deadline.',
-    locale: 'ru',
     category: 'RESPONSIBILITY',
     difficulty: 2,
     impactHonesty: 1,
     impactFairness: 1,
     impactResponsibility: 2,
     payload: null,
+    translations: [
+      {
+        locale: 'ru',
+        title: 'Responsibility Scenario',
+        body: 'Describe how you help your team meet a deadline.',
+      },
+      {
+        locale: 'kz',
+        title: 'Zhauapkershilik Scenario',
+        body: 'Komandaga merzimge ulgeruge kalai komektesiz?',
+      },
+    ],
   },
 ] as const;
 
@@ -177,7 +195,7 @@ function createTestRoom(roomId: string, overrides: Partial<Room> = {}): Room {
 }
 
 async function flushAsyncTasks(): Promise<void> {
-  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 describe('roundSessionService bot simulation', () => {

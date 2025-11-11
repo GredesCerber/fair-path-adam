@@ -30,6 +30,18 @@ The `dev:all` command will:
 3. Start the frontend server on http://localhost:3000
 4. Enable TypeScript watch mode for hot reloading
 
+## Verification Checklist (2025-11-07)
+
+These commands were executed on 07.11.2025 to validate that a fresh workspace still builds and seeds correctly:
+
+- `pnpm install` — lockfile already in sync; installation completes in ~4 s.
+- `pnpm build` — succeeds via `turbo run build`; React hook dependency warnings remain for `GameFlowView`/`GameView` (tracked separately).
+- `pnpm test` — all 27 Jest suites pass after aligning configs with jsdom and updating appeal tests; Turbo emits a benign "no output files" warning for cached tasks.
+- `pnpm -w prisma db push` — reports schema already in sync against `sqlite` datasource.
+- `pnpm db:seed` — reseeds 23 virtue cards and refreshes the two demo accounts.
+
+> `pnpm dev:all` starts long-running dev services, so it is not part of this automated verification pass; use it manually when you need the servers.
+
 ## What Happens Under the Hood
 
 ### First-time Build

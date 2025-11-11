@@ -15,6 +15,11 @@ export const featureFlags: FeatureFlag[] = [
     description: 'Activates the experimental voting panel layout.',
     enabled: false,
   },
+  {
+    key: 'ui.roomUiV2',
+    description: 'Enables the redesigned room layout and player experience.',
+    enabled: false,
+  },
 ];
 
 export const isFeatureEnabled = (key: string): boolean =>

@@ -253,6 +253,7 @@ export interface GameAppealStartCommand {
   roomId: string;
   roundNumber: number;
   answerId: string;
+  ratingId?: string;
   playerId: string;
   tone: RoundAppealTone;
   reason?: string | null;

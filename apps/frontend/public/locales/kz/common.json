@@ -180,6 +180,110 @@
     "appealButton": "Апелляция жіберу",
     "appealPending": "Жіберілуде...",
     "appealSubmitted": "Апелляция жіберілді. Шешімді күтеміз.",
+    "appealPanel": {
+      "title": "Апелляция",
+      "stageLabel": "Кезең: {{stage}}",
+      "statusLabel": "Мәртебе: {{status}}",
+      "timerLabel": "Аяқталуына дейін: {{time}}",
+      "timerExpired": "Этап уақыты аяқталды",
+      "unknownPlayer": "белгісіз ойыншы",
+      "appellant": "Бастамашы: {{name}}",
+      "toneLabel": "Тон: {{tone}}",
+      "tones": {
+        "calm": "тыныш",
+        "diplomatic": "дипломатиялық",
+      "roomUiV2": {
+        "topBar": {
+          "subtitle": "Бөлме · код {{code}}",
+          "roundMeta": "Раунд {{current}} / {{total}}",
+          "roundMetaSingle": "Раунд {{current}}",
+          "roundMetaUnknown": "Раунд саны нақтылануда",
+          "timerActive": "Қалғаны {{time}}",
+          "timerPaused": "Таймер тоқтатылды",
+          "timerExpired": "Уақыты бітті",
+          "phase": {
+            "idle": "Күту",
+            "answerPhase": "Жауаптар",
+            "reviewPhase": "Бағалау",
+            "resultsPhase": "Нәтижелер",
+            "finalPhase": "Финал"
+          }
+        },
+        "playerList": {
+          "title": "Қатысушылар",
+          "empty": "Ойыншылар әлі қосылған жоқ",
+          "spectatorsTitle": "Көрермендер",
+          "badges": {
+            "host": "Хост",
+            "ready": "Дайын",
+            "offline": "Қатыспайды",
+            "disconnected": "Үзіліс",
+            "spectator": "Көрермен"
+          }
+        },
+        "placeholder": {
+          "title": "Жаңа интерфейс сынақта",
+          "description": "Ойын экраны біртіндеп жаңартылып жатыр. Қатысушылар тізімі мен негізгі мәліметтер көрсетіледі.",
+          "helper": "Ескі экран қажет болса, Room UI V2 фича-флагын өшіріңіз."
+        }
+      },
+        "firm": "нақты"
+      },
+      "reasonLabel": "Себебі",
+      "reasonEmpty": "Себебі көрсетілмеген",
+      "submittedScore": "Бастапқы баға: {{value}}",
+      "proposedScore": "Ұсынылған баға: {{value}}",
+      "resolvedScore": "Қорытынды баға: {{value}}",
+      "cardHeading": "Карточка",
+      "answerHeading": "Апелляция жасалған жауап",
+      "discussionHeading": "Талқылау",
+      "noMessages": "Әзірге хабарламалар жоқ — талқылауды бастаңыз.",
+      "addMessagePlaceholder": "Пікір қосыңыз...",
+      "sendMessage": "Жіберу",
+      "messagePending": "Жіберілуде...",
+      "votesHeading": "Дауыс беру",
+      "voteDescription": "Бағаға не істеу керек екенін таңдаңыз.",
+      "voteDisabledAppellant": "Апелляция бастаушысы дауыс бермейді.",
+      "voteAction": {
+        "INCREASE": "Көтеру",
+        "KEEP": "Қалдыру",
+        "DECREASE": "Төмендету"
+      },
+      "voteSummaryLabel": "Дауыс нәтижелері",
+      "voteCount": "Дауыстар: {{count}}",
+      "advanceHeading": "Дауыс беруге көшу",
+      "advanceDeadlineLabel": "Жаңа таймер (сек)",
+      "advancePending": "Ауыстырылуда...",
+      "advanceToVoting": "Дауыс беруге ауыстыру",
+      "resolveHeading": "Хост шешімі",
+      "resolveInputs": {
+        "finalJustice": "Қорытынды ⚖",
+        "finalResponsibility": "Қорытынды 🤝",
+        "finalScore": "Қорытынды балл"
+      },
+      "notesLabel": "Комментарий",
+      "resolvePending": "Сақталуда...",
+      "resolveAccept": "Өзгерісті бекіту",
+      "resolveReject": "Апелляцияны қайтару",
+      "formError": "Қате: {{message}}",
+      "resolutionNotesHeading": "Шешім түсіндірмесі",
+      "stage": {
+        "DISCUSSION": "Талқылау",
+        "VOTING": "Дауыс беру",
+        "RESOLVED": "Шешілді"
+      },
+      "status": {
+        "PENDING": "Қаралуда",
+        "RESOLVED": "Өзгертілді",
+        "REJECTED": "Қайтарылды"
+      }
+    },
+    "appealHistory": {
+      "title": "Апелляция тарихы",
+      "resolvedBy": "Шешімді қабылдаған: {{name}}",
+      "reason": "Себебі: {{reason}}",
+      "notes": "Комментарий: {{notes}}"
+    },
     "columns": {
       "player": "Ойыншы",
       "card": "Карточка",
@@ -195,9 +299,11 @@
     "titleBestAnswer": "Үздік жауап",
     "errors": {
       "generic": "Қате: {{message}}",
-      "missingPlayer": "Сіздің ойыншыңызды анықтау мүмкін болмады.",
-      "answerTooShort": "Жауап кемінде 5 таңба болуы керек.",
-      "missingAssignment": "Тағайындалған жауап табылмады."
+  "missingPlayer": "Ойыншыңыз анықталмады.",
+  "answerTooShort": "Жауап кемінде 5 таңба болуы тиіс.",
+      "missingAssignment": "Тағайындалған жауап табылмады.",
+      "commentEmpty": "Талқылау үшін хабарлама жазыңыз.",
+      "hostOnly": "Бұл әрекетті тек хост орындай алады."
     }
   },
   "auth": {

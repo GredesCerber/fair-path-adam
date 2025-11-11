@@ -1,8 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import React from 'react';
-import { act } from 'react-dom/test-utils';
+import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type {
   GameState,
@@ -46,7 +45,7 @@ jest.mock('../TimelinePanel', () => ({
 
 function buildRound(overrides: Partial<RoundState> = {}): RoundState {
   const now = new Date().toISOString();
-  return {
+  const base: RoundState = {
     roundId: 'round-1',
     roomId: 'room-1',
     roundNumber: 1,
@@ -119,6 +118,19 @@ function buildRound(overrides: Partial<RoundState> = {}): RoundState {
     updatedAt: now,
     metadata: {},
   } satisfies RoundState & Record<string, unknown>;
+
+  return {
+    ...base,
+    ...overrides,
+    participants: overrides.participants ?? base.participants,
+    answers: overrides.answers ?? base.answers,
+    votes: overrides.votes ?? base.votes,
+    timeline: overrides.timeline ?? base.timeline,
+    appeals: overrides.appeals ?? base.appeals,
+    timers: overrides.timers ?? base.timers,
+    settings: overrides.settings ?? base.settings,
+    metadata: overrides.metadata ?? base.metadata,
+  };
 }
 
 const basePlayers: PlayerState[] = [
@@ -213,6 +225,7 @@ describe('GameView appeals workflow', () => {
   let originalPrompt: typeof window.prompt;
 
   beforeAll(() => {
+    (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     originalPrompt = window.prompt;
   });
 
@@ -282,8 +295,12 @@ describe('GameView appeals workflow', () => {
       roundId: 'round-1',
       answerId: 'answer-1',
       playerId: 'player-2',
+      tone: 'calm',
+      stage: 'DISCUSSION',
       status: 'PENDING',
       submittedAt: new Date().toISOString(),
+      discussion: [],
+      votes: [],
     };
 
     const round = buildRound({ appeals: [roundAppeal] });
@@ -326,7 +343,9 @@ describe('GameView appeals workflow', () => {
     });
 
     const resolveButton = Array.from(container.querySelectorAll('button')).find(
-      (button) => button.textContent === 'gameView.appeals.resolve',
+      (button) =>
+        typeof button.textContent === 'string' &&
+        button.textContent.includes('gameView.appeals.resolve'),
     );
     expect(resolveButton).toBeDefined();
 

@@ -1,5 +1,8 @@
 import type { Request, Response, NextFunction } from 'express';
-import { extractAccessTokenFromHeaders, verifyAccessToken } from '../lib/jwt';
+import {
+  extractAccessTokenFromHeaders,
+  verifyAccessToken,
+} from '../lib/jwt';
 
 export type AuthenticatedUser = {
   id: string;
@@ -30,4 +33,29 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
         : 'invalid_token';
     return res.status(401).json({ error: code ?? 'invalid_token' });
   }
+}
+
+export function attachAuthUser(req: Request, _res: Response, next: NextFunction) {
+  const token = extractAccessTokenFromHeaders({
+    authorization: req.headers.authorization,
+    cookie: req.headers.cookie,
+  });
+
+  if (!token) {
+    return next();
+  }
+
+  try {
+    const claims = verifyAccessToken(token);
+    req.user = {
+      id: claims.userId,
+      email: claims.email,
+    } satisfies AuthenticatedUser;
+  } catch (error) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.warn('[auth] optional token rejected', error);
+    }
+  }
+
+  return next();
 }

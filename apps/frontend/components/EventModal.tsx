@@ -1,5 +1,5 @@
 import { useMemo, useState, type ChangeEvent } from 'react';
-import type { Card } from '@fairpath/shared/types/entities';
+import type { CardWithTranslation } from '@fairpath/shared/types/entities';
 import { Button, Modal } from '@fairpath/ui';
 import clsx from 'clsx';
 import { useTranslation } from 'next-i18next';
@@ -7,7 +7,7 @@ import { useTranslation } from 'next-i18next';
 export type EventModalMode = 'prompt' | 'choices' | 'review';
 
 export interface EventModalProps {
-  activeCard: Card | null;
+  activeCard: CardWithTranslation | null;
   onSubmitAnswer: (choiceId: string, comment?: string) => void;
   onSubmitCustomAnswer?: (payload: { text: string }) => void;
   onSubmitVote?: (payload: {
@@ -46,9 +46,7 @@ export const EventModal = ({
     () => t('game.event.commentPlaceholder'),
     [t],
   );
-  const hasChoices = activeCard?.choices.length
-    ? activeCard.choices.length > 0
-    : false;
+  const hasChoices = (activeCard?.choices?.length ?? 0) > 0;
   const choicesHint = statusMessage ?? t('game.event.actionHint');
   const reviewHint = statusMessage ?? t('game.event.reviewHint');
   const promptHint = allowCustomAnswer
@@ -56,6 +54,8 @@ export const EventModal = ({
     : statusMessage;
 
   if (!activeCard) return null;
+
+  const cardChoices = activeCard.choices ?? [];
 
   const handleChoiceSubmit = (choiceId: string) => {
     if (disabled || submittingChoiceId === choiceId) {
@@ -143,7 +143,7 @@ export const EventModal = ({
             <p className="text-xs text-slate-400">{choicesHint}</p>
             {hasChoices ? (
               <div className="flex flex-col gap-2">
-                {activeCard.choices.map((choice) => (
+                {cardChoices.map((choice) => (
                   <Button
                     key={choice.id}
                     onClick={() => handleChoiceSubmit(choice.id)}
@@ -223,7 +223,7 @@ export const EventModal = ({
             <p className="text-xs text-slate-400">{reviewHint}</p>
             {hasChoices ? (
               <div className="flex flex-col gap-2">
-                {activeCard.choices.map((choice) => (
+                {cardChoices.map((choice) => (
                   <div
                     key={choice.id}
                     className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-900/80 p-3"

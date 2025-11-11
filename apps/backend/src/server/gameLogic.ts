@@ -1,6 +1,11 @@
 import { EventEmitter } from 'events';
 import { randomUUID } from 'crypto';
 import type {
+  GameAppealDiscussionEventPayload,
+  GameAppealResolvedEventPayload,
+  GameAppealSessionPayload,
+  GameAppealStageEventPayload,
+  GameAppealVoteEventPayload,
   GameConfig,
   GameFinalResultsEventPayload,
   GameFlowPhase,
@@ -18,6 +23,13 @@ import type {
   GameRoundScore,
   GameRoundSnapshot,
   GameVirtueCard,
+  RoundAppeal,
+  RoundAppealDiscussionMessage,
+  RoundAppealStage,
+  RoundAppealStatus,
+  RoundAppealTone,
+  RoundAppealVote,
+  RoundAppealVoteChoice,
   VirtueCategory,
 } from '@fairpath/shared';
 import type { PlayerState, Room } from '@fairpath/shared';
@@ -39,6 +51,11 @@ export type GameManagerEventMap = {
   'round:review': [GameRoundReviewEventPayload];
   'round:results': [GameRoundResultsEventPayload];
   'game:finalResults': [GameFinalResultsEventPayload];
+  'game:appeal-session': [GameAppealSessionPayload];
+  'game:appeal-commented': [GameAppealDiscussionEventPayload];
+  'game:appeal-voted': [GameAppealVoteEventPayload];
+  'game:appeal-stage': [GameAppealStageEventPayload];
+  'game:appeal-resolved': [GameAppealResolvedEventPayload];
 };
 
 type GamePlayer = {
@@ -72,6 +89,8 @@ type RoundInternal = {
   reviewAssignments: RoundReviewAssignmentInternal[];
   ratings: RoundRatingInternal[];
   scores: GameRoundScore[];
+  activeAppeal: RoundAppeal | null;
+  appealHistory: RoundAppeal[];
 };
 
 type RoundAssignmentInternal = {
@@ -311,6 +330,8 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       reviewAssignments: [],
       ratings: [],
       scores: [],
+      activeAppeal: null,
+      appealHistory: [],
     };
 
     session.currentRound = round;
@@ -973,6 +994,29 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     session.scoreboard = accumulators;
   }
 
+  private cloneAppeal(appeal: RoundAppeal | null): RoundAppeal | null {
+    if (!appeal) {
+      return null;
+    }
+    return {
+      ...appeal,
+      discussion: appeal.discussion.map((message) => ({ ...message })),
+      votes: appeal.votes.map((vote) => ({ ...vote })),
+      voteSummary: appeal.voteSummary ? { ...appeal.voteSummary } : undefined,
+      revision: appeal.revision ? { ...appeal.revision } : null,
+    };
+  }
+
+  private computeAppealVoteSummary(
+    votes: RoundAppealVote[],
+  ): Record<RoundAppealVoteChoice, number> {
+    return {
+      INCREASE: votes.filter((vote) => vote.choice === 'INCREASE').length,
+      KEEP: votes.filter((vote) => vote.choice === 'KEEP').length,
+      DECREASE: votes.filter((vote) => vote.choice === 'DECREASE').length,
+    };
+  }
+
   private finalizeGame(session: GameSession) {
     const scoreboard = this.getScoreboardArray(session);
     const rounds = [...session.completedRounds];
@@ -1419,8 +1463,10 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         appealReason: item.appealReason,
       })),
       scores: round.scores,
-      activeAppeal: null,
-      appealHistory: [],
+      activeAppeal: this.cloneAppeal(round.activeAppeal),
+      appealHistory: round.appealHistory
+        .map((appeal) => this.cloneAppeal(appeal))
+        .filter((item): item is RoundAppeal => Boolean(item)),
     };
   }
 

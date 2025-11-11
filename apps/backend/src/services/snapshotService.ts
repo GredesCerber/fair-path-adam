@@ -168,6 +168,8 @@ function ensureRoomStatePayload(
     timeline,
     voteTally,
     lastEventId,
+    phaseVersion:
+      typeof candidate.phaseVersion === 'number' ? candidate.phaseVersion : 0,
   };
 }
 
@@ -194,15 +196,11 @@ async function applyRoomStateToDatabase(
       roomData.currentPlayerId = roomState.currentPlayerId ?? null;
     }
 
-    if (typeof roomState.maxPlayers !== 'undefined') {
-      roomData.maxPlayers = roomState.maxPlayers ?? null;
-    } else if (typeof config.maxPlayers === 'number') {
+    if (typeof config.maxPlayers === 'number') {
       roomData.maxPlayers = config.maxPlayers;
     }
 
-    if (typeof roomState.minPlayers === 'number') {
-      roomData.minPlayers = roomState.minPlayers;
-    } else if (typeof config.minPlayers === 'number') {
+    if (typeof config.minPlayers === 'number') {
       roomData.minPlayers = config.minPlayers;
     }
 

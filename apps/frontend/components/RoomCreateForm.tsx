@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import type { RoomPrivacy } from '@fairpath/shared';
 
 const BACKEND_BASE =
-  process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
+  process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4250';
 
 const DEFAULT_CONFIG = {
   minPlayers: 1,
@@ -94,11 +94,6 @@ export function RoomCreateForm({
       }
 
       const token = resolveAccessToken();
-      if (!token) {
-        setError(t('rooms.errors.authRequiredCreate'));
-        return;
-      }
-
       setLoading(true);
 
       const configPatch: Record<string, unknown> = {};
@@ -175,12 +170,16 @@ export function RoomCreateForm({
         payload.config = configPatch;
       }
 
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
       const res = await fetch(`${BACKEND_BASE}/api/rooms`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+        headers,
         body: JSON.stringify(payload),
       });
 

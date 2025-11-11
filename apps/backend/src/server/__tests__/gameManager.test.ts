@@ -7,6 +7,8 @@ import type {
   Room,
 } from '@fairpath/shared';
 
+const ANSWER_FAST_FORWARD_MS = 5_000; // keep in sync with GameManager constant
+
 describe('GameManager submissions', () => {
   let fixedNow = Date.UTC(2025, 0, 1, 0, 0, 0);
   const now = () => fixedNow;
@@ -35,6 +37,7 @@ describe('GameManager submissions', () => {
   });
 
   beforeEach(() => {
+    jest.useFakeTimers();
     fixedNow = Date.UTC(2025, 0, 1, 0, 0, 0);
 
     manager = new GameManager({
@@ -99,6 +102,10 @@ describe('GameManager submissions', () => {
   });
 
   afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  afterEach(() => {
     manager.removeAllListeners();
     manager.destroy(room.id);
   });
@@ -146,6 +153,9 @@ describe('GameManager submissions', () => {
 
     manager.submitAnswer(room.id, 'player-1', 'First answer');
     manager.submitAnswer(room.id, 'player-2', 'Second answer');
+
+  fixedNow += ANSWER_FAST_FORWARD_MS;
+  await jest.advanceTimersByTimeAsync(ANSWER_FAST_FORWARD_MS);
 
     expect(reviewEvents.at(-1)?.round.phase).toBe('review');
     reviewEvents.length = 0;
@@ -233,6 +243,9 @@ describe('GameManager submissions', () => {
     collectingEvents.length = 0;
 
     manager.submitAnswer(room.id, host.id, 'Human answer');
+
+  fixedNow += ANSWER_FAST_FORWARD_MS;
+  await jest.advanceTimersByTimeAsync(ANSWER_FAST_FORWARD_MS);
 
     const currentRound = manager.getState(room.id)?.currentRound;
     expect(currentRound?.phase).toBe('review');

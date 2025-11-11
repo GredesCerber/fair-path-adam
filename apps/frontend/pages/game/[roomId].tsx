@@ -3,7 +3,7 @@ import type { GetServerSideProps } from 'next';
 import { useRouter } from 'next/router';
 import { useTranslation } from 'next-i18next';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
-import type {
+import {
   AnswerSubmittedPayload,
   PlayerState,
   RoomConfigChangedPayload,
@@ -15,9 +15,17 @@ import type {
   RoundAppealUpdatedPayload,
   RoundVoteAllocations,
   RoundVoteValue,
+  RoundAppealVoteChoice,
+  RoundAppealStatus,
   VotesUpdatedPayload,
   GameRoundLifecycleEventPayload,
   GameRoundResultsEventPayload,
+  GameAppealDiscussionEventPayload,
+  GameAppealVoteEventPayload,
+  GameAppealStageEventPayload,
+  GameAppealResolvedEventPayload,
+  GameAppealSessionPayload,
+  RoundAppealTone,
 } from '@fairpath/shared';
 import { Lobby } from '../../components/Lobby';
 import { RoomOverview } from '../../components/RoomOverview';
@@ -39,7 +47,7 @@ import {
 } from '../../lib/socket';
 
 const BACKEND_BASE =
-  process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
+  process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4250';
 const DEFAULT_ROOM_SETTINGS: RoomSettingsValues = {
   name: '',
   minPlayers: 1,
@@ -223,6 +231,36 @@ export default function GameRoomPage() {
     isPending: false,
     error: null,
   }));
+  const [flowAppealCommentStatus, setFlowAppealCommentStatus] = useState<{
+    isPending: boolean;
+    error: string | null;
+  }>(() => ({
+    isPending: false,
+    error: null,
+  }));
+  const [flowAppealVoteStatus, setFlowAppealVoteStatus] = useState<{
+    isPending: boolean;
+    error: string | null;
+    choice: RoundAppealVoteChoice | null;
+  }>(() => ({
+    isPending: false,
+    error: null,
+    choice: null,
+  }));
+  const [flowAppealAdvanceStatus, setFlowAppealAdvanceStatus] = useState<{
+    isPending: boolean;
+    error: string | null;
+  }>(() => ({
+    isPending: false,
+    error: null,
+  }));
+  const [flowAppealResolveStatus, setFlowAppealResolveStatus] = useState<{
+    isPending: boolean;
+    error: string | null;
+  }>(() => ({
+    isPending: false,
+    error: null,
+  }));
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -319,6 +357,13 @@ export default function GameRoomPage() {
     setFlowRatingStatus({ isPending: false, error: null });
     setFlowAppealStatus({ isPending: false, error: null });
   }, [gameFlow.state?.currentRound?.roundNumber]);
+
+  useEffect(() => {
+    setFlowAppealCommentStatus({ isPending: false, error: null });
+    setFlowAppealVoteStatus({ isPending: false, error: null, choice: null });
+    setFlowAppealAdvanceStatus({ isPending: false, error: null });
+    setFlowAppealResolveStatus({ isPending: false, error: null });
+  }, [gameFlow.state?.currentRound?.activeAppeal?.id]);
 
   const self = useMemo(() => {
     if (!resolvedUserId) {
@@ -699,6 +744,7 @@ export default function GameRoomPage() {
       roundNumber: number;
       justice: number;
       responsibility: number;
+      tone?: RoundAppealTone;
       reason?: string | null;
     }) => {
       if (!roomId || !self) {
@@ -711,26 +757,31 @@ export default function GameRoomPage() {
 
       setFlowAppealStatus({ isPending: true, error: null });
 
+      const tone: RoundAppealTone = input.tone ?? 'calm';
+
       const success = await new Promise<boolean>((resolve) => {
         socketClient.emit(
-          'game:appeal',
+          'game:appeal:start',
           {
             roomId,
             roundNumber: input.roundNumber,
+            answerId: input.answerId,
             ratingId: input.ratingId,
-            justice: Math.max(0, Math.min(1, input.justice)),
-            responsibility: Math.max(0, Math.min(1, input.responsibility)),
-            updatedBy: self.id,
+            playerId: self.id,
+            tone,
             ...(input.reason ? { reason: input.reason } : {}),
           },
-          (ack: SocketAck<GameRoundResultsEventPayload>) => {
+          (ack: SocketAck<GameAppealSessionPayload>) => {
             if (!ack || ack.ok) {
               setFlowAppealStatus({ isPending: false, error: null });
               resolve(true);
               return;
             }
 
-            const message = resolveFlowError(ack.error, 'game_appeal_failed');
+            const message = resolveFlowError(
+              ack.error,
+              'game_appeal_start_failed',
+            );
             setFlowAppealStatus({ isPending: false, error: message });
             resolve(false);
           },
@@ -740,6 +791,259 @@ export default function GameRoomPage() {
       return success;
     },
     [roomId, resolveFlowError, self, t],
+  );
+
+  const handleFlowCommentAppeal = useCallback(
+    async (input: {
+      appealId: string;
+      roundNumber: number;
+      message: string;
+    }) => {
+      if (!roomId || !self) {
+        setFlowAppealCommentStatus({
+          isPending: false,
+          error: t('gameFlow.errors.missingPlayer'),
+        });
+        return false;
+      }
+
+      const trimmed = input.message.trim();
+      if (trimmed.length === 0) {
+        setFlowAppealCommentStatus({
+          isPending: false,
+          error: t('gameFlow.errors.commentEmpty'),
+        });
+        return false;
+      }
+
+      setFlowAppealCommentStatus({ isPending: true, error: null });
+
+      const success = await new Promise<boolean>((resolve) => {
+        socketClient.emit(
+          'game:appeal:comment',
+          {
+            roomId,
+            roundNumber: input.roundNumber,
+            appealId: input.appealId,
+            authorId: self.id,
+            message: trimmed,
+          },
+          (ack: SocketAck<GameAppealDiscussionEventPayload>) => {
+            if (!ack || ack.ok) {
+              setFlowAppealCommentStatus({
+                isPending: false,
+                error: null,
+              });
+              resolve(true);
+              return;
+            }
+
+            const message = resolveFlowError(
+              ack.error,
+              'game_appeal_comment_failed',
+            );
+            setFlowAppealCommentStatus({
+              isPending: false,
+              error: message,
+            });
+            resolve(false);
+          },
+        );
+      });
+
+      return success;
+    },
+    [resolveFlowError, roomId, self, t],
+  );
+
+  const handleFlowVoteAppeal = useCallback(
+    async (input: {
+      appealId: string;
+      roundNumber: number;
+      choice: RoundAppealVoteChoice;
+    }) => {
+      if (!roomId || !self) {
+        setFlowAppealVoteStatus({
+          isPending: false,
+          error: t('gameFlow.errors.missingPlayer'),
+          choice: null,
+        });
+        return false;
+      }
+
+      setFlowAppealVoteStatus({
+        isPending: true,
+        error: null,
+        choice: input.choice,
+      });
+
+      const success = await new Promise<boolean>((resolve) => {
+        socketClient.emit(
+          'game:appeal:vote',
+          {
+            roomId,
+            roundNumber: input.roundNumber,
+            appealId: input.appealId,
+            voterId: self.id,
+            choice: input.choice,
+          },
+          (ack: SocketAck<GameAppealVoteEventPayload>) => {
+            if (!ack || ack.ok) {
+              setFlowAppealVoteStatus({
+                isPending: false,
+                error: null,
+                choice: input.choice,
+              });
+              resolve(true);
+              return;
+            }
+
+            const message = resolveFlowError(
+              ack.error,
+              'game_appeal_vote_failed',
+            );
+            setFlowAppealVoteStatus({
+              isPending: false,
+              error: message,
+              choice: null,
+            });
+            resolve(false);
+          },
+        );
+      });
+
+      return success;
+    },
+    [resolveFlowError, roomId, self, t],
+  );
+
+  const handleFlowAdvanceAppeal = useCallback(
+    async (input: {
+      appealId: string;
+      roundNumber: number;
+      deadlineSeconds?: number;
+    }) => {
+      if (!roomId || !self || !isHost) {
+        setFlowAppealAdvanceStatus({
+          isPending: false,
+          error: isHost
+            ? t('gameFlow.errors.missingPlayer')
+            : t('gameFlow.errors.hostOnly'),
+        });
+        return false;
+      }
+
+      setFlowAppealAdvanceStatus({ isPending: true, error: null });
+
+      const success = await new Promise<boolean>((resolve) => {
+        socketClient.emit(
+          'game:appeal:advance',
+          {
+            roomId,
+            roundNumber: input.roundNumber,
+            appealId: input.appealId,
+            actorId: self.id,
+            targetStage: 'VOTING',
+            ...(input.deadlineSeconds !== undefined
+              ? { deadlineSeconds: input.deadlineSeconds }
+              : {}),
+          },
+          (ack: SocketAck<GameAppealStageEventPayload>) => {
+            if (!ack || ack.ok) {
+              setFlowAppealAdvanceStatus({
+                isPending: false,
+                error: null,
+              });
+              resolve(true);
+              return;
+            }
+
+            const message = resolveFlowError(
+              ack.error,
+              'game_appeal_advance_failed',
+            );
+            setFlowAppealAdvanceStatus({
+              isPending: false,
+              error: message,
+            });
+            resolve(false);
+          },
+        );
+      });
+
+      return success;
+    },
+    [isHost, resolveFlowError, roomId, self, t],
+  );
+
+  const handleFlowResolveAppeal = useCallback(
+    async (input: {
+      appealId: string;
+      roundNumber: number;
+      status: Exclude<RoundAppealStatus, 'PENDING'>;
+      finalJustice?: number;
+      finalResponsibility?: number;
+      finalScore?: number | null;
+      notes?: string | null;
+    }) => {
+      if (!roomId || !self || !isHost) {
+        setFlowAppealResolveStatus({
+          isPending: false,
+          error: isHost
+            ? t('gameFlow.errors.missingPlayer')
+            : t('gameFlow.errors.hostOnly'),
+        });
+        return false;
+      }
+
+      setFlowAppealResolveStatus({ isPending: true, error: null });
+
+      const success = await new Promise<boolean>((resolve) => {
+        socketClient.emit(
+          'game:appeal:resolve',
+          {
+            roomId,
+            roundNumber: input.roundNumber,
+            appealId: input.appealId,
+            actorId: self.id,
+            status: input.status,
+            ...(input.finalJustice !== undefined
+              ? { finalJustice: input.finalJustice }
+              : {}),
+            ...(input.finalResponsibility !== undefined
+              ? { finalResponsibility: input.finalResponsibility }
+              : {}),
+            ...(input.finalScore !== undefined
+              ? { finalScore: input.finalScore }
+              : {}),
+            ...(input.notes !== undefined ? { notes: input.notes } : {}),
+          },
+          (ack: SocketAck<GameAppealResolvedEventPayload>) => {
+            if (!ack || ack.ok) {
+              setFlowAppealResolveStatus({
+                isPending: false,
+                error: null,
+              });
+              resolve(true);
+              return;
+            }
+
+            const message = resolveFlowError(
+              ack.error,
+              'game_appeal_resolve_failed',
+            );
+            setFlowAppealResolveStatus({
+              isPending: false,
+              error: message,
+            });
+            resolve(false);
+          },
+        );
+      });
+
+      return success;
+    },
+    [isHost, resolveFlowError, roomId, self, t],
   );
 
   const handleEndRoom = useCallback(async () => {
@@ -1189,6 +1493,14 @@ export default function GameRoomPage() {
                   ratingStatus={flowRatingStatus}
                   onSubmitAppeal={handleFlowSubmitAppeal}
                   appealStatus={flowAppealStatus}
+                  onSubmitAppealComment={handleFlowCommentAppeal}
+                  appealCommentStatus={flowAppealCommentStatus}
+                  onSubmitAppealVote={handleFlowVoteAppeal}
+                  appealVoteStatus={flowAppealVoteStatus}
+                  onAdvanceAppealStage={handleFlowAdvanceAppeal}
+                  appealAdvanceStatus={flowAppealAdvanceStatus}
+                  onResolveAppealSession={handleFlowResolveAppeal}
+                  appealResolveStatus={flowAppealResolveStatus}
                 />
               ) : null}
 

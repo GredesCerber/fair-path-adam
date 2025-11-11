@@ -429,7 +429,39 @@ export async function joinRoom(input: JoinRoomInput): Promise<SharedRoom> {
 
   roomManager.removeSpectator(room.id, userId);
 
-  const typed = refreshed as unknown as RoomWithRelations;
+  let typed = refreshed as unknown as RoomWithRelations;
+
+  if (!typed.hostId) {
+    const joinedPlayer = typed.players.find(
+      (player: PlayerSnapshot) => player.userId === userId,
+    );
+
+    if (joinedPlayer) {
+      await prisma.$transaction(async (tx) => {
+        const current = await tx.room.findUnique({
+          where: { id: typed.id },
+          select: { hostId: true },
+        });
+
+        if (!current?.hostId) {
+          await tx.room.update({
+            where: { id: typed.id },
+            data: { host: { connect: { id: userId } } },
+          });
+        }
+      });
+
+      const promoted = await prisma.room.findUnique({
+        where: { id: typed.id },
+        include: roomInclude,
+      });
+
+      if (promoted) {
+        typed = promoted as unknown as RoomWithRelations;
+      }
+    }
+  }
+
   await persistRoomSnapshot(typed);
 
   if (playerJustCreated) {

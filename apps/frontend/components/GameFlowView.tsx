@@ -3,14 +3,21 @@ import { useTranslation } from 'next-i18next';
 import type {
   GameFlowPhase,
   GameFlowState,
+  GameRoundAnswer,
   GameRoundRating,
   GameRoundSnapshot,
   GameScoreboardEntry,
   GameVirtueCard,
   PlayerState,
   Room,
+  RoundAppeal,
+  RoundAppealTone,
+  RoundAppealStatus,
+  RoundAppealVoteChoice,
 } from '@fairpath/shared';
 import { Button, Card } from '@fairpath/ui';
+import { RoomExperience } from './room-v2';
+import { isRoomUiV2Enabled } from '../lib/featureFlags';
 
 type ActionStatus = {
   isPending: boolean;
@@ -29,6 +36,7 @@ type SubmitAppealInput = {
   roundNumber: number;
   justice: number;
   responsibility: number;
+  tone?: RoundAppealTone;
   reason?: string | null;
 };
 
@@ -56,9 +64,51 @@ type GameFlowViewProps = {
   ratingStatus: ActionStatus;
   onSubmitAppeal?: (input: SubmitAppealInput) => Promise<boolean>;
   appealStatus?: ActionStatus;
+  onSubmitAppealComment?: (input: AppealCommentInput) => Promise<boolean>;
+  appealCommentStatus?: ActionStatus;
+  onSubmitAppealVote?: (input: AppealVoteInput) => Promise<boolean>;
+  appealVoteStatus?: AppealVoteStatus;
+  onAdvanceAppealStage?: (input: AppealAdvanceInput) => Promise<boolean>;
+  appealAdvanceStatus?: ActionStatus;
+  onResolveAppealSession?: (input: AppealResolveInput) => Promise<boolean>;
+  appealResolveStatus?: ActionStatus;
 };
 
 type TitleMap = Record<string, string>;
+
+type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
+
+type AppealCommentInput = {
+  appealId: string;
+  roundNumber: number;
+  message: string;
+};
+
+type AppealVoteInput = {
+  appealId: string;
+  roundNumber: number;
+  choice: RoundAppealVoteChoice;
+};
+
+type AppealAdvanceInput = {
+  appealId: string;
+  roundNumber: number;
+  deadlineSeconds?: number;
+};
+
+type AppealResolveInput = {
+  appealId: string;
+  roundNumber: number;
+  status: Exclude<RoundAppealStatus, 'PENDING'>;
+  finalJustice?: number;
+  finalResponsibility?: number;
+  finalScore?: number | null;
+  notes?: string | null;
+};
+
+type AppealVoteStatus = ActionStatus & {
+  choice: RoundAppealVoteChoice | null;
+};
 
 function formatCountdown(totalSeconds: number): string {
   const seconds = Math.max(0, Math.floor(totalSeconds));
@@ -232,6 +282,704 @@ function ScoreboardTable({
   );
 }
 
+function AppealPanel({
+  appeal,
+  roundNumber,
+  card,
+  answer,
+  players,
+  selfId,
+  isHost,
+  t,
+  onSubmitAppealComment,
+  commentStatus,
+  onSubmitAppealVote,
+  voteStatus,
+  onAdvanceAppealStage,
+  advanceStatus,
+  onResolveAppealSession,
+  resolveStatus,
+}: {
+  appeal: RoundAppeal;
+  roundNumber: number;
+  card: GameVirtueCard | null;
+  answer: GameRoundAnswer | null;
+  players: PlayerState[];
+  selfId: string | null;
+  isHost: boolean;
+  t: TranslateFn;
+  onSubmitAppealComment?: (input: AppealCommentInput) => Promise<boolean>;
+  commentStatus: ActionStatus;
+  onSubmitAppealVote?: (input: AppealVoteInput) => Promise<boolean>;
+  voteStatus: AppealVoteStatus;
+  onAdvanceAppealStage?: (input: AppealAdvanceInput) => Promise<boolean>;
+  advanceStatus: ActionStatus;
+  onResolveAppealSession?: (input: AppealResolveInput) => Promise<boolean>;
+  resolveStatus: ActionStatus;
+}) {
+  const deadlineIso = useMemo(() => {
+    if (appeal.stage === 'DISCUSSION') {
+      return appeal.discussionEndsAt ?? null;
+    }
+    if (appeal.stage === 'VOTING') {
+      return appeal.votingEndsAt ?? null;
+    }
+    return null;
+  }, [appeal.discussionEndsAt, appeal.stage, appeal.votingEndsAt]);
+
+  const [remainingMs, setRemainingMs] = useState(() => {
+    if (!deadlineIso) {
+      return 0;
+    }
+    const endsAt = new Date(deadlineIso).getTime();
+    return Number.isNaN(endsAt) ? 0 : Math.max(0, endsAt - Date.now());
+  });
+
+  useEffect(() => {
+    if (!deadlineIso) {
+      setRemainingMs(0);
+      return () => {};
+    }
+
+    const update = () => {
+      const endsAt = new Date(deadlineIso).getTime();
+      if (Number.isNaN(endsAt)) {
+        setRemainingMs(0);
+        return;
+      }
+      setRemainingMs(Math.max(0, endsAt - Date.now()));
+    };
+
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [deadlineIso]);
+
+  const timerLabel = useMemo(() => {
+    if (!deadlineIso) {
+      return null;
+    }
+    if (remainingMs <= 0) {
+      return t('gameFlow.appealPanel.timerExpired');
+    }
+    return t('gameFlow.appealPanel.timerLabel', {
+      time: formatCountdown(Math.ceil(remainingMs / 1000)),
+    });
+  }, [deadlineIso, remainingMs, t]);
+
+  const resolvePlayerName = useCallback(
+    (playerId: string | null | undefined, fallback?: string | null) => {
+      if (!playerId) {
+        return fallback ?? t('gameFlow.appealPanel.unknownPlayer');
+      }
+
+      const match =
+        players.find((player) => player.id === playerId) ??
+        players.find((player) => player.userId === playerId);
+
+      if (match) {
+        return match.displayName ?? match.nickname ?? match.id;
+      }
+
+      return fallback ?? playerId;
+    },
+    [players, t],
+  );
+
+  const appellantName = useMemo(
+    () => resolvePlayerName(appeal.playerId),
+    [appeal.playerId, resolvePlayerName],
+  );
+
+  const orderedMessages = useMemo(() => {
+    return [...appeal.discussion].sort(
+      (a, b) =>
+        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+    );
+  }, [appeal.discussion]);
+
+  const stageLabel = t(`gameFlow.appealPanel.stage.${appeal.stage}`);
+  const statusLabel = t(`gameFlow.appealPanel.status.${appeal.status}`);
+  const toneLabel = t(`gameFlow.appealPanel.tones.${appeal.tone}`);
+  const reasonText = appeal.reason?.trim().length
+    ? appeal.reason
+    : t('gameFlow.appealPanel.reasonEmpty');
+
+  const [messageDraft, setMessageDraft] = useState('');
+  useEffect(() => {
+    setMessageDraft('');
+  }, [appeal.id]);
+
+  const handleSendMessage = useCallback(async () => {
+    const trimmed = messageDraft.trim();
+    if (!onSubmitAppealComment || trimmed.length === 0) {
+      return;
+    }
+    const ok = await onSubmitAppealComment({
+      appealId: appeal.id,
+      roundNumber,
+      message: trimmed,
+    });
+    if (ok) {
+      setMessageDraft('');
+    }
+  }, [appeal.id, messageDraft, onSubmitAppealComment, roundNumber]);
+
+  const voteChoices: RoundAppealVoteChoice[] = ['INCREASE', 'KEEP', 'DECREASE'];
+  const myVote = useMemo(() => {
+    if (!selfId) {
+      return null;
+    }
+    return (
+      appeal.votes.find((vote) => vote.voterId === selfId) ?? null
+    );
+  }, [appeal.votes, selfId]);
+
+  const handleVote = useCallback(
+    async (choice: RoundAppealVoteChoice) => {
+      if (!onSubmitAppealVote) {
+        return;
+      }
+      await onSubmitAppealVote({
+        appealId: appeal.id,
+        roundNumber,
+        choice,
+      });
+    },
+    [appeal.id, onSubmitAppealVote, roundNumber],
+  );
+
+  const isAppellant = selfId != null && appeal.playerId === selfId;
+  const disableVoting =
+    appeal.stage !== 'VOTING' ||
+    !onSubmitAppealVote ||
+    voteStatus.isPending ||
+    isAppellant;
+
+  const voteSummary = useMemo(() => {
+    const summary: Partial<Record<RoundAppealVoteChoice, number>> =
+      appeal.voteSummary ?? {};
+    return voteChoices.map((choice) => ({
+      choice,
+      count: summary[choice] ?? 0,
+    }));
+  }, [appeal.voteSummary, voteChoices]);
+
+  const [advanceDeadline, setAdvanceDeadline] = useState('120');
+  useEffect(() => {
+    setAdvanceDeadline('120');
+  }, [appeal.id]);
+
+  const [finalJusticeInput, setFinalJusticeInput] = useState('');
+  const [finalResponsibilityInput, setFinalResponsibilityInput] = useState('');
+  const [finalScoreInput, setFinalScoreInput] = useState(() =>
+    appeal.proposedScore != null
+      ? String(Number(appeal.proposedScore.toFixed(2)))
+      : appeal.submittedScore != null
+        ? String(Number(appeal.submittedScore.toFixed(2)))
+        : '',
+  );
+  const [notes, setNotes] = useState(appeal.resolutionNotes ?? '');
+
+  useEffect(() => {
+    setFinalJusticeInput('');
+    setFinalResponsibilityInput('');
+    setFinalScoreInput(
+      appeal.proposedScore != null
+        ? String(Number(appeal.proposedScore.toFixed(2)))
+        : appeal.submittedScore != null
+          ? String(Number(appeal.submittedScore.toFixed(2)))
+          : '',
+    );
+    setNotes(appeal.resolutionNotes ?? '');
+  }, [appeal.id, appeal.proposedScore, appeal.resolutionNotes, appeal.submittedScore]);
+
+  const parseOptional = useCallback((value: string) => {
+    const trimmed = value.trim().replace(',', '.');
+    if (!trimmed) {
+      return undefined;
+    }
+    const num = Number.parseFloat(trimmed);
+    if (Number.isNaN(num)) {
+      return undefined;
+    }
+    return num;
+  }, []);
+
+  const clamp01 = (value: number | undefined) => {
+    if (value === undefined) {
+      return undefined;
+    }
+    if (!Number.isFinite(value)) {
+      return undefined;
+    }
+    return Math.max(0, Math.min(1, value));
+  };
+
+  const handleAdvance = useCallback(async () => {
+    if (!onAdvanceAppealStage) {
+      return;
+    }
+    const parsed = Number.parseInt(advanceDeadline.trim(), 10);
+    const deadlineSeconds = Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+    await onAdvanceAppealStage({
+      appealId: appeal.id,
+      roundNumber,
+      deadlineSeconds,
+    });
+  }, [advanceDeadline, appeal.id, onAdvanceAppealStage, roundNumber]);
+
+  const handleResolve = useCallback(
+    async (status: Exclude<RoundAppealStatus, 'PENDING'>) => {
+      if (!onResolveAppealSession) {
+        return;
+      }
+      const payload: AppealResolveInput = {
+        appealId: appeal.id,
+        roundNumber,
+        status,
+        finalJustice: clamp01(parseOptional(finalJusticeInput)),
+        finalResponsibility: clamp01(parseOptional(finalResponsibilityInput)),
+        finalScore: parseOptional(finalScoreInput),
+        notes: notes.trim().length > 0 ? notes.trim() : undefined,
+      };
+      await onResolveAppealSession(payload);
+    },
+    [appeal.id, finalJusticeInput, finalResponsibilityInput, finalScoreInput, notes, onResolveAppealSession, parseOptional, roundNumber],
+  );
+
+  return (
+    <Card className="border border-slate-700/60 bg-slate-900/60 text-slate-200">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h3 className="text-base font-semibold">
+            {t('gameFlow.appealPanel.title')}
+          </h3>
+          <p className="text-xs text-slate-400">
+            {t('gameFlow.appealPanel.stageLabel', { stage: stageLabel })}
+          </p>
+          <p className="text-xs text-slate-400">
+            {t('gameFlow.appealPanel.statusLabel', { status: statusLabel })}
+          </p>
+        </div>
+        <div className="text-xs text-right text-slate-400">
+          {timerLabel}
+        </div>
+      </div>
+
+      <div className="mt-4 space-y-4 text-sm">
+        <div className="space-y-1 text-slate-300">
+          <div>{t('gameFlow.appealPanel.appellant', { name: appellantName })}</div>
+          <div>{t('gameFlow.appealPanel.toneLabel', { tone: toneLabel })}</div>
+          <div>
+            <span className="text-slate-400">
+              {t('gameFlow.appealPanel.reasonLabel')}:
+            </span>
+            <p className="text-slate-200 whitespace-pre-wrap">{reasonText}</p>
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-400">
+            {appeal.submittedScore != null ? (
+              <span>
+                {t('gameFlow.appealPanel.submittedScore', {
+                  value: appeal.submittedScore.toFixed(2),
+                })}
+              </span>
+            ) : null}
+            {appeal.proposedScore != null ? (
+              <span>
+                {t('gameFlow.appealPanel.proposedScore', {
+                  value: appeal.proposedScore.toFixed(2),
+                })}
+              </span>
+            ) : null}
+            {appeal.resolvedScore != null ? (
+              <span>
+                {t('gameFlow.appealPanel.resolvedScore', {
+                  value: appeal.resolvedScore.toFixed(2),
+                })}
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        {card ? (
+          <div className="space-y-2">
+            <p className="text-xs uppercase text-slate-500">
+              {t('gameFlow.appealPanel.cardHeading')}
+            </p>
+            <div className="rounded border border-slate-800/70 bg-slate-950/70 p-3">
+              <p className="text-sm font-semibold text-emerald-300">
+                {card.title}
+              </p>
+              <p className="mt-2 text-sm text-slate-300 whitespace-pre-wrap">
+                {card.description}
+              </p>
+            </div>
+          </div>
+        ) : null}
+
+        {answer ? (
+          <div className="space-y-2">
+            <p className="text-xs uppercase text-slate-500">
+              {t('gameFlow.appealPanel.answerHeading')}
+            </p>
+            <p className="rounded border border-slate-800/70 bg-slate-950/70 p-3 text-sm text-slate-100 whitespace-pre-wrap">
+              {answer.text}
+            </p>
+          </div>
+        ) : null}
+
+        <div className="space-y-2">
+          <p className="text-xs uppercase text-slate-500">
+            {t('gameFlow.appealPanel.discussionHeading')}
+          </p>
+          <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
+            {orderedMessages.length === 0 ? (
+              <p className="text-xs text-slate-500">
+                {t('gameFlow.appealPanel.noMessages')}
+              </p>
+            ) : (
+              orderedMessages.map((message) => {
+                const author =
+                  resolvePlayerName(
+                    message.authorId,
+                    message.authorDisplayName ?? undefined,
+                  ) ?? message.authorId;
+                const timestamp = new Date(message.createdAt);
+                const timeLabel = Number.isNaN(timestamp.getTime())
+                  ? ''
+                  : timestamp.toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    });
+                return (
+                  <div
+                    key={message.id}
+                    className="rounded border border-slate-800/70 bg-slate-950/70 p-3"
+                  >
+                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <span>{author}</span>
+                      <span>{timeLabel}</span>
+                    </div>
+                    <p className="mt-2 text-sm text-slate-100 whitespace-pre-wrap">
+                      {message.message}
+                    </p>
+                  </div>
+                );
+              })
+            )}
+          </div>
+          {appeal.stage === 'DISCUSSION' && onSubmitAppealComment ? (
+            <div className="space-y-2">
+              <textarea
+                className="w-full rounded border border-slate-700 bg-slate-950/80 p-2 text-sm text-slate-100 focus:border-sky-400 focus:outline-none"
+                rows={3}
+                value={messageDraft}
+                onChange={(event) => setMessageDraft(event.target.value)}
+                placeholder={t('gameFlow.appealPanel.addMessagePlaceholder')}
+                disabled={commentStatus.isPending}
+              />
+              <div className="flex items-center justify-between text-xs text-slate-500">
+                {commentStatus.error ? (
+                  <span className="text-rose-300">{commentStatus.error}</span>
+                ) : (
+                  <span />
+                )}
+                <Button
+                  onClick={handleSendMessage}
+                  disabled={commentStatus.isPending || messageDraft.trim().length === 0}
+                >
+                  {commentStatus.isPending
+                    ? t('gameFlow.appealPanel.messagePending')
+                    : t('gameFlow.appealPanel.sendMessage')}
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        {appeal.stage === 'VOTING' ? (
+          <div className="space-y-2">
+            <p className="text-xs uppercase text-slate-500">
+              {t('gameFlow.appealPanel.votesHeading')}
+            </p>
+            <p className="text-xs text-slate-400">
+              {t('gameFlow.appealPanel.voteDescription')}
+            </p>
+            {isAppellant ? (
+              <p className="text-xs text-amber-300">
+                {t('gameFlow.appealPanel.voteDisabledAppellant')}
+              </p>
+            ) : null}
+            <div className="grid gap-2 sm:grid-cols-3">
+              {voteChoices.map((choice) => {
+                const label = t(`gameFlow.appealPanel.voteAction.${choice}`);
+                const isActive =
+                  voteStatus.choice === choice || myVote?.choice === choice;
+                return (
+                  <Button
+                    key={choice}
+                    variant={isActive ? 'primary' : 'secondary'}
+                    onClick={() => {
+                      void handleVote(choice);
+                    }}
+                    disabled={disableVoting}
+                  >
+                    {label}
+                  </Button>
+                );
+              })}
+            </div>
+            {voteStatus.error ? (
+              <p className="text-xs text-rose-300">{voteStatus.error}</p>
+            ) : null}
+            <div className="rounded border border-slate-800/70 bg-slate-950/70 p-3 text-xs text-slate-400">
+              <p className="font-semibold text-slate-300">
+                {t('gameFlow.appealPanel.voteSummaryLabel')}
+              </p>
+              <ul className="mt-2 space-y-1">
+                {voteSummary.map((entry) => (
+                  <li key={entry.choice} className="flex items-center justify-between">
+                    <span>{t(`gameFlow.appealPanel.voteAction.${entry.choice}`)}</span>
+                    <span className="font-semibold text-slate-200">{entry.count}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-[11px] text-slate-500">
+                {t('gameFlow.appealPanel.voteCount', {
+                  count: appeal.votes.length,
+                })}
+              </p>
+            </div>
+          </div>
+        ) : null}
+
+        {isHost && appeal.stage !== 'RESOLVED' ? (
+          <div className="space-y-4 border-t border-slate-800/60 pt-4">
+            {appeal.stage === 'DISCUSSION' && onAdvanceAppealStage ? (
+              <div className="space-y-2">
+                <p className="text-xs uppercase text-slate-500">
+                  {t('gameFlow.appealPanel.advanceHeading')}
+                </p>
+                <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-end">
+                  <label className="flex flex-col gap-1 text-xs text-slate-400 sm:w-40">
+                    <span>{t('gameFlow.appealPanel.advanceDeadlineLabel')}</span>
+                    <input
+                      type="number"
+                      min={30}
+                      step={15}
+                      className="rounded border border-slate-700 bg-slate-950/80 p-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
+                      value={advanceDeadline}
+                      onChange={(event) => setAdvanceDeadline(event.target.value)}
+                      disabled={advanceStatus.isPending}
+                    />
+                  </label>
+                  <Button
+                    onClick={() => {
+                      void handleAdvance();
+                    }}
+                    disabled={advanceStatus.isPending}
+                  >
+                    {advanceStatus.isPending
+                      ? t('gameFlow.appealPanel.advancePending')
+                      : t('gameFlow.appealPanel.advanceToVoting')}
+                  </Button>
+                </div>
+                {advanceStatus.error ? (
+                  <p className="text-xs text-rose-300">{advanceStatus.error}</p>
+                ) : null}
+              </div>
+            ) : null}
+
+            {onResolveAppealSession ? (
+              <div className="space-y-3">
+                <p className="text-xs uppercase text-slate-500">
+                  {t('gameFlow.appealPanel.resolveHeading')}
+                </p>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <label className="flex flex-col gap-1 text-xs text-slate-400">
+                    <span>{t('gameFlow.appealPanel.resolveInputs.finalJustice')}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      className="rounded border border-slate-700 bg-slate-950/80 p-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
+                      value={finalJusticeInput}
+                      onChange={(event) => setFinalJusticeInput(event.target.value)}
+                      disabled={resolveStatus.isPending}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs text-slate-400">
+                    <span>
+                      {t('gameFlow.appealPanel.resolveInputs.finalResponsibility')}
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      className="rounded border border-slate-700 bg-slate-950/80 p-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
+                      value={finalResponsibilityInput}
+                      onChange={(event) =>
+                        setFinalResponsibilityInput(event.target.value)}
+                      disabled={resolveStatus.isPending}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs text-slate-400">
+                    <span>{t('gameFlow.appealPanel.resolveInputs.finalScore')}</span>
+                    <input
+                      type="number"
+                      step={0.1}
+                      className="rounded border border-slate-700 bg-slate-950/80 p-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
+                      value={finalScoreInput}
+                      onChange={(event) => setFinalScoreInput(event.target.value)}
+                      disabled={resolveStatus.isPending}
+                    />
+                  </label>
+                </div>
+                <label className="flex flex-col gap-1 text-xs text-slate-400">
+                  <span>{t('gameFlow.appealPanel.notesLabel')}</span>
+                  <textarea
+                    rows={3}
+                    className="rounded border border-slate-700 bg-slate-950/80 p-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
+                    value={notes}
+                    onChange={(event) => setNotes(event.target.value)}
+                    disabled={resolveStatus.isPending}
+                  />
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    onClick={() => {
+                      void handleResolve('RESOLVED');
+                    }}
+                    disabled={resolveStatus.isPending}
+                  >
+                    {resolveStatus.isPending
+                      ? t('gameFlow.appealPanel.resolvePending')
+                      : t('gameFlow.appealPanel.resolveAccept')}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      void handleResolve('REJECTED');
+                    }}
+                    disabled={resolveStatus.isPending}
+                  >
+                    {resolveStatus.isPending
+                      ? t('gameFlow.appealPanel.resolvePending')
+                      : t('gameFlow.appealPanel.resolveReject')}
+                  </Button>
+                </div>
+                {resolveStatus.error ? (
+                  <p className="text-xs text-rose-300">
+                    {t('gameFlow.appealPanel.formError', {
+                      message: resolveStatus.error,
+                    })}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {appeal.stage === 'RESOLVED' && appeal.resolutionNotes ? (
+          <div className="rounded border border-emerald-500/20 bg-emerald-500/10 p-3 text-xs text-emerald-100">
+            <p className="font-semibold">
+              {t('gameFlow.appealPanel.resolutionNotesHeading')}
+            </p>
+            <p className="mt-1 whitespace-pre-wrap">{appeal.resolutionNotes}</p>
+          </div>
+        ) : null}
+      </div>
+    </Card>
+  );
+}
+
+function AppealHistoryList({
+  history,
+  players,
+  t,
+}: {
+  history: RoundAppeal[];
+  players: PlayerState[];
+  t: TranslateFn;
+}) {
+  if (history.length === 0) {
+    return null;
+  }
+
+  const resolvePlayerName = (playerId: string | null | undefined) => {
+    if (!playerId) {
+      return t('gameFlow.appealPanel.unknownPlayer');
+    }
+    const match =
+      players.find((player) => player.id === playerId) ??
+      players.find((player) => player.userId === playerId);
+    if (match) {
+      return match.displayName ?? match.nickname ?? match.id;
+    }
+    return playerId;
+  };
+
+  return (
+    <Card className="border border-slate-700/60 bg-slate-900/60 text-slate-200">
+      <h3 className="text-base font-semibold">
+        {t('gameFlow.appealHistory.title')}
+      </h3>
+      <div className="mt-3 space-y-3 text-sm">
+        {history.map((item) => {
+          const statusLabel = t(`gameFlow.appealPanel.status.${item.status}`);
+          const resolvedBy =
+            item.resolvedByDisplayName ?? resolvePlayerName(item.resolvedBy);
+          const resolvedAt = item.resolvedAt
+            ? new Date(item.resolvedAt)
+            : null;
+          const resolvedAtLabel =
+            resolvedAt && !Number.isNaN(resolvedAt.getTime())
+              ? resolvedAt.toLocaleString()
+              : '';
+
+          return (
+            <div
+              key={`${item.id}-${item.status}`}
+              className="rounded border border-slate-800/70 bg-slate-950/70 p-3"
+            >
+              <div className="flex flex-col gap-1 text-xs text-slate-400">
+                <span>{statusLabel}</span>
+                {resolvedBy ? (
+                  <span>
+                    {t('gameFlow.appealHistory.resolvedBy', {
+                      name: resolvedBy,
+                    })}
+                  </span>
+                ) : null}
+                {resolvedAtLabel ? <span>{resolvedAtLabel}</span> : null}
+              </div>
+              <div className="mt-2 space-y-1 text-xs text-slate-400">
+                {item.reason ? (
+                  <p>
+                    {t('gameFlow.appealHistory.reason', {
+                      reason: item.reason,
+                    })}
+                  </p>
+                ) : null}
+                {item.resolutionNotes ? (
+                  <p>
+                    {t('gameFlow.appealHistory.notes', {
+                      notes: item.resolutionNotes,
+                    })}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
 export function GameFlowView({
   room,
   state,
@@ -256,9 +1004,18 @@ export function GameFlowView({
   ratingStatus,
   onSubmitAppeal,
   appealStatus = { isPending: false, error: null },
+  onSubmitAppealComment,
+  appealCommentStatus = { isPending: false, error: null },
+  onSubmitAppealVote,
+  appealVoteStatus = { isPending: false, error: null, choice: null },
+  onAdvanceAppealStage,
+  appealAdvanceStatus = { isPending: false, error: null },
+  onResolveAppealSession,
+  appealResolveStatus = { isPending: false, error: null },
 }: GameFlowViewProps) {
   const { t, i18n } = useTranslation('common');
   const currentLanguage = i18n.language ?? 'ru';
+  const roomUiV2Enabled = isRoomUiV2Enabled();
 
   const currentRound = state?.currentRound ?? null;
   const rawAssignments = currentRound?.assignments ?? null;
@@ -373,6 +1130,40 @@ export function GameFlowView({
 
   const finalResults = state?.finalResults ?? null;
 
+  const activeAppeal = currentRound?.activeAppeal ?? null;
+  const appealHistory = currentRound?.appealHistory ?? [];
+
+  const activeAppealAnswer = useMemo(() => {
+    if (!currentRound || !activeAppeal) {
+      return null;
+    }
+    return (
+      currentRound.answers.find(
+        (answer) => answer.id === activeAppeal.answerId,
+      ) ?? null
+    );
+  }, [activeAppeal, currentRound]);
+
+  const rawAppealCard = useMemo(() => {
+    if (!activeAppealAnswer) {
+      return null;
+    }
+    const assignment = assignments.find(
+      (item) => item.card.id === activeAppealAnswer.cardId,
+    );
+    return assignment?.card ?? null;
+  }, [activeAppealAnswer, assignments]);
+
+  const localizedAppealCard = useMemo(
+    () => localizeCard(rawAppealCard, currentLanguage),
+    [currentLanguage, rawAppealCard],
+  );
+
+  const displayedAppealCard = useMemo(
+    () => localizedAppealCard ?? rawAppealCard,
+    [localizedAppealCard, rawAppealCard],
+  );
+
   const stepIndex = useMemo(() => {
     switch (phase) {
       case 'answerPhase':
@@ -452,6 +1243,7 @@ export function GameFlowView({
       roundNumber: currentRound.roundNumber,
       justice: appealRating.justice,
       responsibility: appealRating.responsibility,
+      tone: 'calm',
     })
       .then((ok) => {
         if (!ok) {
@@ -484,6 +1276,20 @@ export function GameFlowView({
 
   if (!room) {
     return null;
+  }
+
+  if (roomUiV2Enabled) {
+    return (
+      <RoomExperience
+        room={room}
+        state={state}
+        phase={phase}
+        deadline={deadline}
+        remainingSeconds={remainingSeconds}
+        players={players}
+        self={self}
+      />
+    );
   }
 
   return (
@@ -941,6 +1747,33 @@ export function GameFlowView({
               title={t('gameFlow.scoreboardTitle')}
               labels={scoreboardLabels}
             />
+            {activeAppeal ? (
+              <AppealPanel
+                appeal={activeAppeal}
+                roundNumber={currentRound?.roundNumber ?? state?.currentRound?.roundNumber ?? 0}
+                card={displayedAppealCard ?? null}
+                answer={activeAppealAnswer}
+                players={players}
+                selfId={selfId}
+                isHost={isHost}
+                t={t}
+                onSubmitAppealComment={onSubmitAppealComment}
+                commentStatus={appealCommentStatus}
+                onSubmitAppealVote={onSubmitAppealVote}
+                voteStatus={appealVoteStatus}
+                onAdvanceAppealStage={onAdvanceAppealStage}
+                advanceStatus={appealAdvanceStatus}
+                onResolveAppealSession={onResolveAppealSession}
+                resolveStatus={appealResolveStatus}
+              />
+            ) : null}
+            {appealHistory.length > 0 ? (
+              <AppealHistoryList
+                history={appealHistory}
+                players={players}
+                t={t}
+              />
+            ) : null}
           </div>
         </div>
       ) : null}

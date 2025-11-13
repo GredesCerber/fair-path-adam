@@ -1133,6 +1133,22 @@ export function GameFlowView({
   const activeAppeal = currentRound?.activeAppeal ?? null;
   const appealHistory = currentRound?.appealHistory ?? [];
 
+  useEffect(() => {
+    try {
+      console.debug('[GameFlowView][debug]', {
+        activeAppeal: activeAppeal ?? null,
+        isHost: Boolean(isHost),
+        selfId: self?.id ?? null,
+      });
+    } catch (err) {
+      try {
+        console.debug('[GameFlowView][debug] failed to log', err);
+      } catch (_) {
+        /* ignore */
+      }
+    }
+  }, [activeAppeal, isHost, self?.id]);
+
   const activeAppealAnswer = useMemo(() => {
     if (!currentRound || !activeAppeal) {
       return null;

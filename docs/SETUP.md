@@ -10,20 +10,24 @@ This guide covers the complete setup process for the FairPathAdam project from a
 
 ## Quick Start (Development)
 
-Run these commands from the repository root:
+From the repository root run the bootstrap script that matches your shell. It enables Corepack, activates `pnpm@9.12.0`, installs dependencies, prepares `.env`, applies the Prisma schema, seeds demo data and (optionally) starts both servers.
+
+### Windows (PowerShell)
 
 ```pwsh
-# Step 1: Prepare pnpm via Corepack and install Husky hooks
-npm install
-
-# Step 2: Install all workspace dependencies
-pnpm install
-
-# Step 3: Start both backend and frontend with one command
-pnpm run dev:all
+pwsh -NoProfile -ExecutionPolicy Bypass ./scripts/bootstrap.ps1 --start
 ```
 
-The `dev:all` command will:
+### macOS / Linux (bash/zsh)
+
+```bash
+chmod +x scripts/bootstrap.sh
+./scripts/bootstrap.sh --start
+```
+
+Drop the `--start` flag if you prefer to launch the servers later with `pnpm run dev:all`.
+
+What the bootstrap script does:
 
 1. Build all shared packages (`@fairpath/shared`, `@fairpath/game-engine`, etc.)
 2. Start the backend server on http://localhost:4000
@@ -95,6 +99,13 @@ pnpm --filter frontend dev
 # Both services (alternative to dev:all)
 pnpm dev
 ```
+
+## Troubleshooting
+
+- **PowerShell execution policy blocks the script.** Run PowerShell as Administrator once and execute `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`, then rerun `bootstrap.ps1` with `-ExecutionPolicy Bypass`.
+- **`corepack` not found.** Install Node.js 18.17+ (Corepack ships enabled by default). As a fallback `bootstrap` uses `npm install -g pnpm@9.12.0`.
+- **Corporate proxy blocks `npm install -g`.** Manually download pnpm or use `npx --yes pnpm@9.12.0 <command>` to bootstrap, then rerun the script.
+- **SQLite file locked between runs.** Delete `prisma/dev.db` and rerun `pnpm -w prisma db push && pnpm db:seed`.
 
 ### Build Commands
 

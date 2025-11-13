@@ -365,6 +365,27 @@ export default function GameRoomPage() {
     setFlowAppealResolveStatus({ isPending: false, error: null });
   }, [gameFlow.state?.currentRound?.activeAppeal?.id]);
 
+  useEffect(() => {
+    try {
+      console.debug('[game][debug]', {
+        hostId: room?.hostId ?? null,
+        resolvedUserId: resolvedUserId ?? null,
+        self: self ?? null,
+        isHost: Boolean(
+          (resolvedUserId && room?.hostId && room.hostId === resolvedUserId) ||
+            self?.role === 'HOST' ||
+            self?.isHost,
+        ),
+        activeAppeal: gameFlow.state?.currentRound?.activeAppeal ?? null,
+      });
+    } catch (err) {
+      try {
+        console.debug('[game][debug] failed to log debug info', err);
+      } catch (_) {
+        /* ignore */
+      }
+    }
+  }, [room?.hostId, resolvedUserId, self, gameFlow.state?.currentRound?.activeAppeal, isHost]);
   const self = useMemo(() => {
     if (!resolvedUserId) {
       return null;

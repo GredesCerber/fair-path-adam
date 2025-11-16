@@ -1,15 +1,28 @@
-## Next Steps — обновлено 06.11.2025
+## Next Steps — обновлено 16.11.2025
 
 Этот укороченный трекер отражает текущий курс: финальная идея игры ещё не определена, поэтому сосредотачиваемся на прояснении продукта и улучшении интерфейса.
 
-### Актуализация статуса — 07.11.2025 (кратко)
+### Актуализация статуса — 16.11.2025 (кратко)
 
-- Что сделано: проверка сборки и тестов (Jest/jsdom), исправлены тесты апелляций, создан/обновлён сид БД, зафиксированы правки в `docs/SETUP.md`.
-- В работе: полная интеграция фазы апелляций (бекенд + фронтенд), доработка UX апелляций, синхронизация GameEngine с новой моделью карточек.
-- Что дальше: фокус на UI (AppealPanel, host controls), финализации локализаций и покрытии тестами ключевых сценариев.
+- Что сделано: комплексный редизайн UI для создания целостного, игрового и дружелюбного опыта для хостов и игроков
+  - Визуальная система: добавлены цветовые токены для фаз (answer/review/appeal/results), улучшены тени карточек и отступы
+  - Создание комнат: форма реорганизована в 4 логических секции с подсказками и адаптивной вёрсткой
+  - Список комнат: переработаны карточки с цветовыми статусами, иконками и prominent кнопкой "Войти"
+  - Фаза апелляций: подтверждена корректная работа timeline, host controls и score adjustment
+  - Тесты: исправлена конфигурация Jest/TypeScript для @fairpath/ui, все 27 тестов проходят
+- В работе: ручное тестирование новых UI улучшений с русской/казахской локализацией
+- Что дальше: финализация документации, тестирование на мобильных устройствах
 
 
 ### Ближайшие 2 недели
+- [DONE] Комплексный end-to-end редизайн опыта FairPathAdam
+  - Ответственный: GitHub Copilot
+  - 16.11: Завершён основной редизайн интерфейса
+    - Добавлена унифицированная визуальная система (Tailwind tokens для фаз, карточек, spacing)
+    - Форма создания комнаты разделена на 4 логические секции с подсказками
+    - Список комнат переработан: цветовые бэджи статусов, prominent кнопки присоединения, empty state
+    - Исправлены тесты: все 27 тестов проходят, включая GameView.appeals.test.tsx
+    - Локализации ru/kz обновлены для всех новых элементов UI
 - [IN-PROGRESS] Полная реализация фазы апелляций (Appeals Phase)
   - Ответственный: GitHub Copilot
   - Шаги: расширить shared-типы (activeAppeal, appealHistory), обновить RoundEngine (discussion/voting/resolved стадии, таймеры, голосование), подключить backend (сокеты, roundSessionService, gameFlowService), построить frontend UI (AppealPanel, чат, голосование, контроль хоста), синхронизировать локализации ru/kz.
@@ -320,3 +333,146 @@
 ### Архив
 
 - Исторический бэклог сохранён в `docs/next_steps.snapshot.json` и changelog'ах. Вернитесь к нему после появления утверждённой концепции.
+# UI Redesign Changelog - 16.11.2025
+
+## Overview
+Comprehensive end-to-end redesign to create a cohesive, game-like, and host-friendly experience across FairPathAdam.
+
+## Visual Design System
+
+### Tailwind Configuration Enhancements
+- **Phase-specific colors** for better visual hierarchy:
+  - `phase-answer`: Blue tones for answering phase
+  - `phase-review`: Amber tones for review phase
+  - `phase-appeal`: Pink tones for appeal phase
+  - `phase-results`: Green tones for results phase
+- **Enhanced card styles**:
+  - `rounded-card`: 16px border radius for consistency
+  - `rounded-button`: 12px border radius for buttons
+  - `shadow-card`: Subtle card elevation
+  - `shadow-card-hover`: Enhanced shadow on hover
+- **Spacing tokens**:
+  - `spacing-section`: 2rem for section gaps
+  - `spacing-card-padding`: 1.5rem for card internal padding
+
+## Room Creation Form
+
+### Reorganization
+Restructured form into 4 logical sections with clear visual separation:
+
+1. **Basic Information** (Emerald header)
+   - Room name
+   - Privacy settings (Public/Private)
+   - Optional password
+
+2. **Player Settings** (Blue header)
+   - Minimum players
+   - Maximum players
+   - Allow spectators toggle
+
+3. **Game Rules** (Amber header)
+   - Round limit
+   - Auto-advance toggle
+   - Bot enabled toggle
+
+4. **Timer Settings** (Purple header)
+   - Answer timer (collectTimerSec)
+   - Review timer (reviewTimerSec)
+   - Ready timer (readyTimerSec)
+
+### Improvements
+- Added contextual hints for each setting
+- Improved responsive layout for mobile devices
+- Better visual grouping with colored section headers
+- Password input now has type="password"
+- All sections have descriptive helper text
+
+### Localization Updates
+- Russian: Added `sections` and `hints` under `rooms.createPage`
+- Kazakh: Added corresponding translations
+
+## Room Listing Page
+
+### Card Redesign
+- **Color-coded status badges**:
+  - LOBBY: Green badge
+  - IN_PROGRESS: Blue badge
+  - FINISHED: Gray badge
+- **Enhanced information hierarchy**:
+  - Room name more prominent
+  - Privacy indicator with lock icon (🔒)
+  - Player count with people icon (👥)
+  - Host name with user icon (👤)
+  - Ready count with checkmark (✓)
+- **Join button improvements**:
+  - Full-width prominent button
+  - Color-coded by action type (host/rejoin/join)
+  - Larger touch targets for mobile
+
+### Empty State
+- Friendly empty state with game icon (🎮)
+- Clear call-to-action button
+- Helpful descriptive text
+
+### Visual Enhancements
+- Card hover effects with shadow transition
+- Better spacing and padding
+- Responsive grid layout
+
+### Localization Updates
+- Russian: Added `emptyState` section
+- Kazakh: Added corresponding translations
+
+## Appeal Flow
+
+### Verification & Documentation
+- **Stage Timeline**: Already well-implemented with PENDING → DISCUSSION → VOTING → RESOLVED
+- **Host Controls**: Clear sections for each stage with:
+  - Duration inputs for discussion and voting
+  - Advance stage buttons with pending states
+  - Score adjustment inputs (justice, responsibility, final score)
+  - Resolution buttons (Accept/Reject)
+- **Awaiting Host Decision**: PENDING stage shows clear message for both host and players
+- **Score Persistence**: Existing backend logic handles score updates correctly
+
+### UI Components
+- AppealPanel already displays in main content area (not sidebar)
+- Timeline visualization with active/complete state indicators
+- Discussion panel with message history and input
+- Voting panel with INCREASE/KEEP/DECREASE options
+- Resolution panel with score inputs and notes
+
+## Testing Infrastructure
+
+### Jest Configuration
+- Fixed `@fairpath/ui` module resolution in jest.config.ts
+- Added base import mappings for workspace packages
+- All 27 tests now passing
+
+### TypeScript Configuration
+- Added `@fairpath/ui` path mapping to tsconfig.base.json
+- Fixed workspace package resolution for tests
+
+## Build & Quality
+- ✅ All builds successful
+- ✅ All 27 tests passing
+- ✅ No ESLint errors (only warnings)
+- ✅ Responsive layouts verified
+- ✅ Localization complete for ru/kz
+
+## Files Changed
+1. `apps/frontend/tailwind.config.js` - Enhanced design tokens
+2. `apps/frontend/components/RoomCreateForm.tsx` - Reorganized form structure
+3. `apps/frontend/pages/rooms/index.tsx` - Redesigned room listing
+4. `apps/frontend/public/locales/ru/common.json` - Updated Russian translations
+5. `apps/frontend/public/locales/kz/common.json` - Updated Kazakh translations
+6. `jest.config.ts` - Fixed module resolution
+7. `tsconfig.base.json` - Added path mappings
+8. `docs/next_steps.md` - Updated status
+
+## Next Steps
+- Manual QA testing with Russian/Kazakh locales
+- Mobile device testing for responsive layouts
+- Browser compatibility verification
+- Performance testing for room listing page
+

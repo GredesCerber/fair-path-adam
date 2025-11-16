@@ -6,8 +6,10 @@ const config: Config = {
   roots: ['<rootDir>/packages', '<rootDir>/apps'],
   moduleNameMapper: {
     '^@fairpath/shared/(.*)$': '<rootDir>/packages/shared/src/$1',
+    '^@fairpath/shared$': '<rootDir>/packages/shared/src/index.ts',
     '^@fairpath/game-engine$': '<rootDir>/packages/game-engine/src/index.ts',
     '^@fairpath/game-engine/(.*)$': '<rootDir>/packages/game-engine/src/$1',
+    '^@fairpath/ui$': '<rootDir>/packages/ui/src/index.ts',
     '^@fairpath/ui/(.*)$': '<rootDir>/packages/ui/src/$1',
   },
   collectCoverageFrom: [

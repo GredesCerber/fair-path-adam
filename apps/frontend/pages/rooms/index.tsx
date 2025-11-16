@@ -215,6 +215,26 @@ export default function Rooms() {
       ) : null}
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {rooms.length === 0 ? (
+          <div className="col-span-full rounded-card border border-slate-700/60 bg-slate-800/40 p-8 text-center">
+            <div className="mx-auto max-w-md space-y-3">
+              <div className="text-4xl">🎮</div>
+              <h3 className="text-lg font-semibold text-slate-200">
+                {t('rooms.emptyState.title')}
+              </h3>
+              <p className="text-sm text-slate-400">
+                {t('rooms.emptyState.description')}
+              </p>
+              <button
+                className="mt-4 rounded-button bg-primary px-6 py-2.5 text-sm font-semibold text-white hover:bg-primary/90"
+                onClick={() => setShowCreate(true)}
+              >
+                {t('rooms.emptyState.action')}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
         {rooms.map((room) => {
           const viewer = viewerStates[room.id];
           const statusLabel = t(`rooms.labels.status.${room.status}`, {
@@ -222,62 +242,89 @@ export default function Rooms() {
           });
           const joinAction = resolveJoinIntent(room, viewer, t);
           const joinButtonClass = clsx(
-            'inline-flex rounded px-3 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-offset-2',
+            'inline-flex w-full items-center justify-center rounded-button px-4 py-3 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-900',
             {
-              'bg-indigo-600 text-indigo-50 hover:bg-indigo-500 focus:ring-indigo-500':
+              'bg-indigo-600 text-white hover:bg-indigo-500 focus:ring-indigo-500':
                 joinAction.tone === 'indigo',
-              'bg-emerald-600 text-emerald-50 hover:bg-emerald-500 focus:ring-emerald-500':
+              'bg-emerald-600 text-white hover:bg-emerald-500 focus:ring-emerald-500':
                 joinAction.tone === 'emerald',
               'bg-slate-700 text-slate-100 hover:bg-slate-600 focus:ring-slate-500':
                 joinAction.tone === 'slate',
-              'bg-secondary text-white hover:bg-secondary/80 focus:ring-secondary':
+              'bg-blue-600 text-white hover:bg-blue-500 focus:ring-blue-500':
                 joinAction.tone === 'secondary',
             },
           );
 
+          const getStatusColor = (status: string) => {
+            switch (status) {
+              case 'LOBBY':
+                return 'bg-emerald-500/20 text-emerald-300';
+              case 'IN_PROGRESS':
+                return 'bg-blue-500/20 text-blue-300';
+              case 'FINISHED':
+                return 'bg-slate-500/20 text-slate-300';
+              default:
+                return 'bg-slate-600/20 text-slate-400';
+            }
+          };
+
           return (
             <article
-              className="rounded-lg border border-white/10 bg-slate-900 p-4"
+              className="group rounded-card border border-slate-700/60 bg-slate-800/40 p-5 shadow-card transition-shadow hover:shadow-card-hover"
               key={room.id}
             >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h2 className="text-xl font-semibold">{room.name}</h2>
-                  <p className="text-xs uppercase text-slate-500">
-                    {statusLabel}
-                    {' · '}
-                    {t('rooms.participants', { count: room.playersCount })}
-                    {room.maxPlayers ? ` / ${room.maxPlayers}` : ''}
-                  </p>
+              <div className="mb-3 flex items-start justify-between gap-3">
+                <div className="flex-1">
+                  <div className="mb-2 flex items-center gap-2">
+                    <h2 className="text-lg font-semibold text-white">
+                      {room.name}
+                    </h2>
+                    {room.isPrivate ? (
+                      <span className="rounded-full bg-purple-500/20 px-2 py-0.5 text-xs font-medium text-purple-300">
+                        🔒 {t('rooms.labels.private')}
+                      </span>
+                    ) : null}
+                  </div>
+                  
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    <span className={`rounded-full px-2 py-1 font-medium ${getStatusColor(room.status)}`}>
+                      {statusLabel}
+                    </span>
+                    <span className="rounded-full bg-slate-700/60 px-2 py-1 text-slate-300">
+                      👥 {t('rooms.participants', { count: room.playersCount })}
+                      {room.maxPlayers ? ` / ${room.maxPlayers}` : ''}
+                    </span>
+                  </div>
                 </div>
-                {room.isPrivate ? (
-                  <span className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-300">
-                    {t('rooms.labels.private')}
-                  </span>
-                ) : null}
               </div>
-              <p className="mt-2 text-sm text-slate-300">
-                {t('rooms.labels.host', {
-                  name: room.hostDisplayName ?? t('rooms.labels.noData'),
-                })}
-              </p>
-              <p className="text-xs text-slate-500">
-                {t('rooms.labels.readyCount', {
-                  ready: room.readyCount ?? 0,
-                  total:
-                    room.readyThreshold ??
-                    room.minPlayers ??
-                    room.playersCount ??
-                    0,
-                })}
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
+
+              <div className="mb-4 space-y-1.5 border-t border-slate-700/40 pt-3">
+                <p className="flex items-center gap-2 text-sm text-slate-300">
+                  <span className="text-slate-500">👤</span>
+                  {t('rooms.labels.host', {
+                    name: room.hostDisplayName ?? t('rooms.labels.noData'),
+                  })}
+                </p>
+                <p className="flex items-center gap-2 text-xs text-slate-400">
+                  <span className="text-slate-500">✓</span>
+                  {t('rooms.labels.readyCount', {
+                    ready: room.readyCount ?? 0,
+                    total:
+                      room.readyThreshold ??
+                      room.minPlayers ??
+                      room.playersCount ??
+                      0,
+                  })}
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-2">
                 <Link className={joinButtonClass} href={`/game/${room.id}`}>
                   {joinAction.label}
                 </Link>
                 {viewer?.isHost ? (
-                  <span className="inline-flex items-center rounded border border-indigo-500/40 px-3 py-2 text-xs text-indigo-200">
-                    {t('rooms.actions.manageInLobby')}
+                  <span className="inline-flex items-center justify-center rounded-button border border-indigo-400/30 bg-indigo-500/10 px-4 py-2 text-xs font-medium text-indigo-200">
+                    ⚙️ {t('rooms.actions.manageInLobby')}
                   </span>
                 ) : null}
               </div>

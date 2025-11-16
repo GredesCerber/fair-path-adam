@@ -15,7 +15,7 @@ The fastest way to prepare a fresh clone is to run the bootstrap script — it i
 ### Windows (PowerShell)
 
 ```pwsh
-pwsh -NoProfile -ExecutionPolicy Bypass ./scripts/bootstrap.ps1 --start
+pwsh -NoProfile -ExecutionPolicy Bypass ./scripts/bootstrap.ps1 -Start
 ```
 
 ### macOS / Linux (bash/zsh)
@@ -25,7 +25,7 @@ chmod +x scripts/bootstrap.sh
 ./scripts/bootstrap.sh --start
 ```
 
-Use `--start` to launch the dev servers immediately; omit it if you prefer to run them later with:
+Use `-Start` to launch the dev servers immediately; omit it if you prefer to run them later with:
 
 ```pwsh
 pnpm run dev:all

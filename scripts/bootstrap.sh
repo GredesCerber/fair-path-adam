@@ -92,6 +92,6 @@ if [[ "$START_DEV" == true ]]; then
   step "Starting backend and frontend"
   exec pnpm run dev:all
 else
-  printf '\nBootstrap complete. Next steps:\n'
-  printf '  pnpm run dev:all    # start backend + frontend\n\n'
+  printf '\nBootstrap complete. The repository is prepared (dependencies installed, schema pushed, seed applied).\n'
+  printf 'To start locally run: ./scripts/bootstrap.sh --start  OR  pnpm run dev:all\n\n'
 fi

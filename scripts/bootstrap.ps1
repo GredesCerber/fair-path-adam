@@ -1,7 +1,8 @@
 param(
   [switch] $SkipDb,
   [switch] $SkipSeed,
-  [switch] $StartDev
+  # Use -Start to opt into launching dev servers after bootstrapping
+  [switch] $Start
 )
 
 $ErrorActionPreference = 'Stop'
@@ -104,11 +105,11 @@ if (-not $SkipDb) {
   }
 }
 
-if ($StartDev) {
+if ($Start) {
   Try-Run 'pnpm' @('run', 'dev:all') 'Starting backend and frontend'
 } else {
   Write-Host ''
-  Write-Host 'Bootstrap complete. Next steps:' -ForegroundColor Green
-  Write-Host '  1. pnpm run dev:all     # start backend + frontend' -ForegroundColor Green
+  Write-Host 'Bootstrap complete. The repository is prepared (dependencies installed, schema pushed, seed applied).' -ForegroundColor Green
+  Write-Host 'To start the app locally run:  .\scripts\bootstrap.ps1 -Start  OR  pnpm run dev:all' -ForegroundColor Green
   Write-Host ''
 }

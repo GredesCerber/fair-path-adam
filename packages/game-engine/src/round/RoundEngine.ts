@@ -522,6 +522,13 @@ export class RoundEngine {
     }
 
     const timestamp = this.nowIso();
+    const summary = this.state.summary ?? null;
+    const baseScoreEntry = summary?.scores.find(
+      (entry) => entry.playerId === answer.authorId,
+    );
+    const baseScore = baseScoreEntry?.total ?? null;
+    const submittedScore = baseScoreEntry?.total ?? null;
+
     const appeal: RoundAppeal = {
       id: this.nextId('appeal'),
       roundId: this.state.roundId,
@@ -530,13 +537,19 @@ export class RoundEngine {
       playerId: command.playerId,
       tone,
       reason: command.reason ?? null,
-      stage: 'DISCUSSION',
+      stage: 'PENDING',
       status: 'PENDING',
       submittedAt: timestamp,
       discussion: [],
       votes: [],
       discussionEndsAt: null,
       votingEndsAt: null,
+      baseScore,
+      submittedScore,
+      proposedScore: null,
+      resolvedScore: null,
+      finalJustice: null,
+      finalResponsibility: null,
     };
 
     const appeals = [...this.state.appeals, appeal];
@@ -573,6 +586,25 @@ export class RoundEngine {
     }
 
     const timestamp = this.nowIso();
+    const finalJustice =
+      command.finalJustice !== undefined
+        ? this.roundTo(command.finalJustice)
+        : existing.finalJustice ?? null;
+    const finalResponsibility =
+      command.finalResponsibility !== undefined
+        ? this.roundTo(command.finalResponsibility)
+        : existing.finalResponsibility ?? null;
+
+    let proposedScore = existing.proposedScore ?? null;
+    let resolvedScore = existing.resolvedScore ?? null;
+
+    if (command.finalScore !== undefined && command.finalScore !== null) {
+      proposedScore = this.roundTo(command.finalScore);
+      resolvedScore = proposedScore;
+    } else if (command.status === 'RESOLVED' && resolvedScore == null) {
+      resolvedScore = existing.submittedScore ?? existing.baseScore ?? null;
+    }
+
     const updated: RoundAppeal = {
       ...existing,
       status: command.status,
@@ -581,16 +613,52 @@ export class RoundEngine {
       resolutionNotes: command.notes ?? null,
       resolvedBy: resolver.playerId,
       resolvedByDisplayName: resolver.displayName ?? null,
+      finalJustice,
+      finalResponsibility,
+      proposedScore,
+      resolvedScore,
     };
 
     appeals[index] = updated;
-    this.updateState({ appeals }, timestamp);
+    let summaryUpdate: RoundSummary | undefined;
+    if (command.finalScore !== undefined && command.finalScore !== null) {
+      const summary = this.state.summary;
+      if (summary) {
+        let touched = false;
+        const answerScores = summary.answerScores.map((score) => {
+          if (score.answerId !== existing.answerId) {
+            return score;
+          }
+          touched = true;
+          return {
+            ...score,
+            totalScore: this.roundTo(command.finalScore as number),
+          };
+        });
+
+        if (touched) {
+          summaryUpdate = {
+            ...summary,
+            answerScores,
+            scores: this.calculateScoreboard(answerScores),
+          };
+        }
+      }
+    }
+
+    const partial: Partial<RoundState> = { appeals };
+    if (summaryUpdate) {
+      partial.summary = summaryUpdate;
+    }
+
+    this.updateState(partial, timestamp);
     this.appendTimeline(
       'appeal_resolved',
       {
         appealId: updated.id,
         answerId: updated.answerId,
         status: updated.status,
+        finalScore: updated.resolvedScore ?? null,
       },
       resolver.playerId,
       timestamp,
@@ -772,13 +840,23 @@ export class RoundEngine {
 
     const timestamp = this.nowIso();
     const now = this.clock();
-    const deadlineSeconds = command.deadlineSeconds ?? 60; // Default 60 seconds
+    const deadlineSeconds = command.deadlineSeconds ?? 120;
 
-    let discussionEndsAt = existing.discussionEndsAt;
-    let votingEndsAt = existing.votingEndsAt;
+    let discussionEndsAt = existing.discussionEndsAt ?? null;
+    let votingEndsAt = existing.votingEndsAt ?? null;
 
-    if (command.targetStage === 'VOTING') {
-      // Transition from DISCUSSION to VOTING
+    if (command.targetStage === 'DISCUSSION') {
+      if (existing.stage === 'PENDING' || existing.stage === 'DISCUSSION') {
+        discussionEndsAt = this.computeDeadlineFrom(now, deadlineSeconds);
+        votingEndsAt = null;
+      } else {
+        throw Object.assign(new Error('invalid_stage_transition'), {
+          statusCode: 400,
+          code: 'invalid_stage_transition',
+          message: `Cannot transition from ${existing.stage} to DISCUSSION`,
+        });
+      }
+    } else if (command.targetStage === 'VOTING') {
       if (existing.stage !== 'DISCUSSION') {
         throw Object.assign(new Error('invalid_stage_transition'), {
           statusCode: 400,
@@ -786,18 +864,8 @@ export class RoundEngine {
           message: `Cannot transition from ${existing.stage} to VOTING`,
         });
       }
-      discussionEndsAt = null; // Clear discussion deadline
+      discussionEndsAt = null;
       votingEndsAt = this.computeDeadlineFrom(now, deadlineSeconds);
-    } else if (command.targetStage === 'DISCUSSION') {
-      // Only allow setting/extending discussion deadline if already in DISCUSSION
-      if (existing.stage !== 'DISCUSSION') {
-        throw Object.assign(new Error('invalid_stage_transition'), {
-          statusCode: 400,
-          code: 'invalid_stage_transition',
-          message: `Cannot transition from ${existing.stage} back to DISCUSSION`,
-        });
-      }
-      discussionEndsAt = this.computeDeadlineFrom(now, deadlineSeconds);
     }
 
     const updated: RoundAppeal = {

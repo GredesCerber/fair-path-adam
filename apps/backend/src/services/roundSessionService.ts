@@ -174,6 +174,7 @@ export type AppealSubmissionResult = {
 
 export type AppealResolutionResult = {
   update: RoundAppealUpdatedPayload;
+  summary: RoundSummary | null;
   automation: RoundAutomationSnapshot[];
 };
 
@@ -554,7 +555,7 @@ export function resolveAppeal(
     roundId: nextState.roundId,
     appeal,
   };
-  return { update, automation };
+  return { update, summary: nextState.summary ?? null, automation };
 }
 
 export function addAppealComment(

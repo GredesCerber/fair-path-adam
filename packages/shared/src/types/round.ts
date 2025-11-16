@@ -3,7 +3,7 @@ import type { VirtueCategory, VirtueWeights } from './entities';
 export type RoundVoteAllocations = Partial<Record<keyof VirtueWeights, number>>;
 
 export type RoundAppealStatus = 'PENDING' | 'RESOLVED' | 'REJECTED';
-export type RoundAppealStage = 'DISCUSSION' | 'VOTING' | 'RESOLVED';
+export type RoundAppealStage = 'PENDING' | 'DISCUSSION' | 'VOTING' | 'RESOLVED';
 export type RoundAppealTone = 'calm' | 'diplomatic' | 'firm';
 export type RoundAppealVoteChoice = 'INCREASE' | 'KEEP' | 'DECREASE';
 
@@ -52,6 +52,8 @@ export interface RoundAppeal {
   votes: RoundAppealVote[];
   voteSummary?: Record<RoundAppealVoteChoice, number>;
   revision?: RoundAppealRevision | null;
+  finalJustice?: number | null;
+  finalResponsibility?: number | null;
 }
 
 export interface RoundAppealRequestPayload {
@@ -85,7 +87,7 @@ export interface RoundAppealAdvanceCommand {
   roundId: string;
   appealId: string;
   actorId: string;
-  targetStage: Exclude<RoundAppealStage, 'RESOLVED'>;
+  targetStage: Exclude<RoundAppealStage, 'RESOLVED' | 'PENDING'>;
   deadlineSeconds?: number;
 }
 

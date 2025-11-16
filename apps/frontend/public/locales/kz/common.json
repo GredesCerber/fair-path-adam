@@ -188,48 +188,13 @@
       "stageLabel": "Кезең: {{stage}}",
       "statusLabel": "Мәртебе: {{status}}",
       "timerLabel": "Аяқталуына дейін: {{time}}",
-      "timerExpired": "Этап уақыты аяқталды",
+      "timerExpired": "Кезең уақыты аяқталды",
       "unknownPlayer": "белгісіз ойыншы",
       "appellant": "Бастамашы: {{name}}",
       "toneLabel": "Тон: {{tone}}",
       "tones": {
         "calm": "тыныш",
         "diplomatic": "дипломатиялық",
-      "roomUiV2": {
-        "topBar": {
-          "subtitle": "Бөлме · код {{code}}",
-          "roundMeta": "Раунд {{current}} / {{total}}",
-          "roundMetaSingle": "Раунд {{current}}",
-          "roundMetaUnknown": "Раунд саны нақтылануда",
-          "timerActive": "Қалғаны {{time}}",
-          "timerPaused": "Таймер тоқтатылды",
-          "timerExpired": "Уақыты бітті",
-          "phase": {
-            "idle": "Күту",
-            "answerPhase": "Жауаптар",
-            "reviewPhase": "Бағалау",
-            "resultsPhase": "Нәтижелер",
-            "finalPhase": "Финал"
-          }
-        },
-        "playerList": {
-          "title": "Қатысушылар",
-          "empty": "Ойыншылар әлі қосылған жоқ",
-          "spectatorsTitle": "Көрермендер",
-          "badges": {
-            "host": "Хост",
-            "ready": "Дайын",
-            "offline": "Қатыспайды",
-            "disconnected": "Үзіліс",
-            "spectator": "Көрермен"
-          }
-        },
-        "placeholder": {
-          "title": "Жаңа интерфейс сынақта",
-          "description": "Ойын экраны біртіндеп жаңартылып жатыр. Қатысушылар тізімі мен негізгі мәліметтер көрсетіледі.",
-          "helper": "Ескі экран қажет болса, Room UI V2 фича-флагын өшіріңіз."
-        }
-      },
         "firm": "нақты"
       },
       "reasonLabel": "Себебі",
@@ -258,23 +223,35 @@
       "advanceDeadlineLabel": "Жаңа таймер (сек)",
       "advancePending": "Ауыстырылуда...",
       "advanceToVoting": "Дауыс беруге ауыстыру",
+      "advanceToDiscussion": "Талқылауды бастау",
       "resolveHeading": "Хост шешімі",
       "resolveInputs": {
         "finalJustice": "Қорытынды ⚖",
         "finalResponsibility": "Қорытынды 🤝",
-        "finalScore": "Қорытынды балл"
+        "finalScore": "Қорытынды ұпай"
       },
-      "notesLabel": "Комментарий",
+      "notesLabel": "Түсініктеме",
       "resolvePending": "Сақталуда...",
       "resolveAccept": "Өзгерісті бекіту",
       "resolveReject": "Апелляцияны қайтару",
       "formError": "Қате: {{message}}",
       "resolutionNotesHeading": "Шешім түсіндірмесі",
+      "timelineHeading": "Апелляция барысы",
+      "timelineCurrent": "Ағымдағы кезең",
+      "timelineComplete": "Кезең аяқталды",
+      "pendingHostHint": "Талқылауды қосып, таймер орнатыңыз — ойыншылар дәлелдерін бөлісе алады.",
+      "pendingPlayerHint": "Хост талқылауды қазір қосады — уәждеріңізді әзірлеңіз.",
       "stage": {
+        "PENDING": "Басталуға дайын",
         "DISCUSSION": "Талқылау",
         "VOTING": "Дауыс беру",
         "RESOLVED": "Шешілді"
       },
+      "hostActionsHeading": "Хост әрекеттері",
+      "discussionSetupLabel": "Талқылау параметрлерін баптаңыз",
+      "discussionDurationLabel": "Талқылау таймері (сек)",
+      "votingSetupLabel": "Дауыс беру параметрлерін баптаңыз",
+      "votingDurationLabel": "Дауыс беру таймері (сек)",
       "status": {
         "PENDING": "Қаралуда",
         "RESOLVED": "Өзгертілді",
@@ -307,6 +284,41 @@
       "missingAssignment": "Тағайындалған жауап табылмады.",
       "commentEmpty": "Талқылау үшін хабарлама жазыңыз.",
       "hostOnly": "Бұл әрекетті тек хост орындай алады."
+    }
+  },
+  "roomUiV2": {
+    "topBar": {
+      "subtitle": "Бөлме · код {{code}}",
+      "roundMeta": "Раунд {{current}} / {{total}}",
+      "roundMetaSingle": "Раунд {{current}}",
+      "roundMetaUnknown": "Раунд саны нақтылануда",
+      "timerActive": "Қалғаны {{time}}",
+      "timerPaused": "Таймер тоқтатылды",
+      "timerExpired": "Уақыты бітті",
+      "phase": {
+        "idle": "Күту",
+        "answerPhase": "Жауаптар",
+        "reviewPhase": "Бағалау",
+        "resultsPhase": "Нәтижелер",
+        "finalPhase": "Финал"
+      }
+    },
+    "playerList": {
+      "title": "Қатысушылар",
+      "empty": "Ойыншылар әлі қосылған жоқ",
+      "spectatorsTitle": "Көрермендер",
+      "badges": {
+        "host": "Хост",
+        "ready": "Дайын",
+        "offline": "Қатыспайды",
+        "disconnected": "Үзіліс",
+        "spectator": "Көрермен"
+      }
+    },
+    "placeholder": {
+      "title": "Жаңа интерфейс сынақта",
+      "description": "Ойын экраны біртіндеп жаңартылып жатыр. Қатысушылар тізімі мен негізгі мәліметтер көрсетіледі.",
+      "helper": "Ескі экран қажет болса, Room UI V2 фича-флагын өшіріңіз."
     }
   },
   "auth": {

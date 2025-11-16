@@ -1052,8 +1052,53 @@ export function registerSocketServer(server: http.Server) {
         if (!updatedRoundState) {
           throw new Error('round_state_missing_after_resolve');
         }
-        
-        const { state: flowState } = await syncGameFlowState(payload.roomId);
+
+        const initialSync = await syncGameFlowState(payload.roomId);
+        let flowState = initialSync.state;
+        let roundResults: GameRoundResultsEventPayload | null = null;
+
+        if (
+          payload.status === 'RESOLVED' &&
+          update.appeal.ratingId
+        ) {
+          const targetRound =
+            flowState.currentRound &&
+            flowState.currentRound.roundNumber === payload.roundNumber
+              ? flowState.currentRound
+              : flowState.completedRounds.find(
+                  (round) => round.roundNumber === payload.roundNumber,
+                ) ?? null;
+
+          const targetRating = targetRound?.ratings.find(
+            (rating) => rating.id === update.appeal.ratingId,
+          );
+
+          const justiceValue =
+            update.appeal.finalJustice ?? targetRating?.justice ?? null;
+          const responsibilityValue =
+            update.appeal.finalResponsibility ??
+            targetRating?.responsibility ??
+            null;
+
+          if (
+            justiceValue !== null &&
+            responsibilityValue !== null
+          ) {
+            roundResults = applyGameFlowAppeal({
+              roomId: payload.roomId,
+              roundNumber: payload.roundNumber,
+              ratingId: update.appeal.ratingId,
+              justice: justiceValue,
+              responsibility: responsibilityValue,
+              updatedBy: payload.actorId,
+              reason: update.appeal.resolutionNotes ?? undefined,
+            });
+
+            const refreshed = await syncGameFlowState(payload.roomId);
+            flowState = refreshed.state;
+          }
+        }
+
         const activeRound =
           flowState.currentRound &&
           flowState.currentRound.roundNumber === payload.roundNumber
@@ -1062,12 +1107,17 @@ export function registerSocketServer(server: http.Server) {
                 (round) => round.roundNumber === payload.roundNumber,
               ) ?? null;
 
+        const scoreboardPayload =
+          roundResults?.scoreboard ?? flowState.scoreboard ?? [];
+        const roundScoreboard =
+          roundResults?.roundScoreboard ?? activeRound?.scores ?? [];
+
         const result = syncAppealResolved({
           roomId: payload.roomId,
           roundNumber: payload.roundNumber,
           appeal: update.appeal,
-          scoreboard: flowState.scoreboard ?? [],
-          roundScoreboard: activeRound?.scores ?? [],
+          scoreboard: scoreboardPayload,
+          roundScoreboard,
         });
 
         emitRoundState(io, payload.roomId);

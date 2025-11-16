@@ -669,6 +669,7 @@
       "advanceDeadlineLabel": "Новый таймер (сек)",
       "advancePending": "Переводим...",
       "advanceToVoting": "Перевести в голосование",
+      "advanceToDiscussion": "Начать обсуждение",
       "resolveHeading": "Решение хоста",
       "resolveInputs": {
         "finalJustice": "Финальная ⚖",
@@ -681,11 +682,22 @@
       "resolveReject": "Отклонить апелляцию",
       "formError": "Ошибка: {{message}}",
       "resolutionNotesHeading": "Комментарий к решению",
+      "timelineHeading": "Ход апелляции",
+      "timelineCurrent": "Текущий этап",
+      "timelineComplete": "Этап завершён",
+      "pendingHostHint": "Запустите обсуждение и задайте таймер, чтобы игроки могли договориться.",
+      "pendingPlayerHint": "Хост готовит обсуждение — соберите аргументы и будьте готовы.",
       "stage": {
+        "PENDING": "Ожидание старта",
         "DISCUSSION": "Обсуждение",
         "VOTING": "Голосование",
         "RESOLVED": "Завершена"
       },
+      "hostActionsHeading": "Действия хоста",
+      "discussionSetupLabel": "Настройте параметры обсуждения",
+      "discussionDurationLabel": "Таймер обсуждения (сек)",
+      "votingSetupLabel": "Настройте параметры голосования",
+      "votingDurationLabel": "Таймер голосования (сек)",
       "status": {
         "PENDING": "На рассмотрении",
         "RESOLVED": "Решена",

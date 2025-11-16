@@ -1142,12 +1142,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       const filtered = appeal.votes.filter(
         (existing) => existing.voterId !== vote.voterId,
       );
-      const hasSameId = filtered.some((existing) => existing.id === vote.id);
-      const nextVotes = hasSameId
-        ? filtered.map((existing) =>
-            existing.id === vote.id ? { ...vote } : existing,
-          )
-        : [...filtered, { ...vote }];
+      const nextVotes = [...filtered, { ...vote }];
       return {
         ...appeal,
         votes: nextVotes,

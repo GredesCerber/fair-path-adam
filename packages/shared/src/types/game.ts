@@ -281,7 +281,7 @@ export interface GameAppealAdvanceCommand {
   roundNumber: number;
   appealId: string;
   actorId: string;
-  targetStage: Exclude<RoundAppealStage, 'RESOLVED'>;
+  targetStage: Exclude<RoundAppealStage, 'RESOLVED' | 'PENDING'>;
   deadlineSeconds?: number;
 }
 

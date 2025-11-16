@@ -44,6 +44,7 @@ const DEFAULT_CONFIG: GameConfig = {
 };
 
 const ANSWER_FAST_FORWARD_MS = 5_000;
+const REVIEW_FAST_FORWARD_MS = 5_000;
 
 export type GameManagerEventMap = {
   'round:start': [GameRoundLifecycleEventPayload];
@@ -557,12 +558,13 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
 
     this.autoSubmitPendingBotRatings(session, round);
 
-    if (
-      round.ratings.length >= round.reviewAssignments.length &&
-      round.reviewAssignments.length > 0
-    ) {
-      this.finalizeRound(session);
-      return this.toRoundSnapshot(round);
+    const hasAssignments = round.reviewAssignments.length > 0;
+    const allRatingsSubmitted =
+      hasAssignments &&
+      round.ratings.length >= round.reviewAssignments.length;
+
+    if (allRatingsSubmitted) {
+      this.accelerateReviewDeadline(session, round);
     }
 
     const snapshot = this.toRoundSnapshot(round);
@@ -575,6 +577,11 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       assignments: round.reviewAssignments,
       deadline: round.reviewDeadline ? toIso(round.reviewDeadline) : undefined,
     });
+
+    if (allRatingsSubmitted && !round.reviewDeadline) {
+      this.finalizeRound(session);
+      return this.toRoundSnapshot(round);
+    }
 
     return snapshot;
   }
@@ -831,6 +838,23 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     return true;
   }
 
+  private accelerateReviewDeadline(
+    session: GameSession,
+    round: RoundInternal,
+  ): boolean {
+    const now = this.now();
+    const targetDeadline = now + REVIEW_FAST_FORWARD_MS;
+
+    if (!round.reviewDeadline || round.reviewDeadline > targetDeadline) {
+      round.reviewDeadline = targetDeadline;
+      session.updatedAt = now;
+      this.scheduleReviewDeadline(session, round);
+      return true;
+    }
+
+    return false;
+  }
+
   private transitionToReview(session: GameSession) {
     const round = this.ensureActiveRound(session);
     if (round.phase !== 'answer') {
@@ -865,11 +889,29 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
 
     this.autoSubmitPendingBotRatings(session, round);
 
-    if (
+    const shouldAccelerate =
       round.phase === 'review' &&
       round.reviewAssignments.length > 0 &&
-      round.ratings.length >= round.reviewAssignments.length
-    ) {
+      round.ratings.length >= round.reviewAssignments.length;
+
+    if (!shouldAccelerate) {
+      return;
+    }
+
+    this.accelerateReviewDeadline(session, round);
+
+    const acceleratedSnapshot = this.toRoundSnapshot(round);
+    const acceleratedScoreboard = this.getScoreboardArray(session);
+
+    this.emit('round:review', {
+      roomId: session.roomId,
+      round: acceleratedSnapshot,
+      scoreboard: acceleratedScoreboard,
+      assignments: round.reviewAssignments,
+      deadline: round.reviewDeadline ? toIso(round.reviewDeadline) : undefined,
+    });
+
+    if (!round.reviewDeadline) {
       this.finalizeRound(session);
     }
   }
@@ -992,6 +1034,246 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     }
 
     session.scoreboard = accumulators;
+  }
+
+  setActiveAppeal(
+    roomId: string,
+    roundNumber: number,
+    appeal: RoundAppeal,
+  ): boolean {
+    const session = this.sessions.get(roomId);
+    if (!session) {
+      return false;
+    }
+    const round = this.findRoundByNumber(session, roundNumber);
+    if (!round) {
+      return false;
+    }
+    const cloned = this.cloneAppeal(appeal);
+    if (!cloned) {
+      return false;
+    }
+
+    const now = this.now();
+    round.activeAppeal = cloned;
+    round.appealHistory = round.appealHistory.filter(
+      (entry) => entry.id !== cloned.id,
+    );
+    session.updatedAt = now;
+    if (session.phase !== 'finalPhase') {
+      session.phase = 'appealPhase';
+    }
+    return true;
+  }
+
+  appendAppealDiscussion(
+    roomId: string,
+    roundNumber: number,
+    appealId: string,
+    message: RoundAppealDiscussionMessage,
+  ): boolean {
+    const session = this.sessions.get(roomId);
+    if (!session) {
+      return false;
+    }
+    const round = this.findRoundByNumber(session, roundNumber);
+    if (!round) {
+      return false;
+    }
+
+    const clonedMessage = { ...message };
+    let updated = false;
+
+    if (round.activeAppeal && round.activeAppeal.id === appealId) {
+      const exists = round.activeAppeal.discussion.some(
+        (entry) => entry.id === clonedMessage.id,
+      );
+      if (!exists) {
+        round.activeAppeal = {
+          ...round.activeAppeal,
+          discussion: [...round.activeAppeal.discussion, clonedMessage],
+        };
+        updated = true;
+      }
+    }
+
+    const nextHistory = round.appealHistory.map((entry) => {
+      if (entry.id !== appealId) {
+        return entry;
+      }
+      const exists = entry.discussion.some(
+        (item) => item.id === clonedMessage.id,
+      );
+      if (exists) {
+        return entry;
+      }
+      updated = true;
+      return {
+        ...entry,
+        discussion: [...entry.discussion, clonedMessage],
+      };
+    });
+
+    if (updated) {
+      round.appealHistory = nextHistory;
+      session.updatedAt = this.now();
+    }
+
+    return updated;
+  }
+
+  updateAppealVote(
+    roomId: string,
+    roundNumber: number,
+    appealId: string,
+    vote: RoundAppealVote,
+    summary: Record<RoundAppealVoteChoice, number>,
+  ): boolean {
+    const session = this.sessions.get(roomId);
+    if (!session) {
+      return false;
+    }
+    const round = this.findRoundByNumber(session, roundNumber);
+    if (!round) {
+      return false;
+    }
+
+    const applyVote = (appeal: RoundAppeal): RoundAppeal => {
+      const filtered = appeal.votes.filter(
+        (existing) => existing.voterId !== vote.voterId,
+      );
+      const hasSameId = filtered.some((existing) => existing.id === vote.id);
+      const nextVotes = hasSameId
+        ? filtered.map((existing) =>
+            existing.id === vote.id ? { ...vote } : existing,
+          )
+        : [...filtered, { ...vote }];
+      return {
+        ...appeal,
+        votes: nextVotes,
+        voteSummary: { ...summary },
+      };
+    };
+
+    let updated = false;
+
+    if (round.activeAppeal && round.activeAppeal.id === appealId) {
+      round.activeAppeal = applyVote(round.activeAppeal);
+      updated = true;
+    }
+
+    const nextHistory = round.appealHistory.map((entry) => {
+      if (entry.id !== appealId) {
+        return entry;
+      }
+      updated = true;
+      return applyVote(entry);
+    });
+
+    if (updated) {
+      round.appealHistory = nextHistory;
+      session.updatedAt = this.now();
+    }
+
+    return updated;
+  }
+
+  updateAppealStage(
+    roomId: string,
+    roundNumber: number,
+    appealId: string,
+    stage: RoundAppealStage,
+    discussionEndsAt?: string | null,
+    votingEndsAt?: string | null,
+  ): boolean {
+    const session = this.sessions.get(roomId);
+    if (!session) {
+      return false;
+    }
+    const round = this.findRoundByNumber(session, roundNumber);
+    if (!round) {
+      return false;
+    }
+
+    const applyStage = (appeal: RoundAppeal): RoundAppeal => {
+      const nextDiscussionEndsAt =
+        discussionEndsAt !== undefined
+          ? discussionEndsAt ?? null
+          : appeal.discussionEndsAt ?? null;
+      const nextVotingEndsAt =
+        votingEndsAt !== undefined
+          ? votingEndsAt ?? null
+          : appeal.votingEndsAt ?? null;
+      return {
+        ...appeal,
+        stage,
+        discussionEndsAt: nextDiscussionEndsAt,
+        votingEndsAt: nextVotingEndsAt,
+      };
+    };
+
+    let updated = false;
+
+    if (round.activeAppeal && round.activeAppeal.id === appealId) {
+      round.activeAppeal = applyStage(round.activeAppeal);
+      updated = true;
+    }
+
+    const nextHistory = round.appealHistory.map((entry) => {
+      if (entry.id !== appealId) {
+        return entry;
+      }
+      updated = true;
+      return applyStage(entry);
+    });
+
+    if (updated) {
+      round.appealHistory = nextHistory;
+      session.updatedAt = this.now();
+    }
+
+    return updated;
+  }
+
+  resolveAppeal(
+    roomId: string,
+    roundNumber: number,
+    appeal: RoundAppeal,
+    roundScores?: GameRoundScore[],
+  ): boolean {
+    const session = this.sessions.get(roomId);
+    if (!session) {
+      return false;
+    }
+    const round = this.findRoundByNumber(session, roundNumber);
+    if (!round) {
+      return false;
+    }
+
+    const cloned = this.cloneAppeal(appeal);
+    if (!cloned) {
+      return false;
+    }
+
+    if (round.activeAppeal && round.activeAppeal.id === cloned.id) {
+      round.activeAppeal = null;
+    }
+
+    const filteredHistory = round.appealHistory.filter(
+      (entry) => entry.id !== cloned.id,
+    );
+    round.appealHistory = [...filteredHistory, cloned];
+
+    if (Array.isArray(roundScores) && roundScores.length > 0) {
+      round.scores = roundScores.map((score) => ({ ...score }));
+    }
+
+    session.updatedAt = this.now();
+    if (session.phase === 'appealPhase') {
+      session.phase = 'resultsPhase';
+    }
+    this.updateScoreboard(session);
+    return true;
   }
 
   private cloneAppeal(appeal: RoundAppeal | null): RoundAppeal | null {

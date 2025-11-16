@@ -578,6 +578,7 @@
       "answerPhase": "Ответы",
       "reviewPhase": "Оценка",
       "resultsPhase": "Результаты",
+      "appealPhase": "Апелляция",
       "finalPhase": "Финал"
     },
     "deadlineLabel": "Осталось",
@@ -594,7 +595,9 @@
     "steps": {
       "answer": "Ответы",
       "review": "Оценка",
-      "results": "Итоги"
+      "results": "Итоги",
+      "appeal": "Апелляция",
+      "final": "Финал"
     },
     "error": "Ошибка: {{message}}",
     "loadingState": "Загружаем состояние игры...",

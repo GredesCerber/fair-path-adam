@@ -12,7 +12,7 @@ import type {
 import RoomCreateForm from '../../components/RoomCreateForm';
 
 const BACKEND_BASE =
-  process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4250';
+  process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
 
 type Room = RoomListItem;
 
@@ -22,7 +22,6 @@ interface ViewerState {
   isHost: boolean;
   isParticipant: boolean;
   isSpectator: boolean;
-  isReady: boolean;
   status?: PlayerStatus;
   canRejoin: boolean;
 }
@@ -32,12 +31,10 @@ export default function Rooms() {
   const defaultRoomName = useMemo(() => t('rooms.defaults.newRoomName'), [t]);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [showCreate, setShowCreate] = useState(false);
-  const [banner, setBanner] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [viewerStates, setViewerStates] = useState<Record<string, ViewerState>>(
     {},
   );
-  const [readyRoomId, setReadyRoomId] = useState<string | null>(null);
 
   async function loadRooms() {
     try {
@@ -159,7 +156,6 @@ export default function Rooms() {
               isHost,
               isParticipant,
               isSpectator,
-              isReady: Boolean(viewerPlayer?.isReady),
               status,
               canRejoin,
             };
@@ -180,62 +176,6 @@ export default function Rooms() {
       cancelled = true;
     };
   }, [currentUserId, rooms]);
-
-  const resolveAccessToken = () =>
-    typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
-
-  const toggleReadyStatus = async (roomId: string, currentReady: boolean) => {
-    const token = resolveAccessToken();
-    if (!token) {
-      setBanner(t('rooms.errors.authRequiredManage'));
-      return;
-    }
-
-    setReadyRoomId(roomId);
-    setBanner(null);
-
-    try {
-      const res = await fetch(`${BACKEND_BASE}/api/rooms/${roomId}/ready`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ ready: !currentReady }),
-      });
-
-      if (!res.ok) {
-        const json = await res.json().catch(() => ({}));
-        setBanner(json.error || t('rooms.errors.updateReadyFailed'));
-        return;
-      }
-
-      setViewerStates((prev) => ({
-        ...prev,
-        [roomId]: {
-          ...(prev[roomId] ?? {
-            isHost: false,
-            isParticipant: true,
-            isSpectator: false,
-            isReady: !currentReady,
-            status: 'ACTIVE' as PlayerStatus,
-            canRejoin: false,
-          }),
-          isReady: !currentReady,
-          isParticipant: true,
-          isSpectator: false,
-          status: 'ACTIVE',
-          canRejoin: false,
-        },
-      }));
-
-      await loadRooms();
-    } catch (err) {
-      setBanner(t('rooms.errors.generic', { message: String(err) }));
-    } finally {
-      setReadyRoomId(null);
-    }
-  };
 
   const handleRoomCreated = (roomId: string) => {
     if (!roomId) {
@@ -266,13 +206,6 @@ export default function Rooms() {
           </button>
         </div>
       </header>
-
-      {banner ? (
-        <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-200">
-          {banner}
-        </div>
-      ) : null}
-
       {showCreate ? (
         <RoomCreateForm
           defaultRoomName={defaultRoomName}
@@ -284,13 +217,6 @@ export default function Rooms() {
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {rooms.map((room) => {
           const viewer = viewerStates[room.id];
-          const readyCount = room.readyCount ?? 0;
-          const readyThreshold =
-            room.readyThreshold ?? room.minPlayers ?? room.playersCount ?? 0;
-          const readyLoading = readyRoomId === room.id;
-          const readyButtonLabel = viewer?.isReady
-            ? t('rooms.actions.unready')
-            : t('rooms.actions.ready');
           const statusLabel = t(`rooms.labels.status.${room.status}`, {
             defaultValue: room.status,
           });
@@ -337,25 +263,18 @@ export default function Rooms() {
               </p>
               <p className="text-xs text-slate-500">
                 {t('rooms.labels.readyCount', {
-                  ready: readyCount,
-                  total: readyThreshold,
+                  ready: room.readyCount ?? 0,
+                  total:
+                    room.readyThreshold ??
+                    room.minPlayers ??
+                    room.playersCount ??
+                    0,
                 })}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Link className={joinButtonClass} href={`/game/${room.id}`}>
                   {joinAction.label}
                 </Link>
-                {viewer?.isParticipant && !viewer.isHost ? (
-                  <button
-                    className="inline-flex items-center rounded border border-emerald-500 px-3 py-2 text-sm font-semibold text-emerald-300 hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:opacity-50"
-                    onClick={() => toggleReadyStatus(room.id, viewer.isReady)}
-                    disabled={readyLoading}
-                  >
-                    {readyLoading
-                      ? t('rooms.actions.updatingReady')
-                      : readyButtonLabel}
-                  </button>
-                ) : null}
                 {viewer?.isHost ? (
                   <span className="inline-flex items-center rounded border border-indigo-500/40 px-3 py-2 text-xs text-indigo-200">
                     {t('rooms.actions.manageInLobby')}

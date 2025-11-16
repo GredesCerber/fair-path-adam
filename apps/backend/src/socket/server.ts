@@ -69,6 +69,11 @@ import {
   startGameFlowRound,
   submitGameFlowAnswer,
   submitGameFlowRating,
+  syncAppealDiscussion,
+  syncAppealResolved,
+  syncAppealSession,
+  syncAppealStage,
+  syncAppealVote,
   syncGameFlowState,
 } from '../services/gameFlowService';
 import type { AdvanceRoundPhaseResult } from '../services/roundSessionService';
@@ -134,6 +139,26 @@ export function registerSocketServer(server: http.Server) {
 
   onGameFlowEvent('game:finalResults', (payload) => {
     io.to(payload.roomId).emit('game:finalResults', payload);
+  });
+
+  onGameFlowEvent('game:appeal-session', (payload) => {
+    io.to(payload.roomId).emit('game:appeal-session', payload);
+  });
+
+  onGameFlowEvent('game:appeal-commented', (payload) => {
+    io.to(payload.roomId).emit('game:appeal-commented', payload);
+  });
+
+  onGameFlowEvent('game:appeal-voted', (payload) => {
+    io.to(payload.roomId).emit('game:appeal-voted', payload);
+  });
+
+  onGameFlowEvent('game:appeal-stage', (payload) => {
+    io.to(payload.roomId).emit('game:appeal-stage', payload);
+  });
+
+  onGameFlowEvent('game:appeal-resolved', (payload) => {
+    io.to(payload.roomId).emit('game:appeal-resolved', payload);
   });
 
   async function publishRoundPhaseAdvance(
@@ -849,14 +874,13 @@ export function registerSocketServer(server: http.Server) {
           },
         );
         
-        const result: GameAppealSessionPayload = {
+        const result = syncAppealSession({
           roomId: payload.roomId,
           roundNumber: payload.roundNumber,
           appeal: submission.appeal,
-        };
-        
+        });
+
         emitRoundState(io, payload.roomId);
-        io.to(payload.roomId).emit('game:appeal-session', result);
         emitAutomationSnapshots(io, payload.roomId, automation);
         sendAck(ack, result);
       } catch (err) {
@@ -890,15 +914,14 @@ export function registerSocketServer(server: http.Server) {
           commentCommand,
         );
         
-        const result: GameAppealDiscussionEventPayload = {
+        const result = syncAppealDiscussion({
           roomId: payload.roomId,
           roundNumber: payload.roundNumber,
           appealId: payload.appealId,
           message: discussionPayload.message,
-        };
-        
+        });
+
         emitRoundState(io, payload.roomId);
-        io.to(payload.roomId).emit('game:appeal-commented', result);
         emitAutomationSnapshots(io, payload.roomId, automation);
         sendAck(ack, result);
       } catch (err) {
@@ -932,16 +955,15 @@ export function registerSocketServer(server: http.Server) {
           voteCommand,
         );
         
-        const result: GameAppealVoteEventPayload = {
+        const result = syncAppealVote({
           roomId: payload.roomId,
           roundNumber: payload.roundNumber,
           appealId: payload.appealId,
           vote: votePayload.vote,
           summary: votePayload.summary,
-        };
-        
+        });
+
         emitRoundState(io, payload.roomId);
-        io.to(payload.roomId).emit('game:appeal-voted', result);
         emitAutomationSnapshots(io, payload.roomId, automation);
         sendAck(ack, result);
       } catch (err) {
@@ -977,17 +999,16 @@ export function registerSocketServer(server: http.Server) {
           advanceCommand,
         );
         
-        const result: GameAppealStageEventPayload = {
+        const result = syncAppealStage({
           roomId: payload.roomId,
           roundNumber: payload.roundNumber,
           appealId: payload.appealId,
           stage: stagePayload.stage,
           discussionEndsAt: stagePayload.discussionEndsAt,
           votingEndsAt: stagePayload.votingEndsAt,
-        };
-        
+        });
+
         emitRoundState(io, payload.roomId);
-        io.to(payload.roomId).emit('game:appeal-stage', result);
         emitAutomationSnapshots(io, payload.roomId, automation);
         sendAck(ack, result);
       } catch (err) {
@@ -1041,16 +1062,15 @@ export function registerSocketServer(server: http.Server) {
                 (round) => round.roundNumber === payload.roundNumber,
               ) ?? null;
 
-        const result: GameAppealResolvedEventPayload = {
+        const result = syncAppealResolved({
           roomId: payload.roomId,
           roundNumber: payload.roundNumber,
           appeal: update.appeal,
           scoreboard: flowState.scoreboard ?? [],
           roundScoreboard: activeRound?.scores ?? [],
-        };
-        
+        });
+
         emitRoundState(io, payload.roomId);
-        io.to(payload.roomId).emit('game:appeal-resolved', result);
         emitAutomationSnapshots(io, payload.roomId, automation);
         sendAck(ack, result);
       } catch (err) {

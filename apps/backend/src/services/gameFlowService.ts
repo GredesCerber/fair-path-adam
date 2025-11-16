@@ -236,6 +236,88 @@ export function applyGameFlowAppeal(
   return buildResultsPayload(payload.roomId, round);
 }
 
+export function syncAppealSession(
+  payload: GameAppealSessionPayload,
+): GameAppealSessionPayload {
+  const updated = manager.setActiveAppeal(
+    payload.roomId,
+    payload.roundNumber,
+    payload.appeal,
+  );
+  eventBus.emit('game:appeal-session', payload);
+  if (updated) {
+    emitFlowState(payload.roomId);
+  }
+  return payload;
+}
+
+export function syncAppealDiscussion(
+  payload: GameAppealDiscussionEventPayload,
+): GameAppealDiscussionEventPayload {
+  const updated = manager.appendAppealDiscussion(
+    payload.roomId,
+    payload.roundNumber,
+    payload.appealId,
+    payload.message,
+  );
+  eventBus.emit('game:appeal-commented', payload);
+  if (updated) {
+    emitFlowState(payload.roomId);
+  }
+  return payload;
+}
+
+export function syncAppealVote(
+  payload: GameAppealVoteEventPayload,
+): GameAppealVoteEventPayload {
+  const updated = manager.updateAppealVote(
+    payload.roomId,
+    payload.roundNumber,
+    payload.appealId,
+    payload.vote,
+    payload.summary,
+  );
+  eventBus.emit('game:appeal-voted', payload);
+  if (updated) {
+    emitFlowState(payload.roomId);
+  }
+  return payload;
+}
+
+export function syncAppealStage(
+  payload: GameAppealStageEventPayload,
+): GameAppealStageEventPayload {
+  const updated = manager.updateAppealStage(
+    payload.roomId,
+    payload.roundNumber,
+    payload.appealId,
+    payload.stage,
+    payload.discussionEndsAt,
+    payload.votingEndsAt,
+  );
+  eventBus.emit('game:appeal-stage', payload);
+  if (updated) {
+    emitFlowState(payload.roomId);
+  }
+  return payload;
+}
+
+export function syncAppealResolved(
+  payload: GameAppealResolvedEventPayload,
+): GameAppealResolvedEventPayload {
+  const updated = manager.resolveAppeal(
+    payload.roomId,
+    payload.roundNumber,
+    payload.appeal,
+    payload.roundScoreboard,
+  );
+  eventBus.emit('game:appeal-resolved', payload);
+  if (updated) {
+    emitFlowState(payload.roomId);
+  }
+  return payload;
+}
+
 export async function syncGameFlowState(
   roomId: string,
 ): Promise<GameFlowStatePayload> {

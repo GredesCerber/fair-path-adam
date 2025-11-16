@@ -8,6 +8,7 @@ import type {
 } from '@fairpath/shared';
 
 const ANSWER_FAST_FORWARD_MS = 5_000; // keep in sync with GameManager constant
+const REVIEW_FAST_FORWARD_MS = 5_000; // keep in sync with GameManager constant
 
 describe('GameManager submissions', () => {
   let fixedNow = Date.UTC(2025, 0, 1, 0, 0, 0);
@@ -154,8 +155,8 @@ describe('GameManager submissions', () => {
     manager.submitAnswer(room.id, 'player-1', 'First answer');
     manager.submitAnswer(room.id, 'player-2', 'Second answer');
 
-  fixedNow += ANSWER_FAST_FORWARD_MS;
-  await jest.advanceTimersByTimeAsync(ANSWER_FAST_FORWARD_MS);
+    fixedNow += ANSWER_FAST_FORWARD_MS;
+    await jest.advanceTimersByTimeAsync(ANSWER_FAST_FORWARD_MS);
 
     expect(reviewEvents.at(-1)?.round.phase).toBe('review');
     reviewEvents.length = 0;
@@ -182,6 +183,7 @@ describe('GameManager submissions', () => {
     expect(updatedRound.ratings).toHaveLength(1);
     expect(reviewEvents).toHaveLength(1);
     expect(reviewEvents[0].round.ratings).toHaveLength(1);
+    reviewEvents.length = 0;
 
     // complete remaining rating to ensure finalization emits results
     const otherAssignment = currentRound.reviewAssignments.find(
@@ -201,7 +203,17 @@ describe('GameManager submissions', () => {
       responsibility: 0.9,
     });
 
-    expect(finalizeSpy).toHaveBeenCalled();
+    expect(finalizeSpy).not.toHaveBeenCalled();
+    expect(reviewEvents).toHaveLength(1);
+    const acceleratedDeadline = reviewEvents[0]?.deadline ?? null;
+    expect(acceleratedDeadline).toBe(
+      new Date(fixedNow + REVIEW_FAST_FORWARD_MS).toISOString(),
+    );
+
+    fixedNow += REVIEW_FAST_FORWARD_MS;
+    await jest.advanceTimersByTimeAsync(REVIEW_FAST_FORWARD_MS);
+
+    expect(finalizeSpy).toHaveBeenCalledTimes(1);
   });
 
   it('auto-submits bot answers and ratings', async () => {

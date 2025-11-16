@@ -74,6 +74,7 @@ export type GameFlowPhase =
   | 'idle'
   | 'answerPhase'
   | 'reviewPhase'
+  | 'appealPhase'
   | 'resultsPhase'
   | 'finalPhase';
 

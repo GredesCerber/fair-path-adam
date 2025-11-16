@@ -14,7 +14,7 @@ export default function Login() {
     setLoading(true);
     try {
       const backend =
-        process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4250';
+        process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
       const res = await fetch(`${backend}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

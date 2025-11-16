@@ -55,6 +55,15 @@ function resolveDeadline(round: GameRoundSnapshot | null | undefined, phase: Gam
   if (!round) {
     return null;
   }
+  const activeAppeal = round.activeAppeal ?? null;
+  if (phase === 'appealPhase' && activeAppeal) {
+    if (activeAppeal.stage === 'DISCUSSION') {
+      return activeAppeal.discussionEndsAt ?? null;
+    }
+    if (activeAppeal.stage === 'VOTING') {
+      return activeAppeal.votingEndsAt ?? null;
+    }
+  }
   const inReviewPhase = phase === 'reviewPhase' || round.phase === 'review';
   if (inReviewPhase && round.reviewDeadline) {
     return round.reviewDeadline;
@@ -178,7 +187,7 @@ export function useGameFlow(roomId?: string | null) {
       ensureState(payload.roomId, (draft) => ({
         ...draft,
         phase,
-        currentRound: currentRound.phase === 'complete' ? null : currentRound,
+        currentRound,
         completedRounds,
         scoreboard: payload.scoreboard ?? draft.scoreboard,
       }));
@@ -231,7 +240,7 @@ export function useGameFlow(roomId?: string | null) {
       ensureState(payload.roomId, (draft) => ({
         ...draft,
         phase: 'resultsPhase',
-        currentRound: currentRound.phase === 'complete' ? null : currentRound,
+        currentRound,
         completedRounds,
         scoreboard: payload.scoreboard ?? draft.scoreboard,
       }));
@@ -319,8 +328,17 @@ export function useGameFlow(roomId?: string | null) {
           round.roundNumber === roundNumber ? applyReducer(round) : round,
         );
 
+        const hasActiveAppeal = Boolean(currentRound?.activeAppeal);
+        let nextPhase = draft.phase;
+        if (hasActiveAppeal && draft.phase !== 'finalPhase') {
+          nextPhase = 'appealPhase';
+        } else if (!hasActiveAppeal && draft.phase === 'appealPhase') {
+          nextPhase = 'resultsPhase';
+        }
+
         let nextState: GameFlowState = {
           ...draft,
+          phase: nextPhase,
           currentRound,
           completedRounds,
         };
@@ -334,6 +352,18 @@ export function useGameFlow(roomId?: string | null) {
 
       if (applied && updatedRound) {
         roundsRef.current.set(roundNumber, updatedRound);
+      }
+
+      if (applied) {
+        const nextStateSnapshot = stateRef.current;
+        if (nextStateSnapshot) {
+          setDeadline(
+            resolveDeadline(
+              nextStateSnapshot.currentRound,
+              nextStateSnapshot.phase,
+            ),
+          );
+        }
       }
 
       return applied;

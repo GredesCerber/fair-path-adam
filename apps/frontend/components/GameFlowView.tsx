@@ -1016,6 +1016,8 @@ export function GameFlowView({
   const { t, i18n } = useTranslation('common');
   const currentLanguage = i18n.language ?? 'ru';
   const roomUiV2Enabled = isRoomUiV2Enabled();
+  const canRenderRoomExperience =
+    roomUiV2Enabled && phase === 'idle' && !(state?.currentRound);
 
   const currentRound = state?.currentRound ?? null;
   const rawAssignments = currentRound?.assignments ?? null;
@@ -1180,6 +1182,54 @@ export function GameFlowView({
     [localizedAppealCard, rawAppealCard],
   );
 
+  const currentRoundNumber =
+    currentRound?.roundNumber ?? state?.currentRound?.roundNumber ?? 0;
+
+  const appealPanelNode = useMemo(() => {
+    if (!activeAppeal) {
+      return null;
+    }
+    return (
+      <AppealPanel
+        appeal={activeAppeal}
+        roundNumber={currentRoundNumber}
+        card={displayedAppealCard ?? null}
+        answer={activeAppealAnswer}
+        players={players}
+        selfId={selfId}
+        isHost={isHost}
+        t={t}
+        onSubmitAppealComment={onSubmitAppealComment}
+        commentStatus={appealCommentStatus}
+        onSubmitAppealVote={onSubmitAppealVote}
+        voteStatus={appealVoteStatus}
+        onAdvanceAppealStage={onAdvanceAppealStage}
+        advanceStatus={appealAdvanceStatus}
+        onResolveAppealSession={onResolveAppealSession}
+        resolveStatus={appealResolveStatus}
+      />
+    );
+  }, [
+    activeAppeal,
+    activeAppealAnswer,
+    appealAdvanceStatus,
+    appealCommentStatus,
+    appealResolveStatus,
+    appealVoteStatus,
+    currentRoundNumber,
+    displayedAppealCard,
+    isHost,
+    onAdvanceAppealStage,
+    onResolveAppealSession,
+    onSubmitAppealComment,
+    onSubmitAppealVote,
+    players,
+    selfId,
+    t,
+  ]);
+
+  const isAppealPhase = phase === 'appealPhase';
+
   const stepIndex = useMemo(() => {
     switch (phase) {
       case 'answerPhase':
@@ -1187,8 +1237,11 @@ export function GameFlowView({
       case 'reviewPhase':
         return 1;
       case 'resultsPhase':
-      case 'finalPhase':
         return 2;
+      case 'appealPhase':
+        return 3;
+      case 'finalPhase':
+        return 4;
       default:
         return -1;
     }
@@ -1199,6 +1252,8 @@ export function GameFlowView({
       { key: 'answer', label: t('gameFlow.steps.answer') },
       { key: 'review', label: t('gameFlow.steps.review') },
       { key: 'results', label: t('gameFlow.steps.results') },
+      { key: 'appeal', label: t('gameFlow.steps.appeal') },
+      { key: 'final', label: t('gameFlow.steps.final') },
     ],
     [t],
   );
@@ -1231,6 +1286,13 @@ export function GameFlowView({
       value: 'text-emerald-200',
     };
   }, [deadline, remainingSeconds, t]);
+
+  const gridColumnsClass = isAppealPhase
+    ? 'grid-cols-1 xl:grid-cols-[2fr_1fr]'
+    : 'grid-cols-1 lg:grid-cols-3';
+  const primaryColumnClass = isAppealPhase
+    ? 'space-y-4'
+    : 'space-y-4 lg:col-span-2';
 
   const appealAllowed = useMemo(() => {
     if (!currentRoundPhase) {
@@ -1294,7 +1356,8 @@ export function GameFlowView({
     return null;
   }
 
-  if (roomUiV2Enabled) {
+  // Room UI V2 is still a placeholder; limit it to the waiting state so hosts keep full controls.
+  if (canRenderRoomExperience) {
     return (
       <RoomExperience
         room={room}
@@ -1405,8 +1468,9 @@ export function GameFlowView({
       ) : null}
 
       {state ? (
-        <div className="grid gap-4 lg:grid-cols-3">
-          <div className="space-y-4 lg:col-span-2">
+        <div className={`grid gap-4 ${gridColumnsClass}`}>
+          <div className={primaryColumnClass}>
+            {isAppealPhase && appealPanelNode ? appealPanelNode : null}
             {phase === 'idle' ? (
               <Card className="border border-slate-700/60 bg-slate-900/60 text-slate-200">
                 <h3 className="text-base font-semibold mb-2">
@@ -1763,26 +1827,7 @@ export function GameFlowView({
               title={t('gameFlow.scoreboardTitle')}
               labels={scoreboardLabels}
             />
-            {activeAppeal ? (
-              <AppealPanel
-                appeal={activeAppeal}
-                roundNumber={currentRound?.roundNumber ?? state?.currentRound?.roundNumber ?? 0}
-                card={displayedAppealCard ?? null}
-                answer={activeAppealAnswer}
-                players={players}
-                selfId={selfId}
-                isHost={isHost}
-                t={t}
-                onSubmitAppealComment={onSubmitAppealComment}
-                commentStatus={appealCommentStatus}
-                onSubmitAppealVote={onSubmitAppealVote}
-                voteStatus={appealVoteStatus}
-                onAdvanceAppealStage={onAdvanceAppealStage}
-                advanceStatus={appealAdvanceStatus}
-                onResolveAppealSession={onResolveAppealSession}
-                resolveStatus={appealResolveStatus}
-              />
-            ) : null}
+            {!isAppealPhase && appealPanelNode ? appealPanelNode : null}
             {appealHistory.length > 0 ? (
               <AppealHistoryList
                 history={appealHistory}

@@ -132,6 +132,7 @@
       "answerPhase": "Жауаптар",
       "reviewPhase": "Бағалау",
       "resultsPhase": "Нәтижелер",
+      "appealPhase": "Апелляция",
       "finalPhase": "Финал"
     },
     "deadlineLabel": "Қалған уақыт",
@@ -148,7 +149,9 @@
     "steps": {
       "answer": "Жауаптар",
       "review": "Бағалау",
-      "results": "Қорытынды"
+      "results": "Қорытынды",
+      "appeal": "Апелляция",
+      "final": "Финал"
     },
     "error": "Қате: {{message}}",
     "loadingState": "Ойын күйі жүктелуде...",

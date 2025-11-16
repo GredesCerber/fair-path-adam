@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import type { RoomPrivacy } from '@fairpath/shared';
 
 const BACKEND_BASE =
-  process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4250';
+  process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
 
 const DEFAULT_CONFIG = {
   minPlayers: 1,

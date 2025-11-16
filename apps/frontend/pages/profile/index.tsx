@@ -7,7 +7,7 @@ import { useRouter } from 'next/router';
 import type { AgeCategory, User } from '@fairpath/shared';
 
 const backendUrl =
-  process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4250';
+  process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
 const AGE_OPTIONS: AgeCategory[] = [
   'CHILD',
   'TEEN',

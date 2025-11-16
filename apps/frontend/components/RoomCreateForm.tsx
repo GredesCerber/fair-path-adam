@@ -248,73 +248,87 @@ export function RoomCreateForm({
       )}
     >
       <h3 className="mb-1 text-lg font-semibold">{t('rooms.createRoom')}</h3>
-      <p className="mb-4 text-sm text-slate-400">
+      <p className="mb-6 text-sm text-slate-400">
         {t('rooms.createPage.helper')}
       </p>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <label className="flex flex-col gap-2">
-          <span className="text-sm font-medium text-slate-200">
-            {t('rooms.name')}
-          </span>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={defaultRoomName}
-            className="rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white outline-none focus:border-primary"
-          />
-        </label>
-
-        <label className="flex flex-col gap-2">
-          <span className="text-sm font-medium text-slate-200">
-            {t('rooms.settingsForm.privacy.label')}
-          </span>
-          <select
-            value={privacy}
-            onChange={(event) =>
-              setPrivacy(
-                event.target.value === 'PRIVATE' ? 'PRIVATE' : 'PUBLIC',
-              )
-            }
-            className="rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white outline-none focus:border-primary"
-          >
-            <option value="PUBLIC">
-              {t('rooms.settingsForm.privacy.public')}
-            </option>
-            <option value="PRIVATE">
-              {t('rooms.settingsForm.privacy.private')}
-            </option>
-          </select>
-        </label>
-
-        <label className="flex flex-col gap-2 md:col-span-2">
-          <span className="text-sm font-medium text-slate-200">
-            {t('rooms.form.passwordOptional')}
-          </span>
-          <input
-            value={password}
-            onChange={(event) => {
-              const nextPassword = event.target.value;
-              setPassword(nextPassword);
-              if (nextPassword && privacy !== 'PRIVATE') {
-                setPrivacy('PRIVATE');
-              }
-            }}
-            className="rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white outline-none focus:border-primary"
-          />
-          <span className="text-xs text-slate-500">
-            {t('rooms.createPage.passwordHint')}
-          </span>
-        </label>
-      </div>
-
-      <section className="mt-6 space-y-4">
+      {/* Section 1: Basic Information */}
+      <section className="space-y-4 rounded-lg border border-slate-700/50 bg-slate-800/30 p-4">
         <div>
-          <h4 className="text-base font-semibold text-slate-100">
-            {t('rooms.settingsForm.title')}
+          <h4 className="text-sm font-semibold text-emerald-300">
+            {t('rooms.createPage.sections.basicInfo')}
           </h4>
-          <p className="text-xs text-slate-400">
-            {t('rooms.createPage.settingsHint')}
+          <p className="mt-1 text-xs text-slate-400">
+            {t('rooms.createPage.sections.basicInfoHint')}
+          </p>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <label className="flex flex-col gap-2">
+            <span className="text-sm font-medium text-slate-200">
+              {t('rooms.name')}
+            </span>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={defaultRoomName}
+              className="rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white outline-none focus:border-primary"
+            />
+          </label>
+
+          <label className="flex flex-col gap-2">
+            <span className="text-sm font-medium text-slate-200">
+              {t('rooms.settingsForm.privacy.label')}
+            </span>
+            <select
+              value={privacy}
+              onChange={(event) =>
+                setPrivacy(
+                  event.target.value === 'PRIVATE' ? 'PRIVATE' : 'PUBLIC',
+                )
+              }
+              className="rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white outline-none focus:border-primary"
+            >
+              <option value="PUBLIC">
+                {t('rooms.settingsForm.privacy.public')}
+              </option>
+              <option value="PRIVATE">
+                {t('rooms.settingsForm.privacy.private')}
+              </option>
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-2 md:col-span-2">
+            <span className="text-sm font-medium text-slate-200">
+              {t('rooms.form.passwordOptional')}
+            </span>
+            <input
+              type="password"
+              value={password}
+              onChange={(event) => {
+                const nextPassword = event.target.value;
+                setPassword(nextPassword);
+                if (nextPassword && privacy !== 'PRIVATE') {
+                  setPrivacy('PRIVATE');
+                }
+              }}
+              className="rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white outline-none focus:border-primary"
+            />
+            <span className="text-xs text-slate-500">
+              {t('rooms.createPage.passwordHint')}
+            </span>
+          </label>
+        </div>
+      </section>
+
+      {/* Section 2: Player Settings */}
+      <section className="mt-4 space-y-4 rounded-lg border border-slate-700/50 bg-slate-800/30 p-4">
+        <div>
+          <h4 className="text-sm font-semibold text-blue-300">
+            {t('rooms.createPage.sections.playerSettings')}
+          </h4>
+          <p className="mt-1 text-xs text-slate-400">
+            {t('rooms.createPage.sections.playerSettingsHint')}
           </p>
         </div>
 
@@ -331,25 +345,72 @@ export function RoomCreateForm({
             min={1}
             onChange={setMaxPlayers}
           />
+          <div className="flex items-center md:col-span-1">
+            <ToggleRow
+              label={t('rooms.settingsForm.allowSpectators')}
+              checked={allowSpectators}
+              onChange={setAllowSpectators}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Section 3: Game Rules */}
+      <section className="mt-4 space-y-4 rounded-lg border border-slate-700/50 bg-slate-800/30 p-4">
+        <div>
+          <h4 className="text-sm font-semibold text-amber-300">
+            {t('rooms.createPage.sections.gameRules')}
+          </h4>
+          <p className="mt-1 text-xs text-slate-400">
+            {t('rooms.createPage.sections.gameRulesHint')}
+          </p>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
           <NumberInput
             label={t('rooms.settingsForm.roundLimit')}
             value={roundLimit}
             min={1}
             onChange={setRoundLimit}
+            hint={t('rooms.createPage.hints.roundLimit')}
           />
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2">
+          <ToggleRow
+            label={t('rooms.settingsForm.autoAdvance')}
+            description={t('rooms.createPage.hints.autoAdvance')}
+            checked={autoAdvance}
+            onChange={setAutoAdvance}
+          />
+          <ToggleRow
+            label={t('rooms.form.botEnabled')}
+            description={t('rooms.form.botEnabledHint')}
+            checked={botEnabled}
+            onChange={setBotEnabled}
+          />
+        </div>
+      </section>
+
+      {/* Section 4: Timer Settings */}
+      <section className="mt-4 space-y-4 rounded-lg border border-slate-700/50 bg-slate-800/30 p-4">
+        <div>
+          <h4 className="text-sm font-semibold text-purple-300">
+            {t('rooms.createPage.sections.timerSettings')}
+          </h4>
+          <p className="mt-1 text-xs text-slate-400">
+            {t('rooms.createPage.sections.timerSettingsHint')}
+          </p>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <NumberInput
             label={t('rooms.settingsForm.collectTimerSec')}
             value={collectTimerSec}
             min={15}
             step={15}
             onChange={handleCollectTimerChange}
-          />
-          <NumberInput
-            label={t('rooms.settingsForm.turnTimerSec')}
-            value={turnTimerSec}
-            min={15}
-            step={15}
-            onChange={handleTurnTimerChange}
+            hint={t('rooms.createPage.hints.collectTimer')}
           />
           <NumberInput
             label={t('rooms.settingsForm.reviewTimerSec')}
@@ -357,6 +418,7 @@ export function RoomCreateForm({
             min={30}
             step={15}
             onChange={setReviewTimerSec}
+            hint={t('rooms.createPage.hints.reviewTimer')}
           />
           <NumberInput
             label={t('rooms.settingsForm.readyTimerSec')}
@@ -364,28 +426,9 @@ export function RoomCreateForm({
             min={10}
             step={5}
             onChange={setReadyTimerSec}
+            hint={t('rooms.createPage.hints.readyTimer')}
           />
         </div>
-
-        <div className="grid gap-3 md:grid-cols-2">
-          <ToggleRow
-            label={t('rooms.settingsForm.allowSpectators')}
-            checked={allowSpectators}
-            onChange={setAllowSpectators}
-          />
-          <ToggleRow
-            label={t('rooms.settingsForm.autoAdvance')}
-            checked={autoAdvance}
-            onChange={setAutoAdvance}
-          />
-        </div>
-
-        <ToggleRow
-          label={t('rooms.form.botEnabled')}
-          description={t('rooms.form.botEnabledHint')}
-          checked={botEnabled}
-          onChange={setBotEnabled}
-        />
       </section>
 
       {validationError ? (
@@ -438,6 +481,7 @@ interface NumberInputProps {
   onChange: (value: string) => void;
   min?: number;
   step?: number;
+  hint?: string;
 }
 
 const NumberInput = ({
@@ -446,6 +490,7 @@ const NumberInput = ({
   onChange,
   min,
   step,
+  hint,
 }: NumberInputProps) => (
   <label className="flex flex-col gap-2">
     <span className="text-xs uppercase tracking-wide text-slate-500">
@@ -459,6 +504,7 @@ const NumberInput = ({
       onChange={(event) => onChange(event.target.value)}
       className="rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white outline-none focus:border-primary"
     />
+    {hint && <span className="text-xs text-slate-500">{hint}</span>}
   </label>
 );
 

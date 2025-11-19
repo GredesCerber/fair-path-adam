@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { ReactNode, useMemo } from 'react';
 import { useTranslation } from 'next-i18next';
 import type { GameFlowPhase, GameFlowState, PlayerState, Room } from '@fairpath/shared';
 import { Card } from '@fairpath/ui';
@@ -10,9 +10,11 @@ import { RoomPlayerList } from './PlayerList';
 type PhaseToneMap = Partial<Record<GameFlowPhase, RoomTopBarTone>>;
 
 const phaseToneMap: PhaseToneMap = {
+  idle: 'info',
   answerPhase: 'info',
   reviewPhase: 'warning',
   resultsPhase: 'success',
+  appealPhase: 'warning',
   finalPhase: 'success',
 };
 
@@ -33,6 +35,11 @@ export interface RoomExperienceProps {
   remainingSeconds: number;
   players: PlayerState[];
   self: PlayerState | null;
+  actions?: ReactNode;
+  stage?: ReactNode;
+  timeline?: ReactNode;
+  footer?: ReactNode;
+  alerts?: ReactNode;
 }
 
 export function RoomExperience({
@@ -43,6 +50,11 @@ export function RoomExperience({
   remainingSeconds,
   players,
   self,
+  actions,
+  stage,
+  timeline,
+  footer,
+  alerts,
 }: RoomExperienceProps) {
   const { t } = useTranslation('common');
 
@@ -134,7 +146,7 @@ export function RoomExperience({
     </div>
   );
 
-  const main = (
+  const fallbackStage = (
     <Card className="border border-slate-800/60 bg-slate-900/70 text-slate-200">
       <div className="space-y-3">
         <h2 className="text-lg font-semibold text-slate-100">
@@ -150,6 +162,13 @@ export function RoomExperience({
     </Card>
   );
 
+  const main = (
+    <div className="space-y-4">
+      {alerts}
+      {stage ?? fallbackStage}
+    </div>
+  );
+
   return (
     <RoomLayout
       topBar={
@@ -159,10 +178,13 @@ export function RoomExperience({
           statusLabel={statusLabel}
           statusTone={statusTone}
           meta={meta}
+          actions={actions}
         />
       }
       sidebar={sidebar}
       main={main}
+      timeline={timeline}
+      footer={footer}
     />
   );
 }

@@ -203,7 +203,7 @@
     "join": "Войти",
     "settings": "Настройки",
     "defaults": {
-      "newRoomName": "Адал старт"
+      "newRoomName": "AdalAzamat"
     },
     "form": {
       "passwordOptional": "Пароль (необязательно)",
@@ -347,6 +347,7 @@
     "readyNeedMore": "Нужно ещё {{count}} готовых игроков.",
     "readyAllSet": "Все готовы — можно запускать!",
     "readyPrompt": "Все готовы — хост может начать игру.",
+    "playersHeading": "Игроки",
     "summaryHeading": "Состояние комнаты",
     "readyHint": "Не хватает {{count}} игроков. Поделитесь ссылкой или включите FairBot.",
     "playerReady": "Готов",
@@ -358,6 +359,8 @@
     "spectatorNotice": "Вы присоединились как зритель. Наблюдайте за игрой и дождитесь завершения раунда.",
     "spectatorsHeading": "Зрители: {{count}}",
     "spectatorBadge": "Зритель",
+    "actionsHeading": "Действия",
+    "quickActionsTitle": "Быстрые действия",
     "quickActions": {
       "shareLink": "Скопируйте ссылку на комнату и отправьте друзьям.",
       "walkthrough": "Нужна помощь? Откройте подсказку \"Как это работает?\""
@@ -674,6 +677,10 @@
     "answerCardTitle": "Ваша карточка",
     "noAssignment": "Персональное задание ещё не назначено.",
     "answerCount": "Ответы: {{count}} / {{total}}",
+    "reviewCount": "Оценки: {{count}} / {{total}}",
+    "awaitingOthers": "Осталось участников: {{count}}",
+    "everyoneSubmitted": "Все ответы получены!",
+    "everyoneRated": "Все оценки отправлены!",
     "answerPlaceholder": "Опишите ваш ответ...",
     "answerSubmitted": "Ответ отправлен",
     "answerSubmit": "Отправить ответ",
@@ -813,6 +820,7 @@
         "answerPhase": "Ответы",
         "reviewPhase": "Обсуждение и оценка",
         "resultsPhase": "Итоги",
+        "appealPhase": "Апелляция",
         "finalPhase": "Финал"
       }
     },

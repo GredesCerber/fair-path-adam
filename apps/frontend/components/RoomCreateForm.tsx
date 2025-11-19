@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import clsx from 'clsx';
 import type { RoomPrivacy } from '@fairpath/shared';
@@ -36,7 +36,8 @@ export function RoomCreateForm({
   className,
 }: RoomCreateFormProps) {
   const { t, i18n } = useTranslation('common');
-  const [name, setName] = useState('');
+  const [name, setName] = useState(defaultRoomName);
+  const [nameTouched, setNameTouched] = useState(false);
   const [password, setPassword] = useState('');
   const [privacy, setPrivacy] = useState<RoomPrivacy>(DEFAULT_CONFIG.privacy);
   const [minPlayers, setMinPlayers] = useState<string>(
@@ -74,10 +75,16 @@ export function RoomCreateForm({
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  const resolvedName = useMemo(
-    () => name || defaultRoomName,
-    [name, defaultRoomName],
-  );
+  useEffect(() => {
+    if (!nameTouched) {
+      setName(defaultRoomName);
+    }
+  }, [defaultRoomName, nameTouched]);
+
+  const resolvedName = useMemo(() => {
+    const trimmed = name.trim();
+    return trimmed.length > 0 ? trimmed : defaultRoomName;
+  }, [name, defaultRoomName]);
 
   const resolveAccessToken = () =>
     typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
@@ -210,7 +217,8 @@ export function RoomCreateForm({
   };
 
   const handleCancel = () => {
-    setName('');
+    setName(defaultRoomName);
+    setNameTouched(false);
     setPassword('');
     setPrivacy(DEFAULT_CONFIG.privacy);
     setMinPlayers(String(DEFAULT_CONFIG.minPlayers));
@@ -246,6 +254,7 @@ export function RoomCreateForm({
         'rounded-lg border border-white/10 bg-slate-900 p-4 shadow-sm',
         className,
       )}
+      autoComplete="off"
     >
       <h3 className="mb-1 text-lg font-semibold">{t('rooms.createRoom')}</h3>
       <p className="mb-6 text-sm text-slate-400">
@@ -270,8 +279,15 @@ export function RoomCreateForm({
             </span>
             <input
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                if (!nameTouched) {
+                  setNameTouched(true);
+                }
+                setName(e.target.value);
+              }}
               placeholder={defaultRoomName}
+              autoComplete="off"
+              name="room-name"
               className="rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white outline-none focus:border-primary"
             />
           </label>
@@ -310,8 +326,12 @@ export function RoomCreateForm({
                 setPassword(nextPassword);
                 if (nextPassword && privacy !== 'PRIVATE') {
                   setPrivacy('PRIVATE');
+                } else if (!nextPassword && privacy === 'PRIVATE') {
+                  setPrivacy(DEFAULT_CONFIG.privacy);
                 }
               }}
+              autoComplete="new-password"
+              name="room-password"
               className="rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white outline-none focus:border-primary"
             />
             <span className="text-xs text-slate-500">

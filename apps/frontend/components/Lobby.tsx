@@ -84,12 +84,22 @@ export const Lobby = ({
     readyThreshold != null && !needsMoreReady
       ? t('lobby.readyPrompt')
       : t('lobby.waiting');
+  const readyRatio = totalCount > 0 ? Math.min(1, readyCount / totalCount) : 0;
+  const readyPercent = Math.round(readyRatio * 100);
+  const hostPlayer = players.find((player) => player.isHost) ?? null;
+  const hostName =
+    hostPlayer?.displayName ??
+    hostPlayer?.nickname ??
+    t('rooms.labels.noData');
+  const readyProgressText = players.length
+    ? t('lobby.readySummary', { ready: readyCount, total: totalCount })
+    : t('lobby.waiting');
 
   const renderHostControls = () => {
     if (!showHostControls) return null;
 
     return (
-      <div className="flex flex-wrap gap-2 text-xs">
+      <div className="flex flex-wrap gap-2">
         {onOpenSettings && (
           <button
             type="button"
@@ -163,67 +173,52 @@ export const Lobby = ({
     );
   };
 
-  const keyActions = (
-    <div className="flex flex-col gap-3">
-      <div className="rounded-md border border-emerald-800/60 bg-emerald-950/40 p-4 text-sm text-emerald-100">
-        <div className="mb-2 flex items-center gap-2">
-          <UserGroupIcon className="h-5 w-5" aria-hidden="true" />
-          <span className="font-semibold">{t('lobby.summaryHeading')}</span>
-        </div>
-        <p className="text-emerald-200">
-          {t('lobby.readySummary', { ready: readyCount, total: totalCount })}
-        </p>
-        <p className="text-emerald-300">{readinessLine}</p>
-        <p className="text-xs text-emerald-400/80">
-          {botEnabled ? t('lobby.botEnabled') : t('lobby.botDisabled')}
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {renderReadyButton()}
-          {renderHostControls()}
-        </div>
-      </div>
-
-      {isSpectator ? (
-        <div className="rounded-md border border-slate-700/50 bg-slate-900/70 p-3 text-xs text-slate-200">
-          {t('lobby.spectatorNotice')}
-        </div>
-      ) : null}
-
-      {needsMoreReady ? (
-        <div className="flex items-center gap-2 rounded-md border border-amber-700/50 bg-amber-950/30 p-3 text-xs text-amber-200">
-          <ExclamationTriangleIcon className="h-4 w-4" aria-hidden="true" />
-          <span>{t('lobby.readyHint', { count: remainingToStart })}</span>
-        </div>
-      ) : (
-        <div className="rounded-md border border-slate-700/60 bg-slate-900/60 p-3 text-xs text-slate-300">
-          {footerLine}
-        </div>
-      )}
-
-      <div className="grid gap-3 text-xs text-slate-300">
-        <div className="flex items-center gap-2">
-          <LinkIcon className="h-4 w-4" aria-hidden="true" />
-          <span>{t('lobby.quickActions.shareLink')}</span>
-        </div>
-        <div className="flex items-center gap-2 text-slate-400">
-          <QuestionMarkCircleIcon className="h-4 w-4" aria-hidden="true" />
-          <span>{t('lobby.quickActions.walkthrough')}</span>
-        </div>
-      </div>
-    </div>
-  );
-
   return (
-    <Card
-      data-testid="lobby-screen"
-      title={t('lobby.title', { code: roomCode })}
-    >
-      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-        <div>
-          <ul className="space-y-3">
+    <div data-testid="lobby-screen" className="space-y-6">
+      <section className="rounded-2xl border border-slate-800/70 bg-slate-950/50 p-6 text-slate-100 shadow-inner shadow-slate-950/30">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-2">
+            <h2 className="text-2xl font-semibold lg:text-3xl">
+              {t('lobby.title', { code: roomCode })}
+            </h2>
+            <p className="text-sm text-slate-300">{readinessLine}</p>
+            <p className="text-xs text-slate-500">
+              {t('lobby.hostBadge')}: {hostName}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center rounded-full border border-emerald-500/40 bg-emerald-500/10 px-4 py-1 text-xs font-semibold uppercase tracking-wide text-emerald-200">
+              {readyProgressText}
+            </span>
+            <span className="text-xs text-slate-400">
+              {botEnabled ? t('lobby.botEnabled') : t('lobby.botDisabled')}
+            </span>
+          </div>
+        </div>
+        {needsMoreReady ? (
+          <div className="mt-4 flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+            <ExclamationTriangleIcon className="h-5 w-5" aria-hidden="true" />
+            <span>{t('lobby.readyHint', { count: remainingToStart })}</span>
+          </div>
+        ) : (
+          <p className="mt-4 text-sm text-slate-300">{footerLine}</p>
+        )}
+      </section>
+
+      <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
+        <Card className="border border-slate-800/70 bg-slate-900/60 p-6 text-slate-100 shadow-inner shadow-slate-950/30">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-slate-300">
+              <UserGroupIcon className="h-5 w-5" aria-hidden="true" />
+              <h3 className="text-sm font-semibold uppercase tracking-wide">
+                {t('lobby.playersHeading')}
+              </h3>
+            </div>
+            <span className="text-xs text-slate-400">{readyProgressText}</span>
+          </div>
+          <ul className="mt-4 space-y-3">
             {players.map((player) => {
-              const displayName =
-                player.displayName || t('rooms.labels.noData');
+              const displayName = player.displayName || t('rooms.labels.noData');
               const initials =
                 displayName
                   .split(' ')
@@ -233,72 +228,81 @@ export const Lobby = ({
                   .slice(0, 2)
                   .toUpperCase() || '?';
               const isActive = player.status !== 'LEFT';
-              let statusClass = 'text-slate-500';
+              let statusClass = 'text-slate-400';
               let statusLabel = t('lobby.playerWaiting');
 
               if (!isActive) {
-                statusClass = 'text-rose-400';
+                statusClass = 'text-rose-300';
                 statusLabel = t('lobby.playerLeft');
               } else if (player.status === 'DISCONNECTED') {
-                statusClass = 'text-amber-400';
+                statusClass = 'text-amber-300';
                 statusLabel = t('lobby.playerDisconnected');
               } else if (player.isReady) {
-                statusClass = 'text-emerald-400';
+                statusClass = 'text-emerald-300';
                 statusLabel = t('lobby.playerReady');
               }
 
               return (
                 <li
                   key={player.id}
-                  className="flex items-center justify-between gap-3 rounded-md border border-white/5 bg-slate-900/60 p-3 text-sm"
+                  className="rounded-xl border border-slate-800/60 bg-slate-900/70 p-4 shadow-sm shadow-slate-950/20"
                 >
-                  <div className="flex items-center gap-3">
-                    {player.avatarUrl ? (
-                      <Image
-                        src={player.avatarUrl}
-                        alt={displayName}
-                        width={40}
-                        height={40}
-                        className="h-10 w-10 rounded-full border border-white/5 object-cover"
-                        referrerPolicy="no-referrer"
-                      />
-                    ) : (
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-800 text-xs font-semibold uppercase text-slate-200">
-                        {initials}
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                      {player.avatarUrl ? (
+                        <Image
+                          src={player.avatarUrl}
+                          alt={displayName}
+                          width={44}
+                          height={44}
+                          className="h-11 w-11 rounded-full border border-slate-700/60 object-cover"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-800 text-xs font-semibold uppercase text-slate-200">
+                          {initials}
+                        </div>
+                      )}
+                      <div className="flex flex-col gap-1">
+                        <span className="font-semibold text-slate-50">
+                          {displayName}
+                        </span>
+                        {player.nickname ? (
+                          <span className="text-xs text-slate-400">
+                            @{player.nickname}
+                          </span>
+                        ) : null}
+                        <div className="flex flex-wrap gap-2 text-[11px] uppercase tracking-wide text-slate-400">
+                          {player.isHost ? (
+                            <span className="rounded-full border border-indigo-500/40 bg-indigo-500/10 px-2 py-0.5 text-indigo-100">
+                              {t('lobby.hostBadge')}
+                            </span>
+                          ) : null}
+                          {player.isReady && isActive ? (
+                            <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-emerald-200">
+                              {t('lobby.playerReady')}
+                            </span>
+                          ) : null}
+                        </div>
                       </div>
-                    )}
-                    <div className="flex flex-col">
-                      <span className="font-medium text-slate-100">
-                        {displayName}
-                      </span>
-                      {player.nickname ? (
-                        <span className="text-xs text-slate-500">
-                          @{player.nickname}
-                        </span>
-                      ) : null}
-                      {player.isHost ? (
-                        <span className="text-xs uppercase text-secondary">
-                          {t('lobby.hostBadge')}
-                        </span>
-                      ) : null}
                     </div>
+                    <span className={`text-xs font-semibold uppercase tracking-wide ${statusClass}`}>
+                      {statusLabel}
+                    </span>
                   </div>
-                  <span className={`text-xs uppercase ${statusClass}`}>
-                    {statusLabel}
-                  </span>
                 </li>
               );
             })}
           </ul>
+
           {spectators.length > 0 ? (
-            <div className="mt-6">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+            <div className="mt-6 border-t border-slate-800/60 pt-4">
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
                 {t('lobby.spectatorsHeading', { count: spectators.length })}
-              </h3>
-              <ul className="mt-2 space-y-2">
+              </h4>
+              <ul className="mt-3 space-y-2">
                 {spectators.map((spectator) => {
-                  const displayName =
-                    spectator.displayName || t('rooms.labels.noData');
+                  const displayName = spectator.displayName || t('rooms.labels.noData');
                   const initials =
                     displayName
                       .split(' ')
@@ -311,20 +315,20 @@ export const Lobby = ({
                   return (
                     <li
                       key={spectator.id}
-                      className="flex items-center justify-between gap-3 rounded-md border border-white/5 bg-slate-900/40 p-2 text-xs text-slate-300"
+                      className="flex items-center justify-between gap-3 rounded-lg border border-slate-800/60 bg-slate-900/60 p-3 text-xs text-slate-300"
                     >
                       <div className="flex items-center gap-3">
                         {spectator.avatarUrl ? (
                           <Image
                             src={spectator.avatarUrl}
                             alt={displayName}
-                            width={32}
-                            height={32}
-                            className="h-8 w-8 rounded-full border border-white/5 object-cover"
+                            width={36}
+                            height={36}
+                            className="h-9 w-9 rounded-full border border-slate-700/60 object-cover"
                             referrerPolicy="no-referrer"
                           />
                         ) : (
-                          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-800 text-[11px] font-semibold uppercase text-slate-200">
+                          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-800 text-[11px] font-semibold uppercase text-slate-200">
                             {initials}
                           </div>
                         )}
@@ -348,9 +352,67 @@ export const Lobby = ({
               </ul>
             </div>
           ) : null}
+        </Card>
+
+        <div className="space-y-4">
+          <Card className="border border-slate-800/70 bg-slate-900/60 p-6 text-slate-100 shadow-inner shadow-slate-950/30">
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">
+                  {t('lobby.actionsHeading')}
+                </h3>
+                <p className="mt-1 text-sm text-slate-300">{readinessLine}</p>
+                {isSpectator ? (
+                  <p className="mt-2 text-xs text-slate-400">
+                    {t('lobby.spectatorNotice')}
+                  </p>
+                ) : null}
+              </div>
+              <div>
+                <div className="flex items-center justify-between text-xs text-slate-400">
+                  <span>{readyProgressText}</span>
+                  <span>{readyPercent}%</span>
+                </div>
+                <div
+                  className="mt-2 h-2 rounded-full bg-slate-800/60"
+                  role="progressbar"
+                  aria-valuenow={readyPercent}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <div
+                    className="h-full rounded-full bg-emerald-400 transition-all"
+                    style={{ width: `${readyPercent}%` }}
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {renderReadyButton()}
+                {renderHostControls()}
+              </div>
+              <p className="text-xs text-slate-500">{footerLine}</p>
+            </div>
+          </Card>
+
+          <Card className="border border-slate-800/70 bg-slate-900/60 p-6 text-slate-100 shadow-inner shadow-slate-950/30">
+            <div className="space-y-3">
+              <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">
+                {t('lobby.quickActionsTitle')}
+              </h3>
+              <div className="space-y-2 text-sm text-slate-300">
+                <div className="flex items-center gap-2">
+                  <LinkIcon className="h-5 w-5 text-slate-400" aria-hidden="true" />
+                  <span>{t('lobby.quickActions.shareLink')}</span>
+                </div>
+                <div className="flex items-center gap-2 text-slate-400">
+                  <QuestionMarkCircleIcon className="h-5 w-5" aria-hidden="true" />
+                  <span>{t('lobby.quickActions.walkthrough')}</span>
+                </div>
+              </div>
+            </div>
+          </Card>
         </div>
-        {keyActions}
       </div>
-    </Card>
+    </div>
   );
 };

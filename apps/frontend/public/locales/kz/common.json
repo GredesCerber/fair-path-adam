@@ -206,6 +206,10 @@
     "answerCardTitle": "Сіздің карточкаңыз",
     "noAssignment": "Жеке тапсырма әлі берілмеді.",
     "answerCount": "Жауаптар: {{count}} / {{total}}",
+    "reviewCount": "Бағалар: {{count}} / {{total}}",
+    "awaitingOthers": "Қалған қатысушылар: {{count}}",
+    "everyoneSubmitted": "Барлық жауаптар алынды!",
+    "everyoneRated": "Барлық бағалар жіберілді!",
     "answerPlaceholder": "Жауабыңызды жазыңыз...",
     "answerSubmitted": "Жауап жіберілді",
     "answerSubmit": "Жауапты жіберу",
@@ -231,7 +235,7 @@
     "appealPanel": {
       "title": "Апелляция",
       "stageLabel": "Кезең: {{stage}}",
-      "statusLabel": "Мәртебе: {{status}}",
+      "newRoomName": "AdalAzamat",
       "timerLabel": "Аяқталуына дейін: {{time}}",
       "timerExpired": "Кезең уақыты аяқталды",
       "unknownPlayer": "белгісіз ойыншы",
@@ -345,6 +349,7 @@
         "answerPhase": "Жауаптар",
         "reviewPhase": "Бағалау",
         "resultsPhase": "Нәтижелер",
+        "appealPhase": "Апелляция",
         "finalPhase": "Финал"
       }
     },
@@ -539,6 +544,7 @@
     "readyNeedMore": "Бастау үшін тағы {{count}} ойыншы дайын болуы керек.",
     "readyAllSet": "Барлығы дайын — бастауға болады!",
     "readyPrompt": "Барлығы дайын, хост ойынды бастай алады.",
+    "playersHeading": "Ойыншылар",
     "summaryHeading": "Бөлме күйі",
     "readyHint": "Тағы {{count}} ойыншы керек. Сілтемені бөлісіңіз немесе FairBot қосыңыз.",
     "playerReady": "Дайын",
@@ -550,6 +556,8 @@
     "spectatorNotice": "Сіз көрермен ретінде қосылдыңыз. Ойын барысын бақылап, раунд аяқталғанын күтіңіз.",
     "spectatorsHeading": "Көрермендер: {{count}}",
     "spectatorBadge": "Көрермен",
+    "actionsHeading": "Әрекеттер",
+    "quickActionsTitle": "Жылдам әрекеттер",
     "quickActions": {
       "shareLink": "Бөлме сілтемесін көшіріп, достарыңызға жіберіңіз.",
       "walkthrough": "Көмек керек пе? \"Қалай жұмыс істейді\" бөлігін ашыңыз."

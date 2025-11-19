@@ -717,6 +717,11 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     );
 
     ordered.forEach((player, index) => {
+      if (player.role === 'SPECTATOR' || player.status === 'LEFT') {
+        session.players.delete(player.id);
+        existingIds.delete(player.id);
+        return;
+      }
       const record: GamePlayer = {
         id: player.id,
         userId: player.userId,

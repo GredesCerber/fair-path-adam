@@ -45,13 +45,17 @@ function Try-Run {
 
   try {
     Write-Step $Description
-    $process = Start-Process -FilePath $FilePath -ArgumentList $Arguments -Wait -NoNewWindow -PassThru
-    if ($process.ExitCode -ne 0) {
+    & $FilePath @Arguments
+    $exitCode = $LASTEXITCODE
+    if ($null -eq $exitCode) {
+      $exitCode = 0
+    }
+    if ($exitCode -ne 0) {
       if ($Optional) {
-        Write-Warning "Command $FilePath $Arguments exited with code $($process.ExitCode). Continuing."
+        Write-Warning "Command $FilePath $Arguments exited with code $exitCode. Continuing."
         return $false
       }
-      throw "Command exited with code $($process.ExitCode)"
+      throw "Command exited with code $exitCode"
     }
     return $true
   } catch {

@@ -73,6 +73,7 @@ type ScoreAccumulator = {
   displayName?: string;
   avatarUrl?: string | null;
   totalPoints: number;
+  honestyTotal: number;
   justiceTotal: number;
   responsibilityTotal: number;
   rounds: GameRoundScore[];
@@ -247,6 +248,7 @@ async function defaultCardProvider({
       }))
       .filter((item) => Boolean(item.title) && Boolean(item.description));
 
+    const honesty = resolveCardValue(card.impactHonesty ?? 3, 3);
     const justice = resolveCardValue(card.impactFairness ?? 3, 3);
     const responsibility = resolveCardValue(card.impactResponsibility ?? 3, 3);
 
@@ -254,6 +256,7 @@ async function defaultCardProvider({
       id: card.id,
       title: translation.title,
       description: translation.body,
+      honesty,
       justice,
       responsibility,
       category: card.category ?? undefined,
@@ -495,6 +498,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     payload: {
       reviewerId: string;
       answerId: string;
+      honesty: number;
       justice: number;
       responsibility: number;
     },
@@ -522,6 +526,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     const targetCard =
       round.assignments.find((item) => item.card.id === assignment.cardId)
         ?.card ?? null;
+    const maxHonesty = targetCard?.honesty ?? 1;
     const maxJustice = targetCard?.justice ?? 1;
     const maxResponsibility = targetCard?.responsibility ?? 1;
 
@@ -531,6 +536,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         rating.answerId === payload.answerId,
     );
     if (existing) {
+      existing.honesty = clampRating(payload.honesty, maxHonesty);
       existing.justice = clampRating(payload.justice, maxJustice);
       existing.responsibility = clampRating(
         payload.responsibility,
@@ -545,6 +551,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         roundNumber: round.roundNumber,
         answerId: payload.answerId,
         reviewerId: payload.reviewerId,
+        honesty: clampRating(payload.honesty, maxHonesty),
         justice: clampRating(payload.justice, maxJustice),
         responsibility: clampRating(
           payload.responsibility,
@@ -606,10 +613,12 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     const targetCard = answer
       ? round.assignments.find((item) => item.card.id === answer.cardId)?.card ?? null
       : null;
+    const maxHonesty = targetCard?.honesty ?? 1;
     const maxJustice = targetCard?.justice ?? 1;
     const maxResponsibility = targetCard?.responsibility ?? 1;
 
     const now = this.now();
+    rating.honesty = clampRating(payload.honesty, maxHonesty);
     rating.justice = clampRating(payload.justice, maxJustice);
     rating.responsibility = clampRating(
       payload.responsibility,
@@ -963,6 +972,9 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         (rating) => rating.answerId === answer?.id,
       );
 
+      const averageHonesty = ratings.length
+        ? ratings.reduce((sum, item) => sum + item.honesty, 0) / ratings.length
+        : 0;
       const averageJustice = ratings.length
         ? ratings.reduce((sum, item) => sum + item.justice, 0) / ratings.length
         : 0;
@@ -971,19 +983,23 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
           ratings.length
         : 0;
 
+      const honestyScore = averageHonesty * assignment.card.honesty;
       const justiceScore = averageJustice * assignment.card.justice;
       const responsibilityScore =
         averageResponsibility * assignment.card.responsibility;
-      const totalPoints = justiceScore + responsibilityScore;
+      const totalPoints = honestyScore + justiceScore + responsibilityScore;
 
       scoreByPlayer.set(assignment.playerId, {
         roundNumber: round.roundNumber,
         playerId: assignment.playerId,
         cardId: assignment.card.id,
+        cardHonesty: assignment.card.honesty,
         cardJustice: assignment.card.justice,
         cardResponsibility: assignment.card.responsibility,
+        averageHonesty,
         averageJustice,
         averageResponsibility,
+        honestyScore,
         justiceScore,
         responsibilityScore,
         totalPoints,
@@ -1014,6 +1030,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         displayName: player.displayName,
         avatarUrl: player.avatarUrl ?? null,
         totalPoints: 0,
+        honestyTotal: 0,
         justiceTotal: 0,
         responsibilityTotal: 0,
         rounds: [],
@@ -1027,6 +1044,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
           continue;
         }
         accumulator.totalPoints += score.totalPoints;
+        accumulator.honestyTotal += score.honestyScore;
         accumulator.justiceTotal += score.justiceScore;
         accumulator.responsibilityTotal += score.responsibilityScore;
         accumulator.rounds = [
@@ -1444,7 +1462,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
   private generateBotRatingValues(
     round: RoundInternal,
     assignment: RoundReviewAssignmentInternal,
-  ): { justice: number; responsibility: number } {
+  ): { honesty: number; justice: number; responsibility: number } {
     const answer =
       round.answers.find((item) => item.id === assignment.answerId) ?? null;
     const targetCard = answer
@@ -1452,8 +1470,10 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
           ?.card ?? null
       : null;
 
+    const maxHonesty = targetCard?.honesty ?? 1;
     const maxJustice = targetCard?.justice ?? 1;
     const maxResponsibility = targetCard?.responsibility ?? 1;
+    const baseHonesty = maxHonesty * 0.6;
     const baseJustice = maxJustice * 0.6;
     const baseResponsibility = maxResponsibility * 0.6;
     const isSelfReview = answer?.playerId === assignment.reviewerId;
@@ -1466,6 +1486,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
 
     if (isSelfReview) {
       return {
+        honesty: applyVariation(maxHonesty * 0.5, maxHonesty, 0.1),
         justice: applyVariation(maxJustice * 0.5, maxJustice, 0.1),
         responsibility: applyVariation(
           maxResponsibility * 0.5,
@@ -1476,6 +1497,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     }
 
     return {
+      honesty: applyVariation(baseHonesty, maxHonesty),
       justice: applyVariation(baseJustice, maxJustice),
       responsibility: applyVariation(
         baseResponsibility,
@@ -1569,6 +1591,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         roundNumber: round.roundNumber,
         answerId: assignment.answerId,
         reviewerId: assignment.reviewerId,
+        honesty: values.honesty,
         justice: values.justice,
         responsibility: values.responsibility,
         submittedAt: toIso(now),
@@ -1676,6 +1699,9 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     return [...session.scoreboard.values()].sort((a, b) => {
       if (b.totalPoints !== a.totalPoints) {
         return b.totalPoints - a.totalPoints;
+      }
+      if (b.honestyTotal !== a.honestyTotal) {
+        return b.honestyTotal - a.honestyTotal;
       }
       if (b.justiceTotal !== a.justiceTotal) {
         return b.justiceTotal - a.justiceTotal;

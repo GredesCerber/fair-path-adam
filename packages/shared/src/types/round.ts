@@ -52,6 +52,7 @@ export interface RoundAppeal {
   votes: RoundAppealVote[];
   voteSummary?: Record<RoundAppealVoteChoice, number>;
   revision?: RoundAppealRevision | null;
+  finalHonesty?: number | null;
   finalJustice?: number | null;
   finalResponsibility?: number | null;
 }
@@ -97,6 +98,7 @@ export interface RoundAppealResolvePayload {
   appealId: string;
   playerId: string;
   status: Exclude<RoundAppealStatus, 'PENDING'>;
+  finalHonesty?: number;
   finalJustice?: number;
   finalResponsibility?: number;
   finalScore?: number | null;

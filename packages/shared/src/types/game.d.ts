@@ -68,6 +68,7 @@ export interface GameVirtueCard {
   id: string;
   title: string;
   description: string;
+  honesty: number;
   justice: number;
   responsibility: number;
   category?: string;
@@ -101,6 +102,7 @@ export interface GameRoundRating {
   roundNumber: number;
   answerId: string;
   reviewerId: string;
+  honesty: number;
   justice: number;
   responsibility: number;
   submittedAt: string;
@@ -112,10 +114,13 @@ export interface GameRoundScore {
   roundNumber: number;
   playerId: string;
   cardId: string;
+  cardHonesty: number;
   cardJustice: number;
   cardResponsibility: number;
+  averageHonesty: number;
   averageJustice: number;
   averageResponsibility: number;
+  honestyScore: number;
   justiceScore: number;
   responsibilityScore: number;
   totalPoints: number;
@@ -145,11 +150,13 @@ export interface GameScoreboardEntry {
   displayName?: string;
   avatarUrl?: string | null;
   totalPoints: number;
+  honestyTotal: number;
   justiceTotal: number;
   responsibilityTotal: number;
   rounds: GameRoundScore[];
 }
 export type GamePlayerTitleType =
+  | 'most-honest'
   | 'most-just'
   | 'most-responsible'
   | 'best-answer';
@@ -202,6 +209,7 @@ export interface GameRatingAppealPayload {
   roomId: string;
   roundNumber: number;
   ratingId: string;
+  honesty: number;
   justice: number;
   responsibility: number;
   updatedBy: string;
@@ -231,6 +239,7 @@ export interface GameSubmitRatingCommand {
   roomId: string;
   reviewerId: string;
   answerId: string;
+  honesty: number;
   justice: number;
   responsibility: number;
 }

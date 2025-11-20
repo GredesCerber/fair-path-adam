@@ -19,15 +19,21 @@
 
 **Существующая модель Card содержит:**
 
-- `title` — заголовок карточки
-- `body` — описание ситуации
-- `locale` — язык карточки (ru, kz)
+- `key` — строковый идентификатор карточки
 - `category` — категория (HONESTY, FAIRNESS, RESPONSIBILITY)
 - `difficulty` — уровень сложности (1-5)
 - `tags` — теги для категоризации
 - `impactHonesty/Fairness/Responsibility` — влияние на различные ценности
 - `payload` — дополнительные данные (guidance, followUpQuestions)
 - `imageUrl` — URL фотографии карточки (НОВОЕ)
+- `translations` — связь с локализованным текстом
+
+**Модель CardTranslation содержит:**
+
+- `cardId` — ссылка на карточку
+- `locale` — язык перевода (ru, kz)
+- `title` — заголовок
+- `body` — описание ситуации
 
 ### 2. Backend API
 
@@ -97,7 +103,7 @@
 
 ### 6. Документация
 
-**Создан файл `docs/CARD_MANAGER.md`:**
+**Создан файл `docs/gameplay/card_manager.md`:**
 
 - Обзор функционала
 - Структура API
@@ -106,6 +112,12 @@
 - Примеры работы с seed данными
 - Безопасность
 - Планы развития
+
+**Создан модуль `prisma/data/cards/index.ts`:**
+
+- Консолидирует seed-набор карточек в TypeScript
+- Каждая запись содержит ru/kz переводы, impact и payload
+- Используется `prisma/seed.ts` для upsert и синхронизации базы
 
 **Обновлен `docs/next_steps.md`:**
 
@@ -169,12 +181,21 @@ curl -X POST http://localhost:4000/api/cards \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer <token>" \
   -d '{
-    "title": "Test Card",
-    "body": "Test situation",
-    "locale": "ru",
+    "key": "honesty-test-card",
     "category": "HONESTY",
     "difficulty": 1,
-    "imageUrl": "https://example.com/image.jpg"
+    "tags": "school,teamwork",
+    "impactHonesty": 3,
+    "impactFairness": 1,
+    "impactResponsibility": 1,
+    "imageUrl": "https://example.com/image.jpg",
+    "payload": {
+      "guidance": "Рассказать честно и предложить решение"
+    },
+    "translations": [
+      { "locale": "ru", "title": "Тестовая карточка", "body": "Описание ситуации на русском" },
+      { "locale": "kz", "title": "Сынақ картасы", "body": "Ситуация сипаттамасы қазақша" }
+    ]
   }'
 ```
 
@@ -192,7 +213,8 @@ curl -X POST http://localhost:4000/api/cards \
 **Созданные:**
 
 - `apps/frontend/pages/admin/cards.tsx` — UI менеджера карточек
-- `docs/CARD_MANAGER.md` — документация
+- `docs/gameplay/card_manager.md` — документация
+- `prisma/data/cards/index.ts` — исходные данные карточек для сидера
 
 **Изменённые:**
 

@@ -26,6 +26,9 @@
   - 25.11: `GameFlowView` полностью переведён на модульные стадии; новый контроллер использует `RoomExperience` и общий таймлайн без дублирования JSX.
   - 26.11: В работе аудит `GameFlowView` и связанных компонентов — провести финализацию раскладки `components/game-flow/*`, сформировать план переезда `RoomCreateForm`, `RoomOverview`, `GameView` в доменные каталоги (legacy/lobby/shared) перед включением `ROOM_UI_V2` по умолчанию.
   - 26.11: Исправлены артефакты кодировки в `GameFlowView`, добавлен barrel `components/game-flow/index.ts` и вынесен контроллер стадий `useStageController`; `GameFlowView` теперь собирает пропсы стадий через мемоизированный конфиг, апелляционная панель переиспользует те же данные.
+- [DONE] Реструктурировать сиды карточек и документацию Card Manager
+  - Ответственный: GitHub Copilot
+  - 27.11: Вынос набора карточек в `prisma/data/cards/index.ts` завершён, `prisma/seed.ts` переподключён к модулю. Обновили документацию (`docs/gameplay/card_manager*.md`, `docs/architecture/rooms_and_rounds.md`) и дополнили `docs/gameplay/card_library.md`.
   - 19.11: Диагностируем задержку таймера после отправки ответа — spectators попадают в assignments, из-за чего `ANSWER_FAST_FORWARD_MS` не срабатывает; планируем фильтровать их в `GameManager.syncPlayers`.
   - 19.11: Guidance карточек скрыт для игроков (`AnswerStage` показывает подсказки только хосту), чтобы автоответ бота использовал сценарий, а участники не видели готовых решений.
 - [DONE] Комплексный end-to-end редизайн опыта FairPathAdam
@@ -327,7 +330,7 @@
   - 05.11: Убрали `apps/frontend/components/Chat.tsx`, сокетное событие `chat:message` больше не вызывает TypeScript-ошибки.
 - [DONE] Восстановить сидер БД
   - Ответственный: GitHub Copilot
-  - 05.11: Добавлен `prisma/seed.ts`, данные берутся из `prisma/data/cards.seed.json`, сидер создаёт/обновляет карточки и переводы.
+  - 05.11: Добавлен `prisma/seed.ts`, данные тогда брались из `prisma/data/cards.seed.json`, сидер создаёт/обновляет карточки и переводы (с 27.11 набор хранится в `prisma/data/cards/index.ts`).
   - 13.11: Сидер обновлён — данные описаны в TypeScript, карточки синхронизируются через upsert, лишние записи в БД удаляются, набор расширен до 23 сценариев.
 - [IN-PROGRESS] Привести `packages/game-engine` тесты в рабочее состояние
   - Ответственный: GitHub Copilot

@@ -13,6 +13,7 @@ The Card Manager is an administrative interface for creating and managing game s
 - [**card_manager.md**](card_manager.md) - Complete card manager documentation
 - [**card_manager_summary.md**](card_manager_summary.md) - Quick reference and summary
 - [**card_manager_ui.md**](card_manager_ui.md) - UI specifications and user guide
+- [**card_library.md**](card_library.md) - Dataset reference and schema notes
 
 ## Overview
 

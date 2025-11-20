@@ -19,12 +19,10 @@
 #### Модель данных Card
 
 ```typescript
-{
+type Card = {
   id: string; // Уникальный идентификатор
-  title: string; // Заголовок карточки
-  body: string; // Описание ситуации
-  locale: string; // Локаль (ru, kz)
-  category: string; // Категория (HONESTY, FAIRNESS, RESPONSIBILITY)
+  key: string; // Строковый ключ, используется в сидере и матчится с плагинами
+  category: 'HONESTY' | 'FAIRNESS' | 'RESPONSIBILITY';
   difficulty: number; // Уровень сложности (1-5)
   tags: string; // Теги через запятую
   pluginKey: string | null; // Ключ плагина (опционально)
@@ -32,9 +30,21 @@
   impactFairness: number; // Влияние на справедливость (0-10)
   impactResponsibility: number; // Влияние на ответственность (0-10)
   imageUrl: string | null; // URL изображения карточки
-  payload: object; // Дополнительные данные (guidance, followUpQuestions)
-  createdAt: string; // Дата создания
-}
+  payload: Record<string, unknown>; // Дополнительные данные (guidance, followUpQuestions)
+  createdAt: string;
+  updatedAt: string;
+  translations: CardTranslation[]; // Локализованный контент
+};
+
+type CardTranslation = {
+  id: string;
+  cardId: string;
+  locale: 'ru' | 'kz';
+  title: string;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+};
 ```
 
 ### Frontend UI
@@ -78,30 +88,32 @@
 
 #### Добавление новых карточек через seed
 
-Карточки можно добавлять через файл `prisma/data/cards.seed.json`:
+Набор карточек описан в TypeScript-модуле `prisma/data/cards/index.ts`. Каждая запись удовлетворяет типу `SeedCard` и содержит оба перевода:
 
-```json
-{
-  "title": "Название карточки",
-  "prompt": "Описание ситуации",
-  "category": "HONESTY",
-  "locale": "ru",
-  "difficulty": 2,
-  "tags": ["школа", "команда"],
-  "imageUrl": "https://example.com/image.jpg",
-  "impact": {
-    "honesty": 3,
-    "fairness": 1,
-    "responsibility": 2
-  },
-  "payload": {
-    "guidance": "Рекомендации для решения",
-    "followUpQuestions": ["Вопрос 1?", "Вопрос 2?"]
+```ts
+export const cards: SeedCard[] = [
+  {
+    key: 'honesty-honest-confession',
+    category: 'HONESTY',
+    difficulty: 1,
+    tags: ['school', 'teamwork'],
+    impact: { honesty: 3, fairness: 1, responsibility: 1 },
+    payload: {
+      guidance: 'Рассказать сразу, предложить план восстановления и спросить, чем помочь.',
+      followUpQuestions: [
+        'Что будет, если скрыть правду?',
+        'Как поддержать команду после признания?'
+      ]
+    },
+    translations: [
+      { locale: 'ru', title: 'Честное признание', body: '...' },
+      { locale: 'kz', title: 'Шынайы мойындау', body: '...' }
+    ]
   }
-}
+];
 ```
 
-Затем выполните:
+После редактирования файла выполните:
 
 ```bash
 pnpm db:seed
@@ -142,7 +154,7 @@ prisma/
 ├── schema.prisma               # Схема БД с моделью Card
 ├── seed.ts                     # Скрипт для заполнения тестовыми данными
 └── data/
-    └── cards.seed.json         # Исходные данные карточек
+  └── cards/index.ts          # Исходный набор карточек для сидера
 ```
 
 ## Категории карточек

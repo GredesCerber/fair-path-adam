@@ -583,6 +583,7 @@ export function GameFlowView({
       return onAdvanceAppealStage({
         appealId: input.appealId,
         roundNumber: input.roundNumber,
+        targetStage: input.targetStage,
         deadlineSeconds: input.deadlineSeconds,
       });
     },

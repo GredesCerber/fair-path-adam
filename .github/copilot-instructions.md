@@ -2,37 +2,40 @@
 
 ## Architecture & Responsibilities
 
-- Monorepo managed by Turborepo + `pnpm`; apps live under `apps/*`, shared packages under `packages/*`, plugins under `packages/plugins/*` (see `pnpm-workspace.yaml`).
-- Backend (`apps/backend`) is Express + Socket.IO. REST routes in `src/routes`, socket handlers in `src/socket`, Prisma access via `src/services/*`. Room + round orchestration relies on `roundSessionService.ts` and emits events typed in `packages/shared/src/types/socket.ts`.
-- Frontend (`apps/frontend`) is Next.js 14 with Tailwind and `next-i18next`. Realtime state comes from hooks in `apps/frontend/lib` (`useRoomState`, `useGameSession`, `useRoundState`) which consume the shared socket contract.
-- Core game logic resides in `packages/game-engine`; keep plugins in sync with `GameEnginePlugin` definitions. Shared DTOs/types live in `packages/shared/src/types` — extend them here before touching frontend/backend.
+- Turborepo + `pnpm` monorepo. Runtime apps live under `apps/*`; cross-cutting packages sit in `packages/*`; gameplay plugins nest in `packages/plugins/*` (`pnpm-workspace.yaml` is the index).
+- Backend (`apps/backend`) is Express + Socket.IO. REST under `src/routes`, socket lifecycle in `src/socket`, and every long-lived action funnels through services in `src/services`. Round orchestration and persistence happen in `roundSessionService.ts` and `roomService.ts`, using types from `packages/shared/src/types`.
+- Frontend (`apps/frontend`) is Next.js 14 with Tailwind + `next-i18next`. Live state flows through socket-powered hooks in `apps/frontend/lib` (`useRoomState`, `useGameSession`, `useRoundState`, `useGameFlow`). UI for the new flow sits in `components/game-flow/*`, orchestrated by `GameFlowView`.
+- Core rules stay in `packages/game-engine`; when game mechanics change, update engine + shared DTOs first, then mirror into backend/ frontend. Plugins must implement `GameEnginePlugin` from `packages/game-engine/src`.
 
 ## Critical Workflows
 
-- Install once with `pnpm install`. Use workspace scripts (`pnpm dev:backend`, `pnpm dev:frontend`, `pnpm dev:all`) rather than raw `next dev` / `ts-node`. Ports default to 3000 (frontend) and 4000 (backend).
-- Prisma: schema in `prisma/schema.prisma`. After schema changes run `pnpm -w prisma db push`; reseed via `pnpm db:seed` (idempotent `upsert` pattern in `prisma/seed.ts`).
-- Tests: run `pnpm lint`, `pnpm test`, engine tests with `pnpm --filter game-engine test`, Playwright specs in `tests/e2e` when enabled.
+- Install with `pnpm install`. Use workspace scripts (`pnpm dev:backend`, `pnpm dev:frontend`, `pnpm dev:all`) so Turbo builds shared packages before apps. Default ports: 3000 (Next) / 4000 (API/socket).
+- Database: schema in `prisma/schema.prisma`. After edits run `pnpm -w prisma db push`; reseed with `pnpm db:seed` (seed uses upsert patterns in `prisma/seed.ts`).
+- Tests: `pnpm lint`, `pnpm test` for app suites, `pnpm --filter game-engine test` for engine logic, Playwright specs in `tests/e2e` (disabled by default).
+- Cleanup service (`apps/backend/src/services/roomCleanupService.ts`) auto-purges idle bot-only rooms; human players marked `ACTIVE`/`DISCONNECTED` block deletion, so keep disconnect handling in sync with `roomService.leaveRoom`.
 
-## Coding Conventions
+## Conventions & Patterns
 
-- File naming: underscores for files, hyphenated directories (`docs/next_steps.md` has the rule). TypeScript only; strict configs in `tsconfig.base.json`.
-- Localization: every UI copy change must update both `apps/frontend/public/locales/ru/common.json` and `.../kz/common.json`. Components rely on the same keys (`useTranslation('common')`).
-- Shared socket payloads/types belong in `packages/shared`; keep frontend hooks, backend handlers, and Prisma models aligned.
-- When touching Lobby/Game UI, reuse existing socket hooks instead of duplicating fetch logic. Event UI is coordinated through `EventModal`, `Lobby`, `RoomOverview`, and must respect round/game status flags supplied by the hooks.
-
-## AI Agent Workflow
-
-- Log new or in-progress work in `docs/next_steps.md` before editing, and mark complete when done.
-- Prefer structured edits with `apply_patch`. Never revert user-authored changes unless explicitly requested.
-- When running commands, craft PowerShell-compatible invocations (`pnpm ...`). Mention follow-up tests if you cannot execute them.
+- Names: files use snake_case, directories use kebab-case (see `docs/next_steps.md`). Strict TypeScript; base config lives in `tsconfig.base.json`.
+- Localization parity is mandatory. Any UI string belongs in both `apps/frontend/public/locales/ru/common.json` and `.../kz/common.json`; components read them via `useTranslation('common')`.
+- Socket contracts originate in `packages/shared/src/types/socket.ts`. Update the shared payload before touching backend handlers (`apps/backend/src/socket`) or frontend hooks.
+- Game flow UI is modular: stages live in `components/game-flow/{AnswerStage,ReviewStage,ResultsStage,...}`. Pass shared props from `GameFlowView` instead of branching inside a stage.
+- Room creation/config always flows through shared helpers: `RoomCreateForm` (frontend) posts config, `roomService` hashes passwords and persists settings. Keep password/privacy rules aligned.
 
 ## Integration Notes
 
-- Env vars: frontend expects `NEXT_PUBLIC_BACKEND_URL`; backend reads Prisma connection from `.env` (see `apps/backend/src/config/env.ts`).
-- Socket flows: `packages/shared/src/types/socket.ts` defines event names and payloads — consult this before adding handlers to avoid drift.
-- Plugins: sample plugin under `packages/plugins/example-plugin`; use it as reference for wiring additional game logic.
+- Env vars: frontend needs `NEXT_PUBLIC_BACKEND_URL`; backend reads DB connection + cleanup toggles from `.env` (`apps/backend/src/config/env.ts`).
+- Socket identity uses `apps/frontend/lib/socket.ts` (`syncSocketUserId`, `syncSocketAuthToken`). Reuse these helpers instead of rolling custom clients.
+- Plugins reference implementation in `packages/plugins/example-plugin`; mirror its structure for new gameplay modules.
+
+## AI Agent Workflow
+
+- Record work-in-progress in `docs/next_steps.md` (log before editing, mark when done).
+- Prefer `apply_patch` for edits; never roll back user edits unless explicitly asked.
+- Commands should be PowerShell-ready (`pnpm ...`). If you skip a test/build, call it out and suggest the follow-up command.
 
 ## Known Hotspots
 
-- Round/game orchestration is evolving. Before adding new phases or timers, coordinate changes across `roundSessionService`, shared types, and frontend hooks.
-- Ports 3000/4000 are commonly left occupied during dev; stop prior runs before launching `pnpm dev:all`.
+- Round/appeal handling is mid-refactor. Coordinate changes across `roundSessionService`, `useGameFlow`, and shared types before extending stages or timers.
+- Scoreboard data may omit virtue totals; guard UI reads (see `components/game-flow/ScoreboardTable.tsx`).
+- Ports 3000/4000 frequently collide with stale dev servers—stop old processes before running `pnpm dev:all`.

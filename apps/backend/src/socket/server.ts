@@ -1073,6 +1073,8 @@ export function registerSocketServer(server: http.Server) {
             (rating) => rating.id === update.appeal.ratingId,
           );
 
+          const honestyValue =
+            update.appeal.finalHonesty ?? targetRating?.honesty ?? null;
           const justiceValue =
             update.appeal.finalJustice ?? targetRating?.justice ?? null;
           const responsibilityValue =
@@ -1081,6 +1083,7 @@ export function registerSocketServer(server: http.Server) {
             null;
 
           if (
+            honestyValue !== null &&
             justiceValue !== null &&
             responsibilityValue !== null
           ) {
@@ -1088,6 +1091,7 @@ export function registerSocketServer(server: http.Server) {
               roomId: payload.roomId,
               roundNumber: payload.roundNumber,
               ratingId: update.appeal.ratingId,
+              honesty: honestyValue,
               justice: justiceValue,
               responsibility: responsibilityValue,
               updatedBy: payload.actorId,

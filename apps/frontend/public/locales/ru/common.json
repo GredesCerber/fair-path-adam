@@ -760,6 +760,7 @@
       "advanceToDiscussion": "Начать обсуждение",
       "resolveHeading": "Решение хоста",
       "resolveInputs": {
+        "finalHonesty": "Финальная 🪞",
         "finalJustice": "Финальная ⚖",
         "finalResponsibility": "Финальная 🤝",
         "finalScore": "Финальный балл"
@@ -786,17 +787,42 @@
       "discussionDurationLabel": "Таймер обсуждения (сек)",
       "votingSetupLabel": "Настройте параметры голосования",
       "votingDurationLabel": "Таймер голосования (сек)",
+      "noActiveAppeal": "Активная апелляция пока не выбрана",
       "status": {
         "PENDING": "На рассмотрении",
         "RESOLVED": "Решена",
         "REJECTED": "Отклонена"
       }
     },
+    "appealQueue": {
+      "title": "Очередь апелляций",
+      "activeLabel": "Текущая апелляция",
+      "empty": "Очередь пуста — новые заявки появятся здесь.",
+      "pendingCount": "В ожидании: {{count}}",
+      "itemLabel": "#{{position}} — {{name}}"
+    },
     "appealHistory": {
       "title": "История апелляций",
       "resolvedBy": "Решение принял: {{name}}",
       "reason": "Причина: {{reason}}",
-      "notes": "Комментарий: {{notes}}"
+      "notes": "Комментарий: {{notes}}",
+      "finalHonesty": "Финальная честность: {{value}}",
+      "finalJustice": "Финальная справедливость: {{value}}",
+      "finalResponsibility": "Финальная ответственность: {{value}}",
+      "finalScore": "Финальный балл: {{value}}"
+    },
+    "resultsAppeals": {
+      "column": "Апелляция",
+      "none": "Апелляции нет",
+      "queued": "В очереди",
+      "queuedWithPosition": "#{{position}} в очереди",
+      "inDiscussion": "Обсуждение идёт",
+      "inVoting": "Голосование",
+      "resolved": "Решена",
+      "rejected": "Отклонена",
+      "hostAction": "Начать обсуждение",
+      "hostActionPending": "Запускаем...",
+      "hostHint": "Запустите обсуждение, чтобы перейти к апелляции."
     },
     "columns": {
       "player": "Игрок",

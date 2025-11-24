@@ -1,5 +1,7 @@
 import {
+  useCallback,
   useEffect,
+  useMemo,
   useState,
   type ChangeEvent,
   type ReactNode,
@@ -9,10 +11,16 @@ import type {
   GameRoundScore,
   PlayerState,
   RoundAppealTone,
+  RoundAppeal,
 } from '@fairpath/shared';
 import { Button, Card } from '@fairpath/ui';
 
-import type { ActionStatus, RoundScoreboardLabels, TranslateFn } from '../types';
+import type {
+  ActionStatus,
+  AppealAdvanceInput,
+  RoundScoreboardLabels,
+  TranslateFn,
+} from '../types';
 
 const APPEAL_TONES: RoundAppealTone[] = ['calm', 'diplomatic', 'firm'];
 
@@ -34,6 +42,11 @@ export interface ResultsStageProps {
     input: { tone: RoundAppealTone; reason?: string | null },
   ) => Promise<boolean> | boolean;
   existingAnswer: GameRoundAnswer | null;
+  isHost: boolean;
+  activeAppeal: RoundAppeal | null;
+  appealQueue: RoundAppeal[];
+  appealAdvanceStatus?: ActionStatus;
+  onAdvanceAppealStage?: (input: AppealAdvanceInput) => Promise<boolean> | boolean;
   t: TranslateFn;
 }
 
@@ -53,11 +66,63 @@ export function ResultsStage({
   appealButtonDisabled,
   onAppealSubmit,
   existingAnswer,
+  isHost,
+  activeAppeal,
+  appealQueue,
+  appealAdvanceStatus,
+  onAdvanceAppealStage,
   t,
 }: ResultsStageProps) {
   const [formOpen, setFormOpen] = useState(false);
   const [tone, setTone] = useState<RoundAppealTone>('calm');
   const [reason, setReason] = useState('');
+
+  const advanceStatus = useMemo<ActionStatus>(
+    () => appealAdvanceStatus ?? { isPending: false, error: null },
+    [appealAdvanceStatus],
+  );
+
+  const appealLookup = useMemo(
+    () => {
+      const entries = new Map<
+        string,
+        {
+          appeal: RoundAppeal;
+          isActive: boolean;
+          position: number | null;
+        }
+      >();
+
+      if (activeAppeal) {
+        entries.set(activeAppeal.playerId, {
+          appeal: activeAppeal,
+          isActive: true,
+          position:
+            typeof activeAppeal.queuePosition === 'number'
+              ? activeAppeal.queuePosition
+              : 1,
+        });
+      }
+
+      appealQueue.forEach((item, index) => {
+        const position =
+          typeof item.queuePosition === 'number' ? item.queuePosition : index + 1;
+        const isActive = activeAppeal ? item.id === activeAppeal.id : index === 0;
+        const existing = entries.get(item.playerId);
+
+        if (!existing || (isActive && !existing.isActive)) {
+          entries.set(item.playerId, {
+            appeal: item,
+            isActive,
+            position,
+          });
+        }
+      });
+
+      return entries;
+    },
+    [activeAppeal, appealQueue],
+  );
 
   useEffect(() => {
     setFormOpen(false);
@@ -107,6 +172,21 @@ export function ResultsStage({
       setReason('');
     }
   };
+
+  const handleStartDiscussion = useCallback(
+    (appealId: string) => {
+      if (!onAdvanceAppealStage || advanceStatus.isPending) {
+        return;
+      }
+      void onAdvanceAppealStage({
+        appealId,
+        roundNumber,
+        targetStage: 'DISCUSSION',
+      });
+    },
+    [advanceStatus.isPending, onAdvanceAppealStage, roundNumber],
+  );
+
   return (
     <div className="space-y-4">
       {progressCard}
@@ -128,13 +208,92 @@ export function ResultsStage({
                   <th className="px-3 py-2 text-right">{labels.justice}</th>
                   <th className="px-3 py-2 text-right">{labels.responsibility}</th>
                   <th className="px-3 py-2 text-right">{labels.points}</th>
+                  <th className="px-3 py-2 text-left">{labels.appeal}</th>
                 </tr>
               </thead>
               <tbody>
                 {roundScores.map((score) => {
                   const player = players.find((item) => item.id === score.playerId);
+                  const appealEntry = appealLookup.get(score.playerId);
+                  const highlightActive =
+                    appealEntry?.isActive && appealEntry.appeal.stage !== 'RESOLVED';
+                  const appealCell = (() => {
+                    if (!appealEntry) {
+                      return (
+                        <span className="text-xs text-slate-500">
+                          {t('gameFlow.resultsAppeals.none')}
+                        </span>
+                      );
+                    }
+
+                    const { appeal, isActive, position } = appealEntry;
+
+                    if (appeal.stage === 'PENDING') {
+                      if (isHost && isActive && onAdvanceAppealStage) {
+                        return (
+                          <div className="flex flex-col gap-1">
+                            <Button
+                              variant="secondary"
+                              onClick={() => {
+                                handleStartDiscussion(appeal.id);
+                              }}
+                              disabled={advanceStatus.isPending}
+                            >
+                              {advanceStatus.isPending
+                                ? t('gameFlow.resultsAppeals.hostActionPending')
+                                : t('gameFlow.resultsAppeals.hostAction')}
+                            </Button>
+                            <span className="text-[11px] text-slate-500">
+                              {t('gameFlow.resultsAppeals.hostHint')}
+                            </span>
+                            {advanceStatus.error ? (
+                              <span className="text-[11px] text-rose-300">
+                                {advanceStatus.error}
+                              </span>
+                            ) : null}
+                          </div>
+                        );
+                      }
+
+                      const queuedLabel = position
+                        ? t('gameFlow.resultsAppeals.queuedWithPosition', {
+                            position,
+                          })
+                        : t('gameFlow.resultsAppeals.queued');
+
+                      return (
+                        <span className="text-xs text-amber-300">{queuedLabel}</span>
+                      );
+                    }
+
+                    if (appeal.stage === 'DISCUSSION') {
+                      return (
+                        <span className="text-xs text-sky-300">
+                          {t('gameFlow.resultsAppeals.inDiscussion')}
+                        </span>
+                      );
+                    }
+
+                    if (appeal.stage === 'VOTING') {
+                      return (
+                        <span className="text-xs text-emerald-200">
+                          {t('gameFlow.resultsAppeals.inVoting')}
+                        </span>
+                      );
+                    }
+
+                    const resolvedKey = appeal.status === 'REJECTED' ? 'rejected' : 'resolved';
+                    return (
+                      <span className="text-xs text-slate-400">
+                        {t(`gameFlow.resultsAppeals.${resolvedKey}`)}
+                      </span>
+                    );
+                  })();
                   return (
-                    <tr key={score.playerId} className="border-t border-slate-800/70">
+                    <tr
+                      key={score.playerId}
+                      className={`border-t border-slate-800/70 ${highlightActive ? 'bg-slate-900/60' : ''}`}
+                    >
                       <td className="px-3 py-2">
                         <div className="font-medium text-slate-100">
                           {player?.displayName ?? player?.nickname ?? score.playerId}
@@ -153,6 +312,7 @@ export function ResultsStage({
                       <td className="px-3 py-2 text-right font-semibold text-emerald-300">
                         {score.totalPoints.toFixed(1)}
                       </td>
+                      <td className="px-3 py-2 align-top">{appealCell}</td>
                     </tr>
                   );
                 })}

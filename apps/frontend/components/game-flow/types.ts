@@ -68,4 +68,5 @@ export type RoundScoreboardLabels = {
   justice: string;
   responsibility: string;
   points: string;
+  appeal: string;
 };

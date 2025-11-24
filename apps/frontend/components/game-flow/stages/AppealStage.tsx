@@ -21,9 +21,16 @@ import type {
 } from '../types';
 import { formatCountdown } from '../utils';
 
+const VOTE_CHOICES: ReadonlyArray<RoundAppealVoteChoice> = [
+  'INCREASE',
+  'KEEP',
+  'DECREASE',
+];
+
 export interface AppealStageProps {
   progressCard: ReactNode;
   appeal: RoundAppeal | null;
+  queue: RoundAppeal[];
   history: RoundAppeal[];
   roundNumber: number;
   card: GameVirtueCard | null;
@@ -45,6 +52,7 @@ export interface AppealStageProps {
 export function AppealStage({
   progressCard,
   appeal,
+  queue,
   history,
   roundNumber,
   card,
@@ -62,30 +70,36 @@ export function AppealStage({
   onResolveAppealSession,
   resolveStatus,
 }: AppealStageProps) {
-  if (!appeal) {
-    return <div className="space-y-4">{progressCard}</div>;
-  }
-
   return (
     <div className="space-y-4">
       {progressCard}
-      <AppealPanel
-        appeal={appeal}
-        roundNumber={roundNumber}
-        card={card}
-        answer={answer}
+      {appeal ? (
+        <AppealPanel
+          appeal={appeal}
+          roundNumber={roundNumber}
+          card={card}
+          answer={answer}
+          players={players}
+          selfId={selfId}
+          isHost={isHost}
+          t={t}
+          pendingCount={queue.length}
+          onSubmitAppealComment={onSubmitAppealComment}
+          commentStatus={commentStatus}
+          onSubmitAppealVote={onSubmitAppealVote}
+          voteStatus={voteStatus}
+          onAdvanceAppealStage={onAdvanceAppealStage}
+          advanceStatus={advanceStatus}
+          onResolveAppealSession={onResolveAppealSession}
+          resolveStatus={resolveStatus}
+        />
+      ) : null}
+      <AppealQueueList
+        activeAppeal={appeal}
+        queue={queue}
         players={players}
-        selfId={selfId}
-        isHost={isHost}
         t={t}
-        onSubmitAppealComment={onSubmitAppealComment}
-        commentStatus={commentStatus}
-        onSubmitAppealVote={onSubmitAppealVote}
-        voteStatus={voteStatus}
-        onAdvanceAppealStage={onAdvanceAppealStage}
-        advanceStatus={advanceStatus}
-        onResolveAppealSession={onResolveAppealSession}
-        resolveStatus={resolveStatus}
+        showActiveSummary={!appeal}
       />
       {history.length > 0 ? (
         <AppealHistoryList history={history} players={players} t={t} />
@@ -103,6 +117,7 @@ export interface AppealPanelProps {
   selfId: string | null;
   isHost: boolean;
   t: TranslateFn;
+  pendingCount: number;
   onSubmitAppealComment?: (input: AppealCommentInput) => Promise<boolean>;
   commentStatus: ActionStatus;
   onSubmitAppealVote?: (input: AppealVoteInput) => Promise<boolean>;
@@ -122,6 +137,7 @@ export function AppealPanel({
   selfId,
   isHost,
   t,
+  pendingCount,
   onSubmitAppealComment,
   commentStatus,
   onSubmitAppealVote,
@@ -270,7 +286,7 @@ export function AppealPanel({
     }
   }, [appeal.id, messageDraft, onSubmitAppealComment, roundNumber]);
 
-  const voteChoices: RoundAppealVoteChoice[] = ['INCREASE', 'KEEP', 'DECREASE'];
+  const voteChoices = VOTE_CHOICES;
   const myVote = useMemo(() => {
     if (!selfId) {
       return null;
@@ -304,6 +320,9 @@ export function AppealPanel({
     }));
   }, [appeal.voteSummary, voteChoices]);
 
+  const formatNumberInput = (value: number | null | undefined) =>
+    typeof value === 'number' && Number.isFinite(value) ? value.toFixed(2) : '';
+
   const [discussionDuration, setDiscussionDuration] = useState('180');
   const [votingDuration, setVotingDuration] = useState('120');
   useEffect(() => {
@@ -311,29 +330,42 @@ export function AppealPanel({
     setVotingDuration('120');
   }, [appeal.id]);
 
-  const [finalJusticeInput, setFinalJusticeInput] = useState('');
-  const [finalResponsibilityInput, setFinalResponsibilityInput] = useState('');
+  const [finalHonestyInput, setFinalHonestyInput] = useState(() =>
+    formatNumberInput(appeal.finalHonesty),
+  );
+  const [finalJusticeInput, setFinalJusticeInput] = useState(() =>
+    formatNumberInput(appeal.finalJustice),
+  );
+  const [finalResponsibilityInput, setFinalResponsibilityInput] = useState(() =>
+    formatNumberInput(appeal.finalResponsibility),
+  );
   const [finalScoreInput, setFinalScoreInput] = useState(() =>
-    appeal.proposedScore != null
-      ? String(Number(appeal.proposedScore.toFixed(2)))
-      : appeal.submittedScore != null
-        ? String(Number(appeal.submittedScore.toFixed(2)))
-        : '',
+    formatNumberInput(
+      appeal.resolvedScore ?? appeal.proposedScore ?? appeal.submittedScore ?? null,
+    ),
   );
   const [notes, setNotes] = useState(appeal.resolutionNotes ?? '');
 
   useEffect(() => {
-    setFinalJusticeInput('');
-    setFinalResponsibilityInput('');
+    setFinalHonestyInput(formatNumberInput(appeal.finalHonesty));
+    setFinalJusticeInput(formatNumberInput(appeal.finalJustice));
+    setFinalResponsibilityInput(formatNumberInput(appeal.finalResponsibility));
     setFinalScoreInput(
-      appeal.proposedScore != null
-        ? String(Number(appeal.proposedScore.toFixed(2)))
-        : appeal.submittedScore != null
-          ? String(Number(appeal.submittedScore.toFixed(2)))
-          : '',
+      formatNumberInput(
+        appeal.resolvedScore ?? appeal.proposedScore ?? appeal.submittedScore ?? null,
+      ),
     );
     setNotes(appeal.resolutionNotes ?? '');
-  }, [appeal.id, appeal.proposedScore, appeal.resolutionNotes, appeal.submittedScore]);
+  }, [
+    appeal.finalHonesty,
+    appeal.finalJustice,
+    appeal.finalResponsibility,
+    appeal.id,
+    appeal.proposedScore,
+    appeal.resolutionNotes,
+    appeal.resolvedScore,
+    appeal.submittedScore,
+  ]);
 
   const parseOptional = useCallback((value: string) => {
     const trimmed = value.trim().replace(',', '.');
@@ -391,6 +423,7 @@ export function AppealPanel({
         appealId: appeal.id,
         roundNumber,
         status,
+        finalHonesty: clamp01(parseOptional(finalHonestyInput)),
         finalJustice: clamp01(parseOptional(finalJusticeInput)),
         finalResponsibility: clamp01(parseOptional(finalResponsibilityInput)),
         finalScore: parseOptional(finalScoreInput),
@@ -398,7 +431,17 @@ export function AppealPanel({
       };
       await onResolveAppealSession(payload);
     },
-    [appeal.id, finalJusticeInput, finalResponsibilityInput, finalScoreInput, notes, onResolveAppealSession, parseOptional, roundNumber],
+    [
+      appeal.id,
+      finalHonestyInput,
+      finalJusticeInput,
+      finalResponsibilityInput,
+      finalScoreInput,
+      notes,
+      onResolveAppealSession,
+      parseOptional,
+      roundNumber,
+    ],
   );
 
   return (
@@ -419,6 +462,11 @@ export function AppealPanel({
           <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-500/10 px-3 py-1 text-emerald-200">
             {t('gameFlow.appealPanel.appellant', { name: appellantName })}
           </span>
+          {pendingCount > 0 ? (
+            <span className="rounded-full border border-emerald-400/30 bg-slate-900/70 px-3 py-1 text-[11px] uppercase tracking-wide text-emerald-200">
+              {t('gameFlow.appealQueue.pendingCount', { count: pendingCount })}
+            </span>
+          ) : null}
           {timerLabel ? (
             <span className="text-sm font-medium text-emerald-300">{timerLabel}</span>
           ) : null}
@@ -733,7 +781,22 @@ export function AppealPanel({
                   <p className="text-xs uppercase tracking-wide text-emerald-300">
                     {t('gameFlow.appealPanel.resolveHeading')}
                   </p>
-                  <div className="grid gap-2 sm:grid-cols-3">
+                  <div className="grid gap-2 sm:grid-cols-4">
+                    <label className="flex flex-col gap-1 text-xs text-slate-300">
+                      <span>{t('gameFlow.appealPanel.resolveInputs.finalHonesty')}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        className="rounded-md border border-slate-700 bg-slate-950/80 p-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
+                        value={finalHonestyInput}
+                        onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                          setFinalHonestyInput(event.target.value)
+                        }
+                        disabled={resolveStatus.isPending}
+                      />
+                    </label>
                     <label className="flex flex-col gap-1 text-xs text-slate-300">
                       <span>{t('gameFlow.appealPanel.resolveInputs.finalJustice')}</span>
                       <input
@@ -839,6 +902,111 @@ export function AppealPanel({
   );
 }
 
+export interface AppealQueueListProps {
+  activeAppeal: RoundAppeal | null;
+  queue: RoundAppeal[];
+  players: PlayerState[];
+  t: TranslateFn;
+  showActiveSummary?: boolean;
+}
+
+export function AppealQueueList({
+  activeAppeal,
+  queue,
+  players,
+  t,
+  showActiveSummary = false,
+}: AppealQueueListProps) {
+  const resolvePlayerName = (playerId: string | null | undefined) => {
+    if (!playerId) {
+      return t('gameFlow.appealPanel.unknownPlayer');
+    }
+    const match =
+      players.find((player) => player.id === playerId) ??
+      players.find((player) => player.userId === playerId);
+    if (match) {
+      return match.displayName ?? match.nickname ?? match.id;
+    }
+    return playerId;
+  };
+
+  const pendingCount = queue.length;
+  const stageKeyPrefix = 'gameFlow.appealPanel.stage.';
+
+  return (
+    <Card className="border border-slate-700/60 bg-slate-900/60 text-slate-200">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-semibold">
+          {t('gameFlow.appealQueue.title')}
+        </h3>
+        {pendingCount > 0 ? (
+          <span className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs uppercase tracking-wide text-emerald-200">
+            {t('gameFlow.appealQueue.pendingCount', { count: pendingCount })}
+          </span>
+        ) : null}
+      </div>
+      <div className="mt-3 space-y-2 text-sm">
+        {showActiveSummary ? (
+          activeAppeal ? (
+            <div className="rounded-md border border-emerald-400/30 bg-emerald-500/10 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] uppercase tracking-wide text-emerald-200">
+                <span>{t('gameFlow.appealQueue.activeLabel')}</span>
+                <span>
+                  {t(`${stageKeyPrefix}${activeAppeal.stage}`)}
+                </span>
+              </div>
+              <p className="mt-1 text-slate-100">
+                {resolvePlayerName(activeAppeal.playerId)}
+              </p>
+              {activeAppeal.reason ? (
+                <p className="mt-1 text-xs text-emerald-100/90">
+                  {activeAppeal.reason}
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            <p className="rounded-md border border-slate-800/70 bg-slate-950/70 p-3 text-xs text-slate-400">
+              {t('gameFlow.appealPanel.noActiveAppeal')}
+            </p>
+          )
+        ) : null}
+
+        {pendingCount === 0 ? (
+          <p className="rounded-md border border-slate-800/70 bg-slate-950/70 p-3 text-xs text-slate-400">
+            {t('gameFlow.appealQueue.empty')}
+          </p>
+        ) : (
+          queue.map((entry, index) => {
+            const position = entry.queuePosition ?? index + 1;
+            const stageLabel = t(`${stageKeyPrefix}${entry.stage}`);
+            return (
+              <div
+                key={entry.id}
+                className="rounded-md border border-slate-800/70 bg-slate-950/70 p-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] uppercase tracking-wide text-slate-400">
+                  <span>
+                    {t('gameFlow.appealQueue.itemLabel', {
+                      position,
+                      name: resolvePlayerName(entry.playerId),
+                    })}
+                  </span>
+                  <span>{stageLabel}</span>
+                </div>
+                {entry.reason ? (
+                  <p className="mt-1 text-xs text-slate-400">
+                    {entry.reason}
+                  </p>
+                ) : null}
+              </div>
+            );
+          })
+        )}
+      </div>
+    </Card>
+  );
+}
+
 export interface AppealHistoryListProps {
   history: RoundAppeal[];
   players: PlayerState[];
@@ -878,6 +1046,38 @@ export function AppealHistoryList({ history, players, t }: AppealHistoryListProp
             resolvedAt && !Number.isNaN(resolvedAt.getTime())
               ? resolvedAt.toLocaleString()
               : '';
+          const metricBadges: string[] = [];
+          if (typeof item.finalHonesty === 'number' && Number.isFinite(item.finalHonesty)) {
+            metricBadges.push(
+              t('gameFlow.appealHistory.finalHonesty', {
+                value: item.finalHonesty.toFixed(2),
+              }),
+            );
+          }
+          if (typeof item.finalJustice === 'number' && Number.isFinite(item.finalJustice)) {
+            metricBadges.push(
+              t('gameFlow.appealHistory.finalJustice', {
+                value: item.finalJustice.toFixed(2),
+              }),
+            );
+          }
+          if (
+            typeof item.finalResponsibility === 'number' &&
+            Number.isFinite(item.finalResponsibility)
+          ) {
+            metricBadges.push(
+              t('gameFlow.appealHistory.finalResponsibility', {
+                value: item.finalResponsibility.toFixed(2),
+              }),
+            );
+          }
+          if (typeof item.resolvedScore === 'number' && Number.isFinite(item.resolvedScore)) {
+            metricBadges.push(
+              t('gameFlow.appealHistory.finalScore', {
+                value: item.resolvedScore.toFixed(2),
+              }),
+            );
+          }
 
           return (
             <div
@@ -911,6 +1111,18 @@ export function AppealHistoryList({ history, players, t }: AppealHistoryListProp
                   </p>
                 ) : null}
               </div>
+              {metricBadges.length > 0 ? (
+                <div className="mt-2 flex flex-wrap gap-2 text-[11px] text-slate-200">
+                  {metricBadges.map((label) => (
+                    <span
+                      key={label}
+                      className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2 py-1"
+                    >
+                      {label}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
             </div>
           );
         })}

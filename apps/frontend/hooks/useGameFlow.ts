@@ -404,14 +404,39 @@ export function useGameFlow(roomId?: string | null) {
           return entry;
         });
 
-        if (!changed && !historyChanged) {
+        const currentQueue = Array.isArray(round.appealQueue)
+          ? round.appealQueue
+          : [];
+        let queueChanged = false;
+        const appealQueue = currentQueue.map((entry) => {
+          if (entry.id !== appealId) {
+            return entry;
+          }
+          touched = true;
+          const nextEntry = mutator(entry);
+          if (nextEntry !== entry) {
+            queueChanged = true;
+            return nextEntry;
+          }
+          return entry;
+        });
+
+        if (!changed && !historyChanged && !queueChanged) {
           return round;
         }
+
+        const normalizedQueue = queueChanged
+          ? appealQueue.map((entry, index) => ({
+              ...entry,
+              queuePosition: index + 1,
+            }))
+          : appealQueue;
 
         return {
           ...round,
           activeAppeal,
           appealHistory,
+          appealQueue: normalizedQueue,
         };
       });
 
@@ -429,9 +454,40 @@ export function useGameFlow(roomId?: string | null) {
         const filteredHistory = round.appealHistory.filter(
           (entry) => entry.id !== payload.appeal.id,
         );
+        const currentQueue = Array.isArray(round.appealQueue)
+          ? round.appealQueue
+          : [];
+
+        let activeAppeal = round.activeAppeal;
+        let nextQueue = currentQueue;
+
+        if (!activeAppeal || activeAppeal.id === payload.appeal.id) {
+          activeAppeal = payload.appeal;
+          nextQueue = currentQueue.filter(
+            (entry) => entry.id !== payload.appeal.id,
+          );
+        } else {
+          const queueIndex = currentQueue.findIndex(
+            (entry) => entry.id === payload.appeal.id,
+          );
+          if (queueIndex >= 0) {
+            nextQueue = currentQueue.map((entry) =>
+              entry.id === payload.appeal.id ? payload.appeal : entry,
+            );
+          } else {
+            nextQueue = [...currentQueue, payload.appeal];
+          }
+        }
+
+        const normalizedQueue = nextQueue.map((entry, index) => ({
+          ...entry,
+          queuePosition: index + 1,
+        }));
+
         return {
           ...round,
-          activeAppeal: payload.appeal,
+          activeAppeal,
+          appealQueue: normalizedQueue,
           appealHistory: filteredHistory,
         };
       });
@@ -532,9 +588,24 @@ export function useGameFlow(roomId?: string | null) {
           const filteredHistory = round.appealHistory.filter(
             (entry) => entry.id !== payload.appeal.id,
           );
+          const currentQueue = Array.isArray(round.appealQueue)
+            ? round.appealQueue
+            : [];
+          const remainingQueue = currentQueue.filter(
+            (entry) => entry.id !== payload.appeal.id,
+          );
+          const [nextActiveEntry, ...restQueue] = remainingQueue;
+          const normalizedQueue = restQueue.map((entry, index) => ({
+            ...entry,
+            queuePosition: index + 1,
+          }));
+
           return {
             ...round,
-            activeAppeal: null,
+            activeAppeal: nextActiveEntry
+              ? { ...nextActiveEntry, queuePosition: null }
+              : null,
+            appealQueue: normalizedQueue,
             appealHistory: [...filteredHistory, payload.appeal],
             scores: payload.roundScoreboard,
           };

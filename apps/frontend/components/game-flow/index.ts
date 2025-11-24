@@ -10,9 +10,11 @@ export { ResultsStage, type ResultsStageProps } from './stages/ResultsStage';
 export {
 	AppealStage,
 	AppealPanel,
+	AppealQueueList,
 	AppealHistoryList,
 	type AppealStageProps,
 	type AppealPanelProps,
+	type AppealQueueListProps,
 } from './stages/AppealStage';
 export { FinalStage, type FinalStageProps } from './stages/FinalStage';
 export { useStageController, type StageControllerParams } from './useStageController';

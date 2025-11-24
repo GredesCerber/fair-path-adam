@@ -55,6 +55,7 @@ export interface RoundAppeal {
   finalHonesty?: number | null;
   finalJustice?: number | null;
   finalResponsibility?: number | null;
+  queuePosition?: number | null;
 }
 
 export interface RoundAppealRequestPayload {

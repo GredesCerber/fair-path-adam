@@ -269,13 +269,21 @@ export const GameView = ({
 
   const hasSubmittedVote = Boolean(currentVote);
   const roundPhase = round?.phase ?? 'SETUP';
-  const resolvedAppealStatus: AppealStatus = appealStatus ?? {
-    isPending: false,
-    error: null,
-    answerId: null,
-    appealId: null,
-  };
-  const roundAppeals = round?.appeals ?? [];
+  const resolvedAppealStatus = useMemo<AppealStatus>(
+    () =>
+      appealStatus ?? {
+        isPending: false,
+        error: null,
+        answerId: null,
+        appealId: null,
+      },
+    [appealStatus],
+  );
+  const roundAppealsSource = round?.appeals;
+  const roundAppeals = useMemo(
+    () => roundAppealsSource ?? [],
+    [roundAppealsSource],
+  );
   const appealsByAnswer = useMemo(() => {
     const mapping = new Map<string, RoundAppeal[]>();
     for (const appeal of roundAppeals) {
@@ -335,7 +343,11 @@ export const GameView = ({
     },
     [onResolveAppeal, t],
   );
-  const answers = round?.answers ?? [];
+  const roundAnswersSource = round?.answers;
+  const answers = useMemo(
+    () => roundAnswersSource ?? [],
+    [roundAnswersSource],
+  );
 
   const assignmentMap = useMemo<
     RoundAssignmentsPayload['assignments'] | null

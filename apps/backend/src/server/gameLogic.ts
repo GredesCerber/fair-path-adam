@@ -92,6 +92,7 @@ type RoundInternal = {
   ratings: RoundRatingInternal[];
   scores: GameRoundScore[];
   activeAppeal: RoundAppeal | null;
+  appealQueue: RoundAppeal[];
   appealHistory: RoundAppeal[];
 };
 
@@ -335,6 +336,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       ratings: [],
       scores: [],
       activeAppeal: null,
+      appealQueue: [],
       appealHistory: [],
     };
 
@@ -1078,15 +1080,50 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     }
 
     const now = this.now();
-    round.activeAppeal = cloned;
-    round.appealHistory = round.appealHistory.filter(
+    const queue = [...round.appealQueue];
+    const queueIndex = queue.findIndex((entry) => entry.id === cloned.id);
+    const historyWithout = round.appealHistory.filter(
       (entry) => entry.id !== cloned.id,
     );
-    session.updatedAt = now;
-    if (session.phase !== 'finalPhase') {
-      session.phase = 'appealPhase';
+
+    let updated = false;
+
+    const activePending =
+      round.activeAppeal &&
+      round.activeAppeal.status === 'PENDING' &&
+      round.activeAppeal.stage !== 'RESOLVED';
+
+    if (round.activeAppeal && round.activeAppeal.id === cloned.id) {
+      round.activeAppeal = { ...cloned, queuePosition: null };
+      updated = true;
+    } else if (activePending) {
+      if (queueIndex >= 0) {
+        queue[queueIndex] = cloned;
+      } else {
+        queue.push(cloned);
+      }
+      updated = true;
+    } else {
+      round.activeAppeal = { ...cloned, queuePosition: null };
+      updated = true;
     }
-    return true;
+
+    if (round.activeAppeal && round.activeAppeal.id !== cloned.id) {
+      if (queueIndex >= 0) {
+        queue[queueIndex] = cloned;
+      }
+    }
+
+    const activeId = round.activeAppeal?.id ?? null;
+    round.appealQueue = this.normalizeAppealQueue(
+      queue.filter(
+        (entry) => entry.status === 'PENDING' && entry.id !== activeId,
+      ),
+    );
+    round.appealHistory = historyWithout;
+    session.updatedAt = now;
+    this.syncAppealPhase(session, round);
+    return updated;
   }
 
   appendAppealDiscussion(
@@ -1136,6 +1173,29 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         discussion: [...entry.discussion, clonedMessage],
       };
     });
+
+    let queueUpdated = false;
+    const nextQueue = round.appealQueue.map((entry) => {
+      if (entry.id !== appealId) {
+        return entry;
+      }
+      const exists = entry.discussion.some(
+        (item) => item.id === clonedMessage.id,
+      );
+      if (exists) {
+        return entry;
+      }
+      queueUpdated = true;
+      return {
+        ...entry,
+        discussion: [...entry.discussion, clonedMessage],
+      };
+    });
+
+    if (queueUpdated) {
+      updated = true;
+      round.appealQueue = this.normalizeAppealQueue(nextQueue);
+    }
 
     if (updated) {
       round.appealHistory = nextHistory;
@@ -1187,6 +1247,20 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       updated = true;
       return applyVote(entry);
     });
+
+    let queueUpdated = false;
+    const nextQueue = round.appealQueue.map((entry) => {
+      if (entry.id !== appealId) {
+        return entry;
+      }
+      queueUpdated = true;
+      return applyVote(entry);
+    });
+
+    if (queueUpdated) {
+      updated = true;
+      round.appealQueue = this.normalizeAppealQueue(nextQueue);
+    }
 
     if (updated) {
       round.appealHistory = nextHistory;
@@ -1245,6 +1319,20 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       return applyStage(entry);
     });
 
+    let queueUpdated = false;
+    const nextQueue = round.appealQueue.map((entry) => {
+      if (entry.id !== appealId) {
+        return entry;
+      }
+      queueUpdated = true;
+      return applyStage(entry);
+    });
+
+    if (queueUpdated) {
+      updated = true;
+      round.appealQueue = this.normalizeAppealQueue(nextQueue);
+    }
+
     if (updated) {
       round.appealHistory = nextHistory;
       session.updatedAt = this.now();
@@ -1280,16 +1368,33 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     const filteredHistory = round.appealHistory.filter(
       (entry) => entry.id !== cloned.id,
     );
-    round.appealHistory = [...filteredHistory, cloned];
+
+    const pendingQueue = round.appealQueue.filter(
+      (entry) => entry.id !== cloned.id,
+    );
+    round.appealQueue = this.normalizeAppealQueue(pendingQueue);
+
+    round.appealHistory = [
+      ...filteredHistory,
+      {
+        ...cloned,
+        queuePosition: null,
+      },
+    ];
+
+    if (!round.activeAppeal) {
+      const nextActive = this.promoteNextAppeal(round);
+      if (nextActive) {
+        round.activeAppeal = nextActive;
+      }
+    }
 
     if (Array.isArray(roundScores) && roundScores.length > 0) {
       round.scores = roundScores.map((score) => ({ ...score }));
     }
 
     session.updatedAt = this.now();
-    if (session.phase === 'appealPhase') {
-      session.phase = 'resultsPhase';
-    }
+    this.syncAppealPhase(session, round);
     this.updateScoreboard(session);
     return true;
   }
@@ -1305,6 +1410,55 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       voteSummary: appeal.voteSummary ? { ...appeal.voteSummary } : undefined,
       revision: appeal.revision ? { ...appeal.revision } : null,
     };
+  }
+
+  private normalizeAppealQueue(queue: RoundAppeal[]): RoundAppeal[] {
+    const normalized: RoundAppeal[] = [];
+    queue.forEach((entry, index) => {
+      const cloned = this.cloneAppeal(entry);
+      if (!cloned) {
+        return;
+      }
+      normalized.push({
+        ...cloned,
+        queuePosition: index + 1,
+      });
+    });
+    return normalized;
+  }
+
+  private promoteNextAppeal(round: RoundInternal): RoundAppeal | null {
+    if (round.appealQueue.length === 0) {
+      return null;
+    }
+    const [head, ...rest] = round.appealQueue;
+    round.appealQueue = this.normalizeAppealQueue(rest);
+    const cloned = this.cloneAppeal(head);
+    if (!cloned) {
+      return null;
+    }
+    return {
+      ...cloned,
+      queuePosition: null,
+    };
+  }
+
+  private syncAppealPhase(session: GameSession, round: RoundInternal): void {
+    if (session.phase === 'finalPhase') {
+      return;
+    }
+    const hasActive = Boolean(
+      round.activeAppeal &&
+        round.activeAppeal.status === 'PENDING' &&
+        round.activeAppeal.stage !== 'RESOLVED',
+    );
+    if (hasActive) {
+      session.phase = 'appealPhase';
+      return;
+    }
+    if (session.phase === 'appealPhase') {
+      session.phase = 'resultsPhase';
+    }
   }
 
   private computeAppealVoteSummary(
@@ -1745,6 +1899,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         roundNumber: item.roundNumber,
         answerId: item.answerId,
         reviewerId: item.reviewerId,
+        honesty: item.honesty,
         justice: item.justice,
         responsibility: item.responsibility,
         submittedAt: item.submittedAt,
@@ -1754,6 +1909,9 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       })),
       scores: round.scores,
       activeAppeal: this.cloneAppeal(round.activeAppeal),
+      appealQueue: round.appealQueue
+        .map((appeal) => this.cloneAppeal(appeal))
+        .filter((item): item is RoundAppeal => Boolean(item)),
       appealHistory: round.appealHistory
         .map((appeal) => this.cloneAppeal(appeal))
         .filter((item): item is RoundAppeal => Boolean(item)),

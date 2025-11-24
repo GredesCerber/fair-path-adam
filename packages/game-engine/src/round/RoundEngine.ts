@@ -548,8 +548,10 @@ export class RoundEngine {
       submittedScore,
       proposedScore: null,
       resolvedScore: null,
+      finalHonesty: null,
       finalJustice: null,
       finalResponsibility: null,
+      queuePosition: null,
     };
 
     const appeals = [...this.state.appeals, appeal];
@@ -586,6 +588,10 @@ export class RoundEngine {
     }
 
     const timestamp = this.nowIso();
+    const finalHonesty =
+      command.finalHonesty !== undefined
+        ? this.roundTo(command.finalHonesty)
+        : existing.finalHonesty ?? null;
     const finalJustice =
       command.finalJustice !== undefined
         ? this.roundTo(command.finalJustice)
@@ -613,6 +619,7 @@ export class RoundEngine {
       resolutionNotes: command.notes ?? null,
       resolvedBy: resolver.playerId,
       resolvedByDisplayName: resolver.displayName ?? null,
+      finalHonesty,
       finalJustice,
       finalResponsibility,
       proposedScore,

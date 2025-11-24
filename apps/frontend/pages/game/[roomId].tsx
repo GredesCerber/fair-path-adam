@@ -401,27 +401,6 @@ export default function GameRoomPage() {
       self?.isHost,
   );
 
-  useEffect(() => {
-    try {
-      console.debug('[game][debug]', {
-        hostId: room?.hostId ?? null,
-        resolvedUserId: resolvedUserId ?? null,
-        self: self ?? null,
-        isHost: Boolean(
-          (resolvedUserId && room?.hostId && room.hostId === resolvedUserId) ||
-            self?.role === 'HOST' ||
-            self?.isHost,
-        ),
-        activeAppeal: gameFlow.state?.currentRound?.activeAppeal ?? null,
-      });
-    } catch (err) {
-      try {
-        console.debug('[game][debug] failed to log debug info', err);
-      } catch (_) {
-        /* ignore */
-      }
-    }
-  }, [room?.hostId, resolvedUserId, self, gameFlow.state?.currentRound?.activeAppeal, isHost]);
   const isSpectator = self?.role === 'SPECTATOR';
   const canEndRoom = Boolean(isHost && room && room.status !== 'FINISHED');
 
@@ -709,7 +688,12 @@ export default function GameRoomPage() {
   );
 
   const handleFlowSubmitRating = useCallback(
-    (input: { answerId: string; justice: number; responsibility: number }) =>
+    (input: {
+      answerId: string;
+      honesty: number;
+      justice: number;
+      responsibility: number;
+    }) =>
       new Promise<void>((resolve) => {
         if (!roomId || !self) {
           setFlowRatingStatus({

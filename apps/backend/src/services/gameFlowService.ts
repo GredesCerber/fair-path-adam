@@ -115,6 +115,7 @@ function toInitialState(
     displayName: player.displayName ?? player.nickname ?? 'Player',
     avatarUrl: player.avatarUrl ?? null,
     totalPoints: 0,
+    honestyTotal: 0,
     justiceTotal: 0,
     responsibilityTotal: 0,
     rounds: [],

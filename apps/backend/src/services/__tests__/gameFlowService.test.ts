@@ -159,6 +159,7 @@ describe('gameFlowService', () => {
       ratings: [],
       scores: [],
       activeAppeal: null,
+      appealQueue: [],
       appealHistory: [],
     };
 
@@ -167,6 +168,7 @@ describe('gameFlowService', () => {
       displayName: player.displayName,
       avatarUrl: player.avatarUrl ?? null,
       totalPoints: 0,
+      honestyTotal: 0,
       justiceTotal: 0,
       responsibilityTotal: 0,
       rounds: [],

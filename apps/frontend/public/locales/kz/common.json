@@ -289,6 +289,7 @@
       "advanceToDiscussion": "Талқылауды бастау",
       "resolveHeading": "Хост шешімі",
       "resolveInputs": {
+        "finalHonesty": "Қорытынды 🪞",
         "finalJustice": "Қорытынды ⚖",
         "finalResponsibility": "Қорытынды 🤝",
         "finalScore": "Қорытынды ұпай"
@@ -315,17 +316,42 @@
       "discussionDurationLabel": "Талқылау таймері (сек)",
       "votingSetupLabel": "Дауыс беру параметрлерін баптаңыз",
       "votingDurationLabel": "Дауыс беру таймері (сек)",
+      "noActiveAppeal": "Қазір белсенді апелляция жоқ",
       "status": {
         "PENDING": "Қаралуда",
         "RESOLVED": "Өзгертілді",
         "REJECTED": "Қайтарылды"
       }
     },
+    "appealQueue": {
+      "title": "Апелляциялар кезегі",
+      "activeLabel": "Ағымдағы апелляция",
+      "empty": "Кезек бос — жаңа өтініштер осында шығады.",
+      "pendingCount": "Кезекте: {{count}}",
+      "itemLabel": "#{{position}} — {{name}}"
+    },
     "appealHistory": {
       "title": "Апелляция тарихы",
       "resolvedBy": "Шешімді қабылдаған: {{name}}",
       "reason": "Себебі: {{reason}}",
-      "notes": "Комментарий: {{notes}}"
+      "notes": "Комментарий: {{notes}}",
+      "finalHonesty": "Қорытынды адалдық: {{value}}",
+      "finalJustice": "Қорытынды әділдік: {{value}}",
+      "finalResponsibility": "Қорытынды жауапкершілік: {{value}}",
+      "finalScore": "Қорытынды ұпай: {{value}}"
+    },
+    "resultsAppeals": {
+      "column": "Апелляция",
+      "none": "Апелляция жоқ",
+      "queued": "Кезекте",
+      "queuedWithPosition": "#{{position}} кезекте",
+      "inDiscussion": "Талқылау жүріп жатыр",
+      "inVoting": "Дауыс беру жүріп жатыр",
+      "resolved": "Шешілді",
+      "rejected": "Қайтарылды",
+      "hostAction": "Талқылауды бастау",
+      "hostActionPending": "Іске қосылуда...",
+      "hostHint": "Апелляцияны ашу үшін талқылауды бастаңыз."
     },
     "columns": {
       "player": "Ойыншы",

@@ -10,12 +10,14 @@ import type {
   PlayerState,
   Room,
   RoundAppealTone,
+  RoundAppeal,
 } from '@fairpath/shared';
 import { Button, Card } from '@fairpath/ui';
 
 import {
   AppealHistoryList,
   AppealPanel,
+  AppealQueueList,
   ScoreboardTable,
   formatCountdown,
   useStageController,
@@ -241,7 +243,8 @@ export function GameFlowView({
     [currentRound?.reviewAssignments],
   );
   const roundScores = useMemo(() => currentRound?.scores ?? [], [currentRound?.scores]);
-  const scoreboard = state?.scoreboard ?? [];
+  const scoreboardSource = state?.scoreboard;
+  const scoreboard = useMemo(() => scoreboardSource ?? [], [scoreboardSource]);
   const finalResults = state?.finalResults ?? null;
   const totalRounds = state?.config.totalRounds ?? room.roundLimit ?? 0;
 
@@ -373,6 +376,7 @@ export function GameFlowView({
       justice: t('gameFlow.columns.justice'),
       responsibility: t('gameFlow.columns.responsibility'),
       points: t('gameFlow.columns.points'),
+      appeal: t('gameFlow.resultsAppeals.column'),
     }),
     [t],
   );
@@ -386,7 +390,16 @@ export function GameFlowView({
   );
 
   const activeAppeal = currentRound?.activeAppeal ?? null;
-  const appealHistory = currentRound?.appealHistory ?? [];
+  const appealQueueSource: RoundAppeal[] | null | undefined = currentRound?.appealQueue;
+  const appealQueue = useMemo(
+    () => appealQueueSource ?? [],
+    [appealQueueSource],
+  );
+  const appealHistorySource: RoundAppeal[] | null | undefined = currentRound?.appealHistory;
+  const appealHistory = useMemo(
+    () => appealHistorySource ?? [],
+    [appealHistorySource],
+  );
   const activeAppealAnswer = useMemo(() => {
     if (!currentRound || !activeAppeal) {
       return null;
@@ -405,15 +418,26 @@ export function GameFlowView({
     [currentLanguage, rawAppealCard],
   );
 
-  const safeAppealStatus: ActionStatus = appealStatus ?? { isPending: false, error: null };
-  const safeAppealCommentStatus: ActionStatus =
-    appealCommentStatus ?? { isPending: false, error: null };
-  const safeAppealVoteStatus: AppealVoteStatus =
-    appealVoteStatus ?? { isPending: false, error: null, choice: null };
-  const safeAppealAdvanceStatus: ActionStatus =
-    appealAdvanceStatus ?? { isPending: false, error: null };
-  const safeAppealResolveStatus: ActionStatus =
-    appealResolveStatus ?? { isPending: false, error: null };
+  const safeAppealStatus = useMemo<ActionStatus>(
+    () => appealStatus ?? { isPending: false, error: null },
+    [appealStatus],
+  );
+  const safeAppealCommentStatus = useMemo<ActionStatus>(
+    () => appealCommentStatus ?? { isPending: false, error: null },
+    [appealCommentStatus],
+  );
+  const safeAppealVoteStatus = useMemo<AppealVoteStatus>(
+    () => appealVoteStatus ?? { isPending: false, error: null, choice: null },
+    [appealVoteStatus],
+  );
+  const safeAppealAdvanceStatus = useMemo<ActionStatus>(
+    () => appealAdvanceStatus ?? { isPending: false, error: null },
+    [appealAdvanceStatus],
+  );
+  const safeAppealResolveStatus = useMemo<ActionStatus>(
+    () => appealResolveStatus ?? { isPending: false, error: null },
+    [appealResolveStatus],
+  );
 
   const isAppealPhase = phase === 'appealPhase';
 
@@ -840,6 +864,11 @@ export function GameFlowView({
       appealButtonDisabled,
       onAppealSubmit: handleAppealSubmit,
       existingAnswer,
+      isHost,
+      activeAppeal,
+      appealQueue,
+      onAdvanceAppealStage: handleAppealAdvance,
+      appealAdvanceStatus: safeAppealAdvanceStatus,
       t: translate,
     }),
     [
@@ -848,6 +877,9 @@ export function GameFlowView({
       handleAppealSubmit,
       currentRoundNumber,
       existingAnswer,
+      activeAppeal,
+      appealQueue,
+      handleAppealAdvance,
       players,
       progressCard,
       resultsAppealButtonLabel,
@@ -857,7 +889,9 @@ export function GameFlowView({
       roundScoreboardLabels,
       roundScores,
       safeAppealStatus,
+      safeAppealAdvanceStatus,
       translate,
+      isHost,
     ],
   );
 
@@ -865,6 +899,7 @@ export function GameFlowView({
     () => ({
       progressCard,
       appeal: activeAppeal,
+      queue: appealQueue,
       history: appealHistory,
       roundNumber: appealRoundNumber,
       card: localizedAppealCard,
@@ -884,6 +919,7 @@ export function GameFlowView({
     }),
     [
       activeAppeal,
+      appealQueue,
       activeAppealAnswer,
       appealHistory,
       appealRoundNumber,
@@ -935,8 +971,14 @@ export function GameFlowView({
       return null;
     }
 
+    const canDisplayPanel = isAppealPhase || appealStageProps.appeal.stage !== 'PENDING';
+    if (!canDisplayPanel) {
+      return null;
+    }
+
     const {
       appeal,
+      queue,
       roundNumber,
       card,
       answer,
@@ -964,6 +1006,7 @@ export function GameFlowView({
         selfId={appealSelfId}
         isHost={appealIsHost}
         t={appealTranslate}
+        pendingCount={queue.length}
         onSubmitAppealComment={appealCommentHandler}
         commentStatus={commentStatus}
         onSubmitAppealVote={appealVoteHandler}
@@ -974,7 +1017,7 @@ export function GameFlowView({
         resolveStatus={resolveStatus}
       />
     );
-  }, [appealStageProps]);
+  }, [appealStageProps, isAppealPhase]);
 
   const timelineContent = (
     <div className="space-y-4">
@@ -984,6 +1027,13 @@ export function GameFlowView({
         labels={scoreboardLabels}
       />
       {!isAppealPhase && appealPanelNode ? appealPanelNode : null}
+      <AppealQueueList
+        activeAppeal={appealStageProps.appeal}
+        queue={appealStageProps.queue}
+        players={players}
+        t={translate}
+        showActiveSummary={!appealPanelNode}
+      />
       {appealStageProps.history.length > 0 ? (
         <AppealHistoryList history={appealStageProps.history} players={players} t={translate} />
       ) : null}

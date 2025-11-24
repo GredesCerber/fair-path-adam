@@ -167,6 +167,7 @@ export interface GameRoundSnapshot {
   ratings: GameRoundRating[];
   scores: GameRoundScore[];
   activeAppeal: RoundAppeal | null;
+  appealQueue: RoundAppeal[];
   appealHistory: RoundAppeal[];
 }
 
@@ -299,6 +300,7 @@ export interface GameAppealResolveCommand {
   appealId: string;
   actorId: string;
   status: Exclude<RoundAppealStatus, 'PENDING'>;
+  finalHonesty?: number;
   finalJustice?: number;
   finalResponsibility?: number;
   finalScore?: number | null;

@@ -5,6 +5,7 @@ import type {
   GameRoundReviewEventPayload,
   PlayerState,
   Room,
+  RoundAppeal,
 } from '@fairpath/shared';
 
 const ANSWER_FAST_FORWARD_MS = 5_000; // keep in sync with GameManager constant
@@ -37,6 +38,41 @@ describe('GameManager submissions', () => {
     ...overrides,
   });
 
+  const makeAppeal = (
+    overrides: Partial<RoundAppeal> = {},
+  ): RoundAppeal => ({
+    id: overrides.id ?? 'appeal-1',
+    roundId: overrides.roundId ?? 'round-1',
+    answerId: overrides.answerId ?? 'answer-1',
+    ratingId: overrides.ratingId,
+    playerId: overrides.playerId ?? 'player-2',
+    tone: overrides.tone ?? 'calm',
+    reason: overrides.reason ?? null,
+    stage: overrides.stage ?? 'DISCUSSION',
+    status: overrides.status ?? 'PENDING',
+    submittedAt:
+      overrides.submittedAt ?? new Date(fixedNow).toISOString(),
+    submittedScore: overrides.submittedScore ?? null,
+    baseScore: overrides.baseScore ?? null,
+    proposedScore: overrides.proposedScore ?? null,
+    resolvedAt: overrides.resolvedAt ?? null,
+    resolutionNotes: overrides.resolutionNotes ?? null,
+    resolvedScore: overrides.resolvedScore ?? null,
+    resolvedBy: overrides.resolvedBy ?? null,
+    resolvedByDisplayName: overrides.resolvedByDisplayName ?? null,
+    discussionEndsAt: overrides.discussionEndsAt ?? null,
+    votingEndsAt: overrides.votingEndsAt ?? null,
+    discussion: overrides.discussion ?? [],
+    votes: overrides.votes ?? [],
+    voteSummary:
+      overrides.voteSummary ?? { INCREASE: 0, KEEP: 0, DECREASE: 0 },
+    revision: overrides.revision ?? null,
+    finalHonesty: overrides.finalHonesty ?? null,
+    finalJustice: overrides.finalJustice ?? null,
+    finalResponsibility: overrides.finalResponsibility ?? null,
+    queuePosition: overrides.queuePosition ?? null,
+  });
+
   beforeEach(() => {
     jest.useFakeTimers();
     fixedNow = Date.UTC(2025, 0, 1, 0, 0, 0);
@@ -48,6 +84,7 @@ describe('GameManager submissions', () => {
           id: `card-${index + 1}`,
           title: `Card ${index + 1}`,
           description: 'Be fair',
+          honesty: 1,
           justice: 1,
           responsibility: 1,
           category: 'ethics',
@@ -176,6 +213,7 @@ describe('GameManager submissions', () => {
     const updatedRound = manager.submitRating(room.id, {
       reviewerId: assignment.reviewerId,
       answerId: assignment.answerId,
+      honesty: 0.5,
       justice: 0.7,
       responsibility: 0.6,
     });
@@ -199,6 +237,7 @@ describe('GameManager submissions', () => {
     manager.submitRating(room.id, {
       reviewerId: otherAssignment.reviewerId,
       answerId: otherAssignment.answerId,
+      honesty: 0.6,
       justice: 0.8,
       responsibility: 0.9,
     });
@@ -267,5 +306,89 @@ describe('GameManager submissions', () => {
       .filter((rating) => rating.reviewerId === bot.id);
 
     expect(botRatings.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('normalizes pending appeal queue positions', async () => {
+    await manager.startRound(room);
+    const snapshot = manager.getState(room.id)?.currentRound;
+    if (!snapshot) {
+      throw new Error('Expected an active round snapshot');
+    }
+
+    const roundNumber = snapshot.roundNumber;
+    const activeAppeal = makeAppeal({ id: 'appeal-active', roundId: `round-${roundNumber}` });
+    const queuedOne = makeAppeal({ id: 'appeal-queue-1', roundId: `round-${roundNumber}` });
+    const queuedTwo = makeAppeal({ id: 'appeal-queue-2', roundId: `round-${roundNumber}` });
+
+    expect(manager.setActiveAppeal(room.id, roundNumber, activeAppeal)).toBe(true);
+    expect(manager.setActiveAppeal(room.id, roundNumber, queuedOne)).toBe(true);
+    expect(manager.setActiveAppeal(room.id, roundNumber, queuedTwo)).toBe(true);
+
+    const updated = manager.getState(room.id)?.currentRound;
+    if (!updated) {
+      throw new Error('Expected current round data after queuing appeals');
+    }
+
+    expect(updated.activeAppeal?.id).toBe('appeal-active');
+    expect(updated.activeAppeal?.queuePosition).toBeNull();
+    expect(updated.appealQueue.map((item) => item.id)).toEqual([
+      'appeal-queue-1',
+      'appeal-queue-2',
+    ]);
+    expect(updated.appealQueue[0].queuePosition).toBe(1);
+    expect(updated.appealQueue[1].queuePosition).toBe(2);
+  });
+
+  it('promotes the next pending appeal when the active appeal is resolved', async () => {
+    await manager.startRound(room);
+    const snapshot = manager.getState(room.id)?.currentRound;
+    if (!snapshot) {
+      throw new Error('Expected an active round snapshot');
+    }
+
+    const roundNumber = snapshot.roundNumber;
+    const activeAppeal = makeAppeal({ id: 'appeal-primary', roundId: `round-${roundNumber}` });
+    const queuedAppeals = ['appeal-next', 'appeal-final'].map((id) =>
+      makeAppeal({ id, roundId: `round-${roundNumber}` }),
+    );
+
+    expect(manager.setActiveAppeal(room.id, roundNumber, activeAppeal)).toBe(true);
+    queuedAppeals.forEach((appeal) =>
+      expect(manager.setActiveAppeal(room.id, roundNumber, appeal)).toBe(true),
+    );
+
+    const beforeResolution = manager.getState(room.id)?.currentRound;
+    if (!beforeResolution || !beforeResolution.activeAppeal) {
+      throw new Error('Expected active appeal before resolution');
+    }
+
+    const resolvedAppeal = makeAppeal({
+      ...beforeResolution.activeAppeal,
+      id: beforeResolution.activeAppeal.id,
+      status: 'RESOLVED',
+      stage: 'RESOLVED',
+      resolvedAt: new Date(fixedNow + 1000).toISOString(),
+      resolutionNotes: 'approved',
+      finalHonesty: 3,
+      finalJustice: 2,
+      finalResponsibility: 4,
+      queuePosition: null,
+    });
+
+    expect(manager.resolveAppeal(room.id, roundNumber, resolvedAppeal)).toBe(true);
+
+    const afterResolution = manager.getState(room.id)?.currentRound;
+    if (!afterResolution) {
+      throw new Error('Expected current round data after resolution');
+    }
+
+    expect(afterResolution.activeAppeal?.id).toBe('appeal-next');
+    expect(afterResolution.activeAppeal?.queuePosition).toBeNull();
+    expect(afterResolution.appealQueue).toHaveLength(1);
+    expect(afterResolution.appealQueue[0].id).toBe('appeal-final');
+    expect(afterResolution.appealQueue[0].queuePosition).toBe(1);
+    expect(afterResolution.appealHistory.some((entry) => entry.id === 'appeal-primary')).toBe(
+      true,
+    );
   });
 });

@@ -9,6 +9,11 @@ export interface ScoreboardTableProps {
   labels: ScoreboardLabels;
 }
 
+const formatScore = (value: number | null | undefined) => {
+  const resolved = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  return resolved.toFixed(1);
+};
+
 export function ScoreboardTable({ scoreboard, title, labels }: ScoreboardTableProps) {
   if (!scoreboard || scoreboard.length === 0) {
     return null;
@@ -27,6 +32,7 @@ export function ScoreboardTable({ scoreboard, title, labels }: ScoreboardTablePr
             <tr>
               <th className="px-3 py-2 text-left">{labels.player}</th>
               <th className="px-3 py-2 text-right">{labels.points}</th>
+              <th className="px-3 py-2 text-right">{labels.honesty}</th>
               <th className="px-3 py-2 text-right">{labels.justice}</th>
               <th className="px-3 py-2 text-right">{labels.responsibility}</th>
             </tr>
@@ -40,13 +46,16 @@ export function ScoreboardTable({ scoreboard, title, labels }: ScoreboardTablePr
                   </div>
                 </td>
                 <td className="px-3 py-2 text-right font-semibold text-emerald-300">
-                  {entry.totalPoints.toFixed(1)}
+                  {formatScore(entry.totalPoints)}
+                </td>
+                <td className="px-3 py-2 text-right text-emerald-200">
+                  {formatScore(entry.honestyTotal)}
                 </td>
                 <td className="px-3 py-2 text-right text-sky-300">
-                  {entry.justiceTotal.toFixed(1)}
+                  {formatScore(entry.justiceTotal)}
                 </td>
                 <td className="px-3 py-2 text-right text-amber-300">
-                  {entry.responsibilityTotal.toFixed(1)}
+                  {formatScore(entry.responsibilityTotal)}
                 </td>
               </tr>
             ))}

@@ -12,6 +12,7 @@ export type TranslateFn = (key: string, options?: Record<string, unknown>) => st
 
 export type SubmitRatingInput = {
   answerId: string;
+  honesty: number;
   justice: number;
   responsibility: number;
 };
@@ -39,6 +40,7 @@ export type AppealResolveInput = {
   appealId: string;
   roundNumber: number;
   status: Exclude<RoundAppealStatus, 'PENDING'>;
+  finalHonesty?: number;
   finalJustice?: number;
   finalResponsibility?: number;
   finalScore?: number;
@@ -52,6 +54,7 @@ export type AppealVoteStatus = ActionStatus & {
 export type ScoreboardLabels = {
   player: string;
   points: string;
+  honesty: string;
   justice: string;
   responsibility: string;
 };
@@ -61,6 +64,7 @@ export type TitleMap = Record<string, string>;
 export type RoundScoreboardLabels = {
   player: string;
   card: string;
+  honesty: string;
   justice: string;
   responsibility: string;
   points: string;

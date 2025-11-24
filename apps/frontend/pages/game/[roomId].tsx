@@ -736,6 +736,7 @@ export default function GameRoomPage() {
             roomId,
             reviewerId: self.id,
             answerId: input.answerId,
+            honesty: Math.max(0, Math.min(1, input.honesty)),
             justice: Math.max(0, Math.min(1, input.justice)),
             responsibility: Math.max(0, Math.min(1, input.responsibility)),
           },

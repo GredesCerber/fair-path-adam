@@ -1,8 +1,20 @@
-import type { ReactNode } from 'react';
-import type { GameRoundAnswer, GameRoundScore, PlayerState } from '@fairpath/shared';
+import {
+  useEffect,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+} from 'react';
+import type {
+  GameRoundAnswer,
+  GameRoundScore,
+  PlayerState,
+  RoundAppealTone,
+} from '@fairpath/shared';
 import { Button, Card } from '@fairpath/ui';
 
-import type { RoundScoreboardLabels, TranslateFn } from '../types';
+import type { ActionStatus, RoundScoreboardLabels, TranslateFn } from '../types';
+
+const APPEAL_TONES: RoundAppealTone[] = ['calm', 'diplomatic', 'firm'];
 
 export interface ResultsStageProps {
   progressCard: ReactNode;
@@ -15,9 +27,12 @@ export interface ResultsStageProps {
   yourAnswerLabel: string;
   appealHint: string;
   appealButtonLabel: string;
+  appealStatus: ActionStatus;
   appealError: string | null;
   appealButtonDisabled: boolean;
-  onAppealClick: () => void;
+  onAppealSubmit: (
+    input: { tone: RoundAppealTone; reason?: string | null },
+  ) => Promise<boolean> | boolean;
   existingAnswer: GameRoundAnswer | null;
   t: TranslateFn;
 }
@@ -33,12 +48,65 @@ export function ResultsStage({
   yourAnswerLabel,
   appealHint,
   appealButtonLabel,
+  appealStatus,
   appealError,
   appealButtonDisabled,
-  onAppealClick,
+  onAppealSubmit,
   existingAnswer,
   t,
 }: ResultsStageProps) {
+  const [formOpen, setFormOpen] = useState(false);
+  const [tone, setTone] = useState<RoundAppealTone>('calm');
+  const [reason, setReason] = useState('');
+
+  useEffect(() => {
+    setFormOpen(false);
+    setTone('calm');
+    setReason('');
+  }, [existingAnswer?.id, roundNumber]);
+
+  const handleOpenForm = () => {
+    if (appealButtonDisabled || appealStatus.isPending) {
+      return;
+    }
+    setFormOpen(true);
+    setTone('calm');
+    setReason('');
+  };
+
+  const handleCancelForm = () => {
+    if (appealStatus.isPending) {
+      return;
+    }
+    setFormOpen(false);
+    setReason('');
+  };
+
+  const handleToneChange = (value: RoundAppealTone) => {
+    if (appealStatus.isPending) {
+      return;
+    }
+    setTone(value);
+  };
+
+  const handleReasonChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
+    setReason(event.target.value);
+  };
+
+  const handleSubmitAppeal = async () => {
+    if (appealStatus.isPending || appealButtonDisabled) {
+      return;
+    }
+    const payload = {
+      tone,
+      reason: reason.trim().length ? reason.trim() : undefined,
+    };
+    const result = await onAppealSubmit(payload);
+    if (result !== false) {
+      setFormOpen(false);
+      setReason('');
+    }
+  };
   return (
     <div className="space-y-4">
       {progressCard}
@@ -56,6 +124,7 @@ export function ResultsStage({
                 <tr>
                   <th className="px-3 py-2 text-left">{labels.player}</th>
                   <th className="px-3 py-2 text-left">{labels.card}</th>
+                  <th className="px-3 py-2 text-right">{labels.honesty}</th>
                   <th className="px-3 py-2 text-right">{labels.justice}</th>
                   <th className="px-3 py-2 text-right">{labels.responsibility}</th>
                   <th className="px-3 py-2 text-right">{labels.points}</th>
@@ -72,6 +141,9 @@ export function ResultsStage({
                         </div>
                       </td>
                       <td className="px-3 py-2 text-sm text-slate-300">{score.cardId}</td>
+                      <td className="px-3 py-2 text-right text-emerald-200">
+                        {score.honestyScore.toFixed(1)}
+                      </td>
                       <td className="px-3 py-2 text-right text-sky-300">
                         {(score.averageJustice * score.cardJustice).toFixed(1)}
                       </td>
@@ -92,14 +164,89 @@ export function ResultsStage({
           <div className="mt-6 space-y-3 rounded-lg border border-slate-800/70 bg-slate-950/70 p-4">
             <h4 className="text-sm font-semibold text-slate-200">{yourAnswerLabel}</h4>
             <p className="text-sm text-slate-100 whitespace-pre-wrap">{existingAnswer.text}</p>
-            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
-              <span>{appealHint}</span>
-              <div className="flex items-center gap-2">
-                {appealError ? <span className="text-rose-300">{appealError}</span> : null}
-                <Button variant="secondary" onClick={onAppealClick} disabled={appealButtonDisabled}>
-                  {appealButtonLabel}
-                </Button>
-              </div>
+            <div className="space-y-4 text-xs text-slate-400">
+              {formOpen ? (
+                <>
+                  <div className="space-y-2">
+                    <span className="font-medium text-slate-300">
+                      {t('gameFlow.appealForm.toneLabel')}
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {APPEAL_TONES.map((option) => (
+                        <Button
+                          key={option}
+                          variant={tone === option ? 'secondary' : 'ghost'}
+                          className={`!px-3 !py-1 text-xs ${
+                            tone === option
+                              ? 'border border-emerald-400'
+                              : 'border border-slate-700/60'
+                          }`}
+                          onClick={() => handleToneChange(option)}
+                          disabled={appealStatus.isPending}
+                        >
+                          {t(`gameFlow.appealForm.tones.${option}`)}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <label
+                      className="font-medium text-slate-300"
+                      htmlFor="results-appeal-reason"
+                    >
+                      {t('gameFlow.appealForm.reasonLabel')}
+                    </label>
+                    <textarea
+                      id="results-appeal-reason"
+                      className="min-h-[120px] w-full rounded-md border border-slate-700 bg-slate-950/80 p-3 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
+                      value={reason}
+                      onChange={handleReasonChange}
+                      placeholder={t('gameFlow.appealForm.reasonPlaceholder')}
+                      disabled={appealStatus.isPending}
+                      maxLength={500}
+                    />
+                    <p className="text-[11px] text-slate-500">
+                      {t('gameFlow.appealForm.reasonHint')}
+                    </p>
+                  </div>
+                  {appealError ? (
+                    <p className="text-sm text-rose-300">{appealError}</p>
+                  ) : null}
+                  <div className="flex items-center justify-end gap-2 text-sm">
+                    <Button
+                      variant="ghost"
+                      onClick={handleCancelForm}
+                      disabled={appealStatus.isPending}
+                    >
+                      {t('gameFlow.appealForm.cancel')}
+                    </Button>
+                    <Button
+                      onClick={handleSubmitAppeal}
+                      disabled={appealStatus.isPending || appealButtonDisabled}
+                    >
+                      {appealStatus.isPending
+                        ? t('gameFlow.appealForm.submitting')
+                        : appealButtonLabel}
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span>{appealHint}</span>
+                  <div className="flex items-center gap-2">
+                    {appealError ? (
+                      <span className="text-rose-300">{appealError}</span>
+                    ) : null}
+                    <Button
+                      variant="secondary"
+                      onClick={handleOpenForm}
+                      disabled={appealButtonDisabled || appealStatus.isPending}
+                    >
+                      {appealButtonLabel}
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         ) : null}

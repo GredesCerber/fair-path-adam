@@ -212,12 +212,14 @@ export function submitGameFlowRating(payload: {
   roomId: string;
   reviewerId: string;
   answerId: string;
+  honesty: number;
   justice: number;
   responsibility: number;
 }): GameRoundLifecycleEventPayload | GameRoundResultsEventPayload {
   const round = manager.submitRating(payload.roomId, {
     reviewerId: payload.reviewerId,
     answerId: payload.answerId,
+    honesty: payload.honesty,
     justice: payload.justice,
     responsibility: payload.responsibility,
   });

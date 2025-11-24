@@ -13,10 +13,13 @@ export interface ReviewStageProps {
   awaitingLabel: string;
   card: GameVirtueCard | null;
   answer: GameRoundAnswer | null;
+  honestyMax: number;
   justiceMax: number;
   responsibilityMax: number;
+  honestyValue: number;
   justiceValue: number;
   responsibilityValue: number;
+  onHonestyChange: ChangeEventHandler<HTMLInputElement>;
   onJusticeChange: ChangeEventHandler<HTMLInputElement>;
   onResponsibilityChange: ChangeEventHandler<HTMLInputElement>;
   onSubmit: () => void;
@@ -36,10 +39,13 @@ export function ReviewStage({
   awaitingLabel,
   card,
   answer,
+  honestyMax,
   justiceMax,
   responsibilityMax,
+  honestyValue,
   justiceValue,
   responsibilityValue,
+  onHonestyChange,
   onJusticeChange,
   onResponsibilityChange,
   onSubmit,
@@ -89,6 +95,7 @@ export function ReviewStage({
                     {card.description}
                   </p>
                   <div className="flex flex-wrap gap-3 text-xs text-slate-300">
+                    <span>🪞 {card.honesty}</span>
                     <span>⚖ {card.justice}</span>
                     <span>🤝 {card.responsibility}</span>
                   </div>
@@ -104,7 +111,22 @@ export function ReviewStage({
                 </p>
               </div>
 
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-4 md:grid-cols-3">
+                <label className="flex flex-col gap-2 text-sm text-slate-200">
+                  <span>{t('gameFlow.honestyLabel')}</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={honestyMax}
+                    step={0.1}
+                    value={honestyValue}
+                    onChange={onHonestyChange}
+                    disabled={status.isPending}
+                  />
+                  <span className="text-xs text-slate-400">
+                    {honestyValue.toFixed(1)} / {honestyMax}
+                  </span>
+                </label>
                 <label className="flex flex-col gap-2 text-sm text-slate-200">
                   <span>{t('gameFlow.justiceLabel')}</span>
                   <input

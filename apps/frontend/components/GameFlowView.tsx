@@ -298,10 +298,14 @@ export function GameFlowView({
     [currentRound, reviewAssignment?.answerId, selfId],
   );
 
+  const honestyMax = localizedReviewCard?.honesty ?? reviewCard?.honesty ?? 1;
   const justiceMax = localizedReviewCard?.justice ?? reviewCard?.justice ?? 1;
   const responsibilityMax = localizedReviewCard?.responsibility ?? reviewCard?.responsibility ?? 1;
 
   const [answerDraft, setAnswerDraft] = useState('');
+  const [honestyValue, setHonestyValue] = useState(() =>
+    clampRatingToCard(existingRating?.honesty, honestyMax),
+  );
   const [justiceValue, setJusticeValue] = useState(() =>
     clampRatingToCard(existingRating?.justice, justiceMax),
   );
@@ -315,11 +319,19 @@ export function GameFlowView({
   }, [existingAnswer?.text]);
 
   useEffect(() => {
+    setHonestyValue(clampRatingToCard(existingRating?.honesty, honestyMax));
     setJusticeValue(clampRatingToCard(existingRating?.justice, justiceMax));
     setResponsibilityValue(
       clampRatingToCard(existingRating?.responsibility, responsibilityMax),
     );
-  }, [existingRating?.justice, existingRating?.responsibility, justiceMax, responsibilityMax]);
+  }, [
+    existingRating?.honesty,
+    existingRating?.justice,
+    existingRating?.responsibility,
+    honestyMax,
+    justiceMax,
+    responsibilityMax,
+  ]);
 
   useEffect(() => {
     setAppealRequested(false);
@@ -345,6 +357,7 @@ export function GameFlowView({
   const scoreboardLabels: ScoreboardLabels = useMemo(
     () => ({
       player: t('gameFlow.columns.player'),
+      honesty: t('gameFlow.columns.honesty'),
       points: t('gameFlow.columns.points'),
       justice: t('gameFlow.columns.justice'),
       responsibility: t('gameFlow.columns.responsibility'),
@@ -356,6 +369,7 @@ export function GameFlowView({
     () => ({
       player: t('gameFlow.columns.player'),
       card: t('gameFlow.columns.card'),
+      honesty: t('gameFlow.columns.honesty'),
       justice: t('gameFlow.columns.justice'),
       responsibility: t('gameFlow.columns.responsibility'),
       points: t('gameFlow.columns.points'),
@@ -477,34 +491,51 @@ export function GameFlowView({
     );
   }, [appealRating, currentRoundPhase]);
 
-  const handleAppealClick = useCallback(() => {
-    if (
-      !onSubmitAppeal ||
-      !existingAnswer ||
-      !appealAllowed ||
-      !appealRating ||
-      !currentRound
-    ) {
-      return;
-    }
-    setAppealRequested(true);
-    void onSubmitAppeal({
-      answerId: existingAnswer.id,
-      ratingId: appealRating.id,
-      roundNumber: currentRound.roundNumber,
-      justice: appealRating.justice,
-      responsibility: appealRating.responsibility,
-      tone: 'calm',
-    })
-      .then((ok) => {
+  const handleAppealSubmit = useCallback(
+    async (input: { tone: RoundAppealTone; reason?: string | null }) => {
+      if (
+        !onSubmitAppeal ||
+        !existingAnswer ||
+        !appealAllowed ||
+        !appealRating ||
+        !currentRound ||
+        appealRequested
+      ) {
+        return false;
+      }
+
+      setAppealRequested(true);
+
+      try {
+        const ok = await onSubmitAppeal({
+          answerId: existingAnswer.id,
+          ratingId: appealRating.id,
+          roundNumber: currentRound.roundNumber,
+          justice: appealRating.justice,
+          responsibility: appealRating.responsibility,
+          tone: input.tone,
+          reason: input.reason ?? null,
+        });
+
         if (!ok) {
           setAppealRequested(false);
         }
-      })
-      .catch(() => {
+
+        return ok;
+      } catch (error) {
         setAppealRequested(false);
-      });
-  }, [appealAllowed, appealRating, currentRound, existingAnswer, onSubmitAppeal]);
+        return false;
+      }
+    },
+    [
+      appealAllowed,
+      appealRating,
+      appealRequested,
+      currentRound,
+      existingAnswer,
+      onSubmitAppeal,
+    ],
+  );
 
   const appealDisabled =
     !onSubmitAppeal ||
@@ -645,6 +676,13 @@ export function GameFlowView({
   const reviewNoAssignmentLabel = useMemo(() => t('gameFlow.noReviewAssignment'), [t]);
   const reviewHasAssignment = Boolean(reviewAssignment);
 
+  const handleHonestyChange = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      setHonestyValue(Number(event.target.value));
+    },
+    [],
+  );
+
   const handleJusticeChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
       setJusticeValue(Number(event.target.value));
@@ -665,10 +703,11 @@ export function GameFlowView({
     }
     void onSubmitRating({
       answerId: reviewAssignment.answerId,
+      honesty: honestyValue,
       justice: justiceValue,
       responsibility: responsibilityValue,
     });
-  }, [justiceValue, onSubmitRating, responsibilityValue, reviewAssignment]);
+  }, [honestyValue, justiceValue, onSubmitRating, responsibilityValue, reviewAssignment]);
 
   const resultsDescription = useMemo(() => t('gameFlow.resultsDescription'), [t]);
   const resultsEmptyLabel = useMemo(() => t('gameFlow.noRoundScores'), [t]);
@@ -740,10 +779,13 @@ export function GameFlowView({
       awaitingLabel: reviewAwaitingLabel,
       card: localizedReviewCard,
       answer: reviewAnswer,
+      honestyMax,
       justiceMax,
       responsibilityMax,
+      honestyValue,
       justiceValue,
       responsibilityValue,
+      onHonestyChange: handleHonestyChange,
       onJusticeChange: handleJusticeChange,
       onResponsibilityChange: handleResponsibilityChange,
       onSubmit: handleSubmitRating,
@@ -756,9 +798,12 @@ export function GameFlowView({
     }),
     [
       existingRating,
+      handleHonestyChange,
       handleJusticeChange,
       handleResponsibilityChange,
       handleSubmitRating,
+      honestyMax,
+      honestyValue,
       justiceMax,
       justiceValue,
       localizedReviewCard,
@@ -767,13 +812,13 @@ export function GameFlowView({
       ratingsSubmitted,
       responsibilityMax,
       responsibilityValue,
+      reviewAnswer,
       reviewAssignmentsCount,
       reviewAwaitingLabel,
       reviewHasAssignment,
       reviewNoAssignmentLabel,
       reviewPendingLabel,
       reviewProgressLabel,
-      reviewAnswer,
       translate,
     ],
   );
@@ -790,18 +835,19 @@ export function GameFlowView({
       yourAnswerLabel: resultsYourAnswerLabel,
       appealHint,
       appealButtonLabel: resultsAppealButtonLabel,
+      appealStatus: safeAppealStatus,
       appealError: safeAppealStatus.error,
       appealButtonDisabled,
-      onAppealClick: handleAppealClick,
+      onAppealSubmit: handleAppealSubmit,
       existingAnswer,
       t: translate,
     }),
     [
       appealButtonDisabled,
       appealHint,
+      handleAppealSubmit,
       currentRoundNumber,
       existingAnswer,
-      handleAppealClick,
       players,
       progressCard,
       resultsAppealButtonLabel,
@@ -810,7 +856,7 @@ export function GameFlowView({
       resultsYourAnswerLabel,
       roundScoreboardLabels,
       roundScores,
-      safeAppealStatus.error,
+      safeAppealStatus,
       translate,
     ],
   );

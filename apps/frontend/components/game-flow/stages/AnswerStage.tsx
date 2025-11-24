@@ -20,7 +20,6 @@ export interface AnswerStageProps {
   existingAnswer: GameRoundAnswer | null;
   placeholder: string;
   t: TranslateFn;
-  showGuidance: boolean;
 }
 
 export function AnswerStage({
@@ -37,7 +36,6 @@ export function AnswerStage({
   submitDisabled,
   existingAnswer,
   placeholder,
-  showGuidance,
   t,
 }: AnswerStageProps) {
   return (
@@ -64,14 +62,10 @@ export function AnswerStage({
                   {assignment.description}
                 </p>
                 <div className="flex flex-wrap gap-3 text-xs text-slate-400">
+                  <span>🪞 {assignment.honesty}</span>
                   <span>⚖ {assignment.justice}</span>
                   <span>🤝 {assignment.responsibility}</span>
                 </div>
-                {showGuidance && assignment.guidance ? (
-                  <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-100">
-                    {assignment.guidance}
-                  </p>
-                ) : null}
               </>
             ) : (
               <p className="text-sm text-slate-400">

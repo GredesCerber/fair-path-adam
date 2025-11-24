@@ -1473,36 +1473,18 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     const maxHonesty = targetCard?.honesty ?? 1;
     const maxJustice = targetCard?.justice ?? 1;
     const maxResponsibility = targetCard?.responsibility ?? 1;
-    const baseHonesty = maxHonesty * 0.6;
-    const baseJustice = maxJustice * 0.6;
-    const baseResponsibility = maxResponsibility * 0.6;
-    const isSelfReview = answer?.playerId === assignment.reviewerId;
-
-    const applyVariation = (
-      base: number,
-      cap: number,
-      spreadRatio = 0.2,
-    ) => clampRating(base + (Math.random() - 0.5) * spreadRatio * cap, cap);
-
-    if (isSelfReview) {
+    if (!targetCard) {
       return {
-        honesty: applyVariation(maxHonesty * 0.5, maxHonesty, 0.1),
-        justice: applyVariation(maxJustice * 0.5, maxJustice, 0.1),
-        responsibility: applyVariation(
-          maxResponsibility * 0.5,
-          maxResponsibility,
-          0.1,
-        ),
+        honesty: clampRating(0.5, maxHonesty),
+        justice: clampRating(0.5, maxJustice),
+        responsibility: clampRating(0.5, maxResponsibility),
       };
     }
 
     return {
-      honesty: applyVariation(baseHonesty, maxHonesty),
-      justice: applyVariation(baseJustice, maxJustice),
-      responsibility: applyVariation(
-        baseResponsibility,
-        maxResponsibility,
-      ),
+      honesty: clampRating(maxHonesty, maxHonesty),
+      justice: clampRating(maxJustice, maxJustice),
+      responsibility: clampRating(maxResponsibility, maxResponsibility),
     };
   }
 

@@ -55,6 +55,7 @@ export type SubmitAppealInput = {
 type MinimalAppealAdvanceInput = {
   appealId: string;
   roundNumber: number;
+  targetStage?: 'DISCUSSION' | 'VOTING';
   deadlineSeconds?: number;
 };
 

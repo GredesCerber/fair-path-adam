@@ -928,6 +928,7 @@ export default function GameRoomPage() {
     async (input: {
       appealId: string;
       roundNumber: number;
+      targetStage?: 'DISCUSSION' | 'VOTING';
       deadlineSeconds?: number;
     }) => {
       if (!roomId || !self || !isHost) {
@@ -950,7 +951,7 @@ export default function GameRoomPage() {
             roundNumber: input.roundNumber,
             appealId: input.appealId,
             actorId: self.id,
-            targetStage: 'VOTING',
+            targetStage: input.targetStage ?? 'DISCUSSION',
             ...(input.deadlineSeconds !== undefined
               ? { deadlineSeconds: input.deadlineSeconds }
               : {}),

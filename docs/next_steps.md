@@ -34,9 +34,11 @@
   - 21.11: Обновлены `RoomLayout` и макет игровых фаз (`GameFlowView`): контент центрируется в пределах 7xl, секции получают `min-width: 0`, AppealPanel остается одно-колоночной до xl-брейкпоинта, убраны наложения таймлайна и панели хоста.
   - 24.11: Запущен вынос фаз `GameFlowView` в модуль `components/game-flow` (Idle/Answer/Review/Results/Appeal/Final), прогресс-бары и таблица очков перенесены в отдельные компоненты.
   - 25.11: `GameFlowView` полностью переведён на модульные стадии; новый контроллер использует `RoomExperience` и общий таймлайн без дублирования JSX.
+  - 25.11: Ограничен доступ к REST `/api/cards` — теперь все эндпоинты требуют `ADMIN_EMAILS` (см. `requireAdmin`).
   - 25.11: Исправлена ошибка `ScoreboardTable` (guard для `honestyTotal`/`justiceTotal`/`responsibilityTotal`), проведена диагностика автоудаления комнат — `purgeStaleRooms` игнорирует комнаты с игроками в статусе `ACTIVE`/`DISCONNECTED`, даже если сессии давно закрыты.
   - 26.11: В работе аудит `GameFlowView` и связанных компонентов — провести финализацию раскладки `components/game-flow/*`, сформировать план переезда `RoomCreateForm`, `RoomOverview`, `GameView` в доменные каталоги (legacy/lobby/shared) перед включением `ROOM_UI_V2` по умолчанию.
   - 26.11: Исправлены артефакты кодировки в `GameFlowView`, добавлен barrel `components/game-flow/index.ts` и вынесен контроллер стадий `useStageController`; `GameFlowView` теперь собирает пропсы стадий через мемоизированный конфиг, апелляционная панель переиспользует те же данные.
+  - 27.11: Добавлено модальное окно ввода пароля при подключении к приватной комнате (`pages/game/[roomId].tsx` + `useRoomState`), обновлены ru/kz локализации; требуется прогнать UX через альтернативные точки входа (прямой переход, повторное подключение).
 - [DONE] Реструктурировать сиды карточек и документацию Card Manager
   - Ответственный: GitHub Copilot
   - 27.11: Вынос набора карточек в `prisma/data/cards/index.ts` завершён, `prisma/seed.ts` переподключён к модулю. Обновили документацию (`docs/gameplay/card_manager*.md`, `docs/architecture/rooms_and_rounds.md`) и дополнили `docs/gameplay/card_library.md`.

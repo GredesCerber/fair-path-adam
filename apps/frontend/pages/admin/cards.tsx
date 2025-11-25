@@ -96,7 +96,21 @@ export default function AdminCards() {
     try {
       setLoading(true);
       setError(null);
+      const accessToken =
+        typeof window !== 'undefined'
+          ? window.localStorage.getItem('accessToken')
+          : null;
+
+      if (!accessToken) {
+        throw new Error(t('admin.cards.messages.authRequired'));
+      }
+
+      const headers: HeadersInit = {
+        Authorization: `Bearer ${accessToken}`,
+      };
+
       const res = await fetch(`${BACKEND_BASE}/api/cards`, {
+        headers,
         credentials: 'include',
       });
 
@@ -160,6 +174,16 @@ export default function AdminCards() {
 
       const method = editingCard ? 'PUT' : 'POST';
 
+      const accessToken =
+        typeof window !== 'undefined'
+          ? window.localStorage.getItem('accessToken')
+          : null;
+
+      if (!accessToken) {
+        setError(t('admin.cards.messages.authRequired'));
+        return;
+      }
+
       // Convert form data to API format
       const translations = [];
       if (formData.translations.ru.title) {
@@ -193,7 +217,10 @@ export default function AdminCards() {
 
       const res = await fetch(url, {
         method,
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
         credentials: 'include',
         body: JSON.stringify(requestBody),
       });
@@ -233,9 +260,22 @@ export default function AdminCards() {
 
     try {
       setError(null);
+      const accessToken =
+        typeof window !== 'undefined'
+          ? window.localStorage.getItem('accessToken')
+          : null;
+
+      if (!accessToken) {
+        setError(t('admin.cards.messages.authRequired'));
+        return;
+      }
+
       const res = await fetch(`${BACKEND_BASE}/api/cards/${cardId}`, {
         method: 'DELETE',
         credentials: 'include',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
       });
 
       if (!res.ok) {

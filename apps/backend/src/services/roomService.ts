@@ -325,24 +325,32 @@ export async function joinRoom(input: JoinRoomInput): Promise<SharedRoom> {
     throw withStatus(new Error('room_not_found'), 404);
   }
 
-  const config = buildRoomConfig(room);
-
-  if (room.passwordHash) {
-    if (!password) {
-      throw withStatus(new Error('password_required'), 403);
-    }
-    const match = await bcrypt.compare(password, room.passwordHash);
-    if (!match) {
-      throw withStatus(new Error('invalid_password'), 403);
-    }
-  }
-
   const existingPlayer = room.players.find(
     (player: PlayerSnapshot) => player.userId === userId,
   );
   const existingPlayerStatus = existingPlayer
     ? mapPlayerStatus(existingPlayer.status)
     : null;
+  const hasActiveRecord =
+    existingPlayerStatus !== null && existingPlayerStatus !== 'LEFT';
+
+  const providedPassword =
+    typeof password === 'string' && password.trim().length > 0
+      ? password.trim()
+      : null;
+
+  if (room.passwordHash) {
+    if (providedPassword) {
+      const match = await bcrypt.compare(providedPassword, room.passwordHash);
+      if (!match) {
+        throw withStatus(new Error('invalid_password'), 403);
+      }
+    } else if (!hasActiveRecord) {
+      throw withStatus(new Error('password_required'), 403);
+    }
+  }
+
+  const config = buildRoomConfig(room);
   const hasPlayerRecord = Boolean(existingPlayer);
   const isExistingActivePlayer =
     existingPlayerStatus !== null && existingPlayerStatus !== 'LEFT';

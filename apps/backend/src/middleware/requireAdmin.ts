@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 
 let cachedAdminSet: Set<string> | null = null;
 
-function loadAdminEmails(): Set<string> {
+export function loadAdminEmails(): Set<string> {
   if (cachedAdminSet) {
     return cachedAdminSet;
   }

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth';
 import { requireAdmin } from '../middleware/requireAdmin';
+import { requireCardAccess } from '../middleware/requireCardAccess';
 import {
   createCard,
   deleteCard,
@@ -13,6 +14,9 @@ import {
 const router = Router();
 const allowedCategories = new Set(['HONESTY', 'FAIRNESS', 'RESPONSIBILITY']);
 const allowedLocales = new Set(['ru', 'kz']);
+
+router.use(requireAuth);
+router.use(requireCardAccess);
 
 router.get('/', async (req, res, next) => {
   try {
@@ -64,7 +68,7 @@ router.get('/by-key/:key', async (req, res, next) => {
   }
 });
 
-router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
+router.post('/', requireAdmin, async (req, res, next) => {
   try {
     const {
       key,
@@ -140,7 +144,7 @@ router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
   }
 });
 
-router.put('/:cardId', requireAuth, requireAdmin, async (req, res, next) => {
+router.put('/:cardId', requireAdmin, async (req, res, next) => {
   try {
     const {
       key,
@@ -211,7 +215,7 @@ router.put('/:cardId', requireAuth, requireAdmin, async (req, res, next) => {
   }
 });
 
-router.delete('/:cardId', requireAuth, requireAdmin, async (req, res, next) => {
+router.delete('/:cardId', requireAdmin, async (req, res, next) => {
   try {
     await deleteCard(req.params.cardId);
     res.status(204).send();

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import type { GetServerSideProps } from 'next';
 import { useRouter } from 'next/router';
 import { useTranslation } from 'next-i18next';
@@ -120,8 +120,16 @@ export default function GameRoomPage() {
   const roomIdParam = router.query.roomId;
   const roomId = typeof roomIdParam === 'string' ? roomIdParam : undefined;
 
-  const { state, reversedTimeline, loading, error, deletion, deleted } =
-    useRoomState(roomId);
+  const {
+    state,
+    reversedTimeline,
+    loading,
+    error,
+    deletion,
+    deleted,
+    passwordPrompt,
+    submitPassword: submitRoomPassword,
+  } = useRoomState(roomId);
   const room = state?.room ?? null;
   const {
     state: roundState,
@@ -261,6 +269,24 @@ export default function GameRoomPage() {
     isPending: false,
     error: null,
   }));
+  const [joinPassword, setJoinPassword] = useState('');
+  const [joinPasswordSubmitting, setJoinPasswordSubmitting] = useState(false);
+  const [joinPasswordError, setJoinPasswordError] = useState<string | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (!passwordPrompt.required) {
+      setJoinPassword('');
+      setJoinPasswordError(null);
+      setJoinPasswordSubmitting(false);
+      return;
+    }
+
+    if (passwordPrompt.error) {
+      setJoinPasswordError(passwordPrompt.error);
+    }
+  }, [passwordPrompt.required, passwordPrompt.error]);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -1344,6 +1370,58 @@ export default function GameRoomPage() {
     }
   }, [room?.status]);
 
+  const handleJoinPasswordSubmit = useCallback(
+    async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      if (joinPasswordSubmitting) {
+        return;
+      }
+
+      const trimmed = joinPassword.trim();
+      if (trimmed.length === 0) {
+        setJoinPasswordError(t('rooms.passwordPrompt.required'));
+        return;
+      }
+
+      setJoinPasswordError(null);
+      setJoinPasswordSubmitting(true);
+      const result = await submitRoomPassword(trimmed);
+      setJoinPasswordSubmitting(false);
+
+      if (!result.ok) {
+        if (
+          result.code === 'password_required' ||
+          result.code === 'invalid_password'
+        ) {
+          return;
+        }
+
+        if (result.message) {
+          setJoinPasswordError(result.message);
+        } else {
+          setJoinPasswordError(t('rooms.errors.joinFailed'));
+        }
+        return;
+      }
+
+      setJoinPassword('');
+      setJoinPasswordError(null);
+    },
+    [
+      joinPassword,
+      joinPasswordSubmitting,
+      submitRoomPassword,
+      t,
+    ],
+  );
+
+  const handleJoinPasswordCancel = useCallback(() => {
+    setJoinPassword('');
+    setJoinPasswordError(null);
+    setJoinPasswordSubmitting(false);
+    void router.push('/rooms');
+  }, [router]);
+
   const hostName = hostPlayer?.displayName ?? null;
   const timelineEvents = reversedTimeline ?? [];
   const timelineLoading =
@@ -1371,6 +1449,84 @@ export default function GameRoomPage() {
 
   return (
     <>
+      {passwordPrompt.required ? (
+        <div className="fixed inset-0 z-20 flex items-center justify-center bg-slate-950/80 px-4">
+          <div
+            className="w-full max-w-sm rounded-lg border border-slate-700 bg-slate-900 p-6 shadow-lg"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="room-password-title"
+          >
+            <h2
+              id="room-password-title"
+              className="text-lg font-semibold text-slate-100"
+            >
+              {t('rooms.passwordPrompt.title')}
+            </h2>
+            <p className="mt-2 text-sm text-slate-400">
+              {t('rooms.passwordPrompt.description')}
+            </p>
+
+            <form
+              className="mt-4 space-y-4"
+              onSubmit={handleJoinPasswordSubmit}
+            >
+              {joinPasswordError ? (
+                <div className="rounded-md border border-rose-500/70 bg-rose-900/30 px-3 py-2 text-sm text-rose-100">
+                  {joinPasswordError}
+                </div>
+              ) : null}
+
+              <label className="flex flex-col gap-2 text-sm">
+                <span className="font-medium text-slate-200">
+                  {t('rooms.passwordPrompt.label')}
+                </span>
+                <input
+                  type="password"
+                  className="w-full rounded-md border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-slate-100 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/50 disabled:opacity-60"
+                  value={joinPassword}
+                  onChange={(event) => {
+                    setJoinPassword(event.target.value);
+                    if (joinPasswordError) {
+                      setJoinPasswordError(null);
+                    }
+                  }}
+                  placeholder={t('rooms.passwordPrompt.placeholder')}
+                  autoComplete="off"
+                  inputMode="text"
+                  name="join-room-passcode"
+                  data-lpignore="true"
+                  data-1p-ignore="true"
+                  spellCheck={false}
+                  autoCapitalize="off"
+                  autoFocus
+                  disabled={joinPasswordSubmitting}
+                />
+              </label>
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  className="rounded-md border border-slate-600 px-4 py-2 text-sm font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-800 disabled:opacity-60"
+                  onClick={handleJoinPasswordCancel}
+                  disabled={joinPasswordSubmitting}
+                >
+                  {t('rooms.passwordPrompt.cancel')}
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-md bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-sky-500 disabled:opacity-60"
+                  disabled={joinPasswordSubmitting}
+                >
+                  {joinPasswordSubmitting
+                    ? t('rooms.passwordPrompt.submitting')
+                    : t('rooms.passwordPrompt.submit')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
       <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6">
         <header className="flex flex-col gap-2 text-slate-100">
           <h1 className="text-2xl font-semibold">

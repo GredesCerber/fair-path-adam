@@ -330,8 +330,13 @@ export function RoomCreateForm({
                   setPrivacy(DEFAULT_CONFIG.privacy);
                 }
               }}
-              autoComplete="new-password"
-              name="room-password"
+              autoComplete="off"
+              inputMode="text"
+              name="room-access-passcode"
+              data-lpignore="true"
+              data-1p-ignore="true"
+              spellCheck={false}
+              autoCapitalize="off"
               className="rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white outline-none focus:border-primary"
             />
             <span className="text-xs text-slate-500">

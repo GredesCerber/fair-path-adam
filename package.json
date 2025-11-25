@@ -2,7 +2,7 @@
   "name": "fairpathadam",
   "version": "0.1.0",
   "private": true,
-  "packageManager": "pnpm@9.12.0",
+  "packageManager": "pnpm@10.23.0",
   "scripts": {
     "dev:all": "pnpm run build:packages && turbo run dev --parallel",
     "dev": "concurrently \"pnpm --filter backend dev\" \"pnpm --filter frontend dev\" -k",

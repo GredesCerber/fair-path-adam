@@ -203,6 +203,7 @@ async function fetchRoomWithRelations(
 
 export async function listRooms(): Promise<RoomListItem[]> {
   const rooms = (await prisma.room.findMany({
+    where: { isPrivate: false },
     include: roomInclude,
     orderBy: { createdAt: 'desc' },
   })) as unknown as RoomWithRelations[];

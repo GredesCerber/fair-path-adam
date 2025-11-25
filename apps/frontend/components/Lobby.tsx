@@ -1,19 +1,26 @@
 import type { PlayerState } from '@fairpath/shared/types/entities';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import Image from 'next/image';
 import {
   ExclamationTriangleIcon,
+  ClipboardDocumentCheckIcon,
+  ClipboardDocumentIcon,
   LinkIcon,
+  QrCodeIcon,
   QuestionMarkCircleIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
 import { Card } from '@fairpath/ui';
+import { QRCodeSVG } from 'qrcode.react';
 
 export interface LobbyProps {
   players: PlayerState[];
   spectators?: PlayerState[];
   roomCode: string;
   self?: PlayerState | null;
+  shareUrl?: string;
+  isPrivateRoom?: boolean;
   isSpectator?: boolean;
   onToggleReady?: () => void;
   readyDisabled?: boolean;
@@ -39,6 +46,8 @@ export const Lobby = ({
   spectators = [],
   roomCode,
   self,
+  shareUrl,
+  isPrivateRoom = false,
   isSpectator = false,
   onToggleReady,
   readyDisabled,
@@ -94,6 +103,71 @@ export const Lobby = ({
   const readyProgressText = players.length
     ? t('lobby.readySummary', { ready: readyCount, total: totalCount })
     : t('lobby.waiting');
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
+  const [showQr, setShowQr] = useState(false);
+  const copyFeedback =
+    copyStatus === 'copied'
+      ? t('lobby.share.copySuccess')
+      : copyStatus === 'error'
+        ? t('lobby.share.copyError')
+        : null;
+  const shareDisabled = !shareUrl;
+  const shareBadgeLabel = t(
+    isPrivateRoom ? 'lobby.share.badges.private' : 'lobby.share.badges.public',
+  );
+  const shareBadgeClass = isPrivateRoom
+    ? 'border-rose-500/40 bg-rose-500/10 text-rose-200'
+    : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200';
+  const CopyIcon = useMemo(
+    () => (copyStatus === 'copied' ? ClipboardDocumentCheckIcon : ClipboardDocumentIcon),
+    [copyStatus],
+  );
+
+  useEffect(() => {
+    if (copyStatus === 'idle') return;
+    const timeout = setTimeout(() => {
+      setCopyStatus('idle');
+    }, 2500);
+    return () => clearTimeout(timeout);
+  }, [copyStatus]);
+
+  useEffect(() => {
+    if (!shareUrl) {
+      setShowQr(false);
+      setCopyStatus('idle');
+    }
+  }, [shareUrl]);
+
+  const handleCopyShareUrl = useCallback(async () => {
+    if (!shareUrl) return;
+
+    const writeClipboard = async () => {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        return true;
+      }
+      return false;
+    };
+
+    try {
+      const copiedViaNavigator = await writeClipboard();
+      if (!copiedViaNavigator) {
+        const textarea = document.createElement('textarea');
+        textarea.value = shareUrl;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'absolute';
+        textarea.style.left = '-9999px';
+        document.body.appendChild(textarea);
+        textarea.select();
+        const copied = document.execCommand('copy');
+        document.body.removeChild(textarea);
+        if (!copied) throw new Error('execCommand failed');
+      }
+      setCopyStatus('copied');
+    } catch {
+      setCopyStatus('error');
+    }
+  }, [shareUrl]);
 
   const renderHostControls = () => {
     if (!showHostControls) return null;
@@ -395,19 +469,92 @@ export const Lobby = ({
           </Card>
 
           <Card className="border border-slate-800/70 bg-slate-900/60 p-6 text-slate-100 shadow-inner shadow-slate-950/30">
-            <div className="space-y-3">
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">
-                {t('lobby.quickActionsTitle')}
-              </h3>
-              <div className="space-y-2 text-sm text-slate-300">
-                <div className="flex items-center gap-2">
-                  <LinkIcon className="h-5 w-5 text-slate-400" aria-hidden="true" />
-                  <span>{t('lobby.quickActions.shareLink')}</span>
+            <div className="space-y-4">
+              <header className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-2 text-slate-300">
+                  <LinkIcon className="h-5 w-5" aria-hidden="true" />
+                  <h3 className="text-sm font-semibold uppercase tracking-wide">
+                    {t('lobby.share.title')}
+                  </h3>
                 </div>
-                <div className="flex items-center gap-2 text-slate-400">
-                  <QuestionMarkCircleIcon className="h-5 w-5" aria-hidden="true" />
-                  <span>{t('lobby.quickActions.walkthrough')}</span>
+                <span
+                  className={`inline-flex items-center rounded-full border px-3 py-1 text-[10px] font-semibold uppercase tracking-wide ${shareBadgeClass}`}
+                >
+                  {shareBadgeLabel}
+                </span>
+              </header>
+              <p className="text-xs text-slate-400">
+                {shareDisabled ? t('lobby.share.missing') : t('lobby.share.description')}
+              </p>
+              <label className="block text-xs text-slate-400">
+                {t('lobby.share.inputLabel')}
+                <div className="mt-2 flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={shareUrl ?? ''}
+                    readOnly
+                    onFocus={(event) => event.target.select()}
+                    className="w-full rounded-lg border border-slate-700 bg-slate-950/60 px-3 py-2 text-sm text-slate-100 focus:border-indigo-500 focus:outline-none"
+                    aria-label={t('lobby.share.inputLabel')}
+                  />
                 </div>
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyShareUrl}
+                  className="inline-flex items-center gap-2 rounded bg-indigo-600 px-3 py-2 text-sm font-semibold text-indigo-50 shadow hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  disabled={shareDisabled}
+                >
+                  <CopyIcon className="h-5 w-5" aria-hidden="true" />
+                  <span>
+                    {copyStatus === 'copied'
+                      ? t('lobby.share.copySuccess')
+                      : t('lobby.share.copy')}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowQr((prev) => !prev)}
+                  className="inline-flex items-center gap-2 rounded border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-100 shadow hover:border-indigo-500 hover:text-indigo-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  disabled={shareDisabled}
+                >
+                  <QrCodeIcon className="h-5 w-5" aria-hidden="true" />
+                  <span>
+                    {showQr ? t('lobby.share.hideQr') : t('lobby.share.showQr')}
+                  </span>
+                </button>
+              </div>
+              {copyFeedback ? (
+                <p
+                  className={`text-xs ${copyStatus === 'error' ? 'text-rose-300' : 'text-emerald-300'}`}
+                >
+                  {copyFeedback}
+                </p>
+              ) : null}
+              {isPrivateRoom ? (
+                <p className="text-xs text-slate-400">
+                  {t('lobby.share.privateNotice')}
+                </p>
+              ) : null}
+              {showQr && shareUrl ? (
+                <div className="flex justify-center pt-2">
+                  <div className="rounded-lg border border-slate-800/60 bg-slate-950/80 p-4">
+                    <QRCodeSVG
+                      value={shareUrl}
+                      size={160}
+                      bgColor="transparent"
+                      fgColor="#f8fafc"
+                    />
+                    <p className="mt-2 text-center text-[11px] text-slate-500">
+                      {t('lobby.share.qrHelp')}
+                    </p>
+                  </div>
+                </div>
+              ) : null}
+              <div className="flex items-center gap-2 pt-2 text-xs text-slate-400">
+                <QuestionMarkCircleIcon className="h-5 w-5" aria-hidden="true" />
+                <span>{t('lobby.quickActions.walkthrough')}</span>
               </div>
             </div>
           </Card>

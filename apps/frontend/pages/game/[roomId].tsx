@@ -269,6 +269,7 @@ export default function GameRoomPage() {
     isPending: false,
     error: null,
   }));
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [joinPassword, setJoinPassword] = useState('');
   const [joinPasswordSubmitting, setJoinPasswordSubmitting] = useState(false);
   const [joinPasswordError, setJoinPasswordError] = useState<string | null>(
@@ -299,6 +300,16 @@ export default function GameRoomPage() {
       setViewerUserId(decoded);
     }
   }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !roomId) {
+      setShareUrl(null);
+      return;
+    }
+
+    const origin = window.location.origin;
+    setShareUrl(`${origin}/game/${roomId}`);
+  }, [roomId]);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -1593,6 +1604,8 @@ export default function GameRoomPage() {
                   players={players}
                   spectators={spectators}
                   roomCode={room.code}
+                  shareUrl={shareUrl ?? undefined}
+                  isPrivateRoom={Boolean(room.isPrivate)}
                   self={self ?? undefined}
                   isSpectator={isSpectator}
                   onToggleReady={self ? handleToggleReady : undefined}

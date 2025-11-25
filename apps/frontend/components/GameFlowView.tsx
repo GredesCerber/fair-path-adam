@@ -1,4 +1,4 @@
-import { ChangeEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import type {
   GameFlowPhase,
@@ -318,24 +318,155 @@ export function GameFlowView({
   );
   const [appealRequested, setAppealRequested] = useState(false);
 
+  const reviewAssignmentId = reviewAssignment?.answerId ?? null;
+  const assignmentIdRef = useRef<string | null>(reviewAssignmentId);
+  const lastSyncedRatingRef = useRef<
+    | {
+        honesty: number;
+        justice: number;
+        responsibility: number;
+      }
+    | null
+  >(null);
+
   useEffect(() => {
     setAnswerDraft(existingAnswer?.text ?? '');
   }, [existingAnswer?.text]);
 
   useEffect(() => {
-    setHonestyValue(clampRatingToCard(existingRating?.honesty, honestyMax));
-    setJusticeValue(clampRatingToCard(existingRating?.justice, justiceMax));
-    setResponsibilityValue(
-      clampRatingToCard(existingRating?.responsibility, responsibilityMax),
-    );
+    const ratingSnapshot = existingRating
+      ? {
+          honesty: clampRatingToCard(existingRating.honesty, honestyMax),
+          justice: clampRatingToCard(existingRating.justice, justiceMax),
+          responsibility: clampRatingToCard(
+            existingRating.responsibility,
+            responsibilityMax,
+          ),
+        }
+      : null;
+
+    const assignmentChanged = reviewAssignmentId !== assignmentIdRef.current;
+
+    if (assignmentChanged) {
+      assignmentIdRef.current = reviewAssignmentId;
+
+      if (ratingSnapshot) {
+        if (honestyValue !== ratingSnapshot.honesty) {
+          setHonestyValue(ratingSnapshot.honesty);
+        }
+        if (justiceValue !== ratingSnapshot.justice) {
+          setJusticeValue(ratingSnapshot.justice);
+        }
+        if (responsibilityValue !== ratingSnapshot.responsibility) {
+          setResponsibilityValue(ratingSnapshot.responsibility);
+        }
+        lastSyncedRatingRef.current = ratingSnapshot;
+      } else if (reviewAssignmentId) {
+        const defaultHonesty = clampRatingToCard(null, honestyMax);
+        const defaultJustice = clampRatingToCard(null, justiceMax);
+        const defaultResponsibility = clampRatingToCard(null, responsibilityMax);
+
+        if (honestyValue !== defaultHonesty) {
+          setHonestyValue(defaultHonesty);
+        }
+        if (justiceValue !== defaultJustice) {
+          setJusticeValue(defaultJustice);
+        }
+        if (responsibilityValue !== defaultResponsibility) {
+          setResponsibilityValue(defaultResponsibility);
+        }
+        lastSyncedRatingRef.current = null;
+      } else {
+        lastSyncedRatingRef.current = null;
+      }
+
+      return;
+    }
+
+    if (ratingSnapshot) {
+      const previous = lastSyncedRatingRef.current;
+      const changed =
+        !previous ||
+        previous.honesty !== ratingSnapshot.honesty ||
+        previous.justice !== ratingSnapshot.justice ||
+        previous.responsibility !== ratingSnapshot.responsibility;
+
+      if (changed) {
+        if (honestyValue !== ratingSnapshot.honesty) {
+          setHonestyValue(ratingSnapshot.honesty);
+        }
+        if (justiceValue !== ratingSnapshot.justice) {
+          setJusticeValue(ratingSnapshot.justice);
+        }
+        if (responsibilityValue !== ratingSnapshot.responsibility) {
+          setResponsibilityValue(ratingSnapshot.responsibility);
+        }
+        lastSyncedRatingRef.current = ratingSnapshot;
+      }
+    } else if (lastSyncedRatingRef.current !== null) {
+      lastSyncedRatingRef.current = null;
+    }
   }, [
+    existingRating,
     existingRating?.honesty,
     existingRating?.justice,
     existingRating?.responsibility,
     honestyMax,
+    honestyValue,
     justiceMax,
+    justiceValue,
     responsibilityMax,
+    responsibilityValue,
+    reviewAssignmentId,
   ]);
+
+  useEffect(() => {
+    setHonestyValue((current) => {
+      const next = clampRatingToCard(current, honestyMax);
+      if (lastSyncedRatingRef.current) {
+        lastSyncedRatingRef.current = {
+          ...lastSyncedRatingRef.current,
+          honesty: clampRatingToCard(
+            lastSyncedRatingRef.current.honesty,
+            honestyMax,
+          ),
+        };
+      }
+      return next;
+    });
+  }, [honestyMax]);
+
+  useEffect(() => {
+    setJusticeValue((current) => {
+      const next = clampRatingToCard(current, justiceMax);
+      if (lastSyncedRatingRef.current) {
+        lastSyncedRatingRef.current = {
+          ...lastSyncedRatingRef.current,
+          justice: clampRatingToCard(
+            lastSyncedRatingRef.current.justice,
+            justiceMax,
+          ),
+        };
+      }
+      return next;
+    });
+  }, [justiceMax]);
+
+  useEffect(() => {
+    setResponsibilityValue((current) => {
+      const next = clampRatingToCard(current, responsibilityMax);
+      if (lastSyncedRatingRef.current) {
+        lastSyncedRatingRef.current = {
+          ...lastSyncedRatingRef.current,
+          responsibility: clampRatingToCard(
+            lastSyncedRatingRef.current.responsibility,
+            responsibilityMax,
+          ),
+        };
+      }
+      return next;
+    });
+  }, [responsibilityMax]);
 
   useEffect(() => {
     setAppealRequested(false);

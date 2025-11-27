@@ -30,8 +30,8 @@ Drop the `--start` flag if you prefer to launch the servers later with `pnpm run
 What the bootstrap script does:
 
 1. Build all shared packages (`@fairpath/shared`, `@fairpath/game-engine`, etc.)
-2. Start the backend server on http://localhost:4000
-3. Start the frontend server on http://localhost:3000
+2. Start the backend server on http://localhost:4200
+3. Start the frontend server on http://localhost:3200
 4. Enable TypeScript watch mode for hot reloading
 
 ## Verification Checklist (2025-11-07)
@@ -90,10 +90,10 @@ For production, update the provider in `prisma/schema.prisma` to PostgreSQL and 
 ### Run Individual Services
 
 ```pwsh
-# Backend only (Express + Socket.IO on port 4000)
+# Backend only (Express + Socket.IO on port 4200)
 pnpm --filter backend dev
 
-# Frontend only (Next.js on port 3000)
+# Frontend only (Next.js on port 3200)
 pnpm --filter frontend dev
 
 # Both services (alternative to dev:all)
@@ -114,8 +114,8 @@ For Alma Linux (or any systemd-compatible Linux host) we provide a PM2-based pro
 
 The command installs dependencies, runs the Turbo build, regenerates the Prisma client, then launches two PM2 apps described in `ecosystem.config.cjs`:
 
-- `fairpath-backend`: Express + Socket.IO server (`apps/backend/dist/index.js`, port 4000 by default).
-- `fairpath-frontend`: Next.js production server (`next start`, port 3000 by default).
+- `fairpath-backend`: Express + Socket.IO server (`apps/backend/dist/index.js`, port 4200 by default).
+- `fairpath-frontend`: Next.js production server (`next start`, port 3200 by default).
 
 Deployment notes:
 
@@ -187,14 +187,14 @@ Then restart the backend. The `dev:all` command handles this automatically.
 
 ### Port already in use
 
-If ports 3000 or 4000 are occupied:
+If ports 3200 or 4200 are occupied:
 
 ```pwsh
 # Find and kill processes using the ports (PowerShell)
-Get-Process -Id (Get-NetTCPConnection -LocalPort 3000,4000).OwningProcess | Stop-Process
+Get-Process -Id (Get-NetTCPConnection -LocalPort 3200,4200).OwningProcess | Stop-Process
 
 # Or change the ports in package.json scripts:
-# frontend: "next dev -p 3001"
+# frontend: "next dev -p 3201"
 # backend: modify PORT in .env or src/config/env.ts
 ```
 
@@ -227,11 +227,11 @@ Create a `.env` file in the project root (see `.env.example` for reference):
 DATABASE_URL=file:./dev.db
 
 # Backend
-PORT=4000
+PORT=4200
 NODE_ENV=development
 
 # Frontend (prefix with NEXT_PUBLIC_ for browser access)
-NEXT_PUBLIC_BACKEND_URL=http://localhost:4000
+NEXT_PUBLIC_BACKEND_URL=http://localhost:4200
 ```
 
 ## Next Steps

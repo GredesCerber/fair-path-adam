@@ -68,11 +68,17 @@ fi
 
 ensure_command pnpm "Re-run bootstrap after installing pnpm@${PNPM_VERSION}."
 
-ENV_FILE="${REPO_ROOT}/.env"
-ENV_EXAMPLE="${REPO_ROOT}/.env.example"
-if [[ ! -f "$ENV_FILE" && -f "$ENV_EXAMPLE" ]]; then
-  step "Copying .env.example to .env"
-  cp "$ENV_EXAMPLE" "$ENV_FILE"
+ENV_GENERATOR="${REPO_ROOT}/scripts/generate-env.mjs"
+if [[ -f "$ENV_GENERATOR" ]]; then
+  step "Generating .env via scripts/generate-env.mjs"
+  node "$ENV_GENERATOR"
+else
+  ENV_FILE="${REPO_ROOT}/.env"
+  ENV_EXAMPLE="${REPO_ROOT}/.env.example"
+  if [[ ! -f "$ENV_FILE" && -f "$ENV_EXAMPLE" ]]; then
+    step "Copying .env.example to .env"
+    cp "$ENV_EXAMPLE" "$ENV_FILE"
+  fi
 fi
 
 cd "$REPO_ROOT"

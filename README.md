@@ -33,8 +33,8 @@ pnpm run dev:all
 
 The dev stack listens on:
 
-- Backend (Express + Socket.IO): http://localhost:4000
-- Frontend (Next.js): http://localhost:3000
+- Backend (Express + Socket.IO): http://localhost:4200
+- Frontend (Next.js): http://localhost:3200
 
 For detailed setup instructions and troubleshooting notes, see [docs/SETUP.md](./docs/SETUP.md).
 

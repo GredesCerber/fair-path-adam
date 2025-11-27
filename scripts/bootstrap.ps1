@@ -93,11 +93,16 @@ if (Get-Command corepack -ErrorAction SilentlyContinue) {
 
 Ensure-Command 'pnpm' "Re-run bootstrap after installing pnpm@$pnpmVersion"
 
-$envFile = Join-Path $repoRoot '.env'
-$envExampleFile = Join-Path $repoRoot '.env.example'
-if (-not (Test-Path $envFile) -and (Test-Path $envExampleFile)) {
-  Write-Step 'Copying .env.example to .env'
-  Copy-Item $envExampleFile $envFile
+$envGenerator = Join-Path $repoRoot 'scripts/generate-env.mjs'
+if (Test-Path $envGenerator) {
+  Try-Run 'node' @($envGenerator) 'Generating .env via scripts/generate-env.mjs'
+} else {
+  $envFile = Join-Path $repoRoot '.env'
+  $envExampleFile = Join-Path $repoRoot '.env.example'
+  if (-not (Test-Path $envFile) -and (Test-Path $envExampleFile)) {
+    Write-Step 'Copying .env.example to .env'
+    Copy-Item $envExampleFile $envFile
+  }
 }
 
 Try-Run 'pnpm' @('install', '--frozen-lockfile') 'Installing workspace dependencies'

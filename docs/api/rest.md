@@ -4,7 +4,7 @@ All REST routes are mounted under `/api` on the backend service. Keep this docum
 
 ## Conventions
 
-- **Base URL (local)**: `http://localhost:4000/api`
+- **Base URL (local)**: `http://localhost:4200/api`
 - **Auth**: JWT via `Authorization: Bearer <token>` header. Browser flows may rely on an `accessToken` cookie issued by `/auth/login`.
 - **Content Type**: `application/json` unless noted; auth routes also accept `application/x-www-form-urlencoded`.
 - **Errors**: `{ "error": "code", "message"?: string }`

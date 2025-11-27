@@ -13,7 +13,7 @@ import { FeedbackForm } from '../components/feedback/FeedbackForm';
 import { FeedbackSummary } from '../components/feedback/FeedbackSummary';
 
 const BACKEND_BASE =
-  process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
+  process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4200';
 const PAGE_SIZE = 10;
 const MIN_MESSAGE_LENGTH = 10;
 const MAX_MESSAGE_LENGTH = 2000;

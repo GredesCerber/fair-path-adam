@@ -1,8 +1,8 @@
 const path = require('node:path');
 
 const rootDir = __dirname;
-const backendPort = process.env.BACKEND_PORT || '4000';
-const frontendPort = process.env.FRONTEND_PORT || '3000';
+const backendPort = process.env.BACKEND_PORT || '4200';
+const frontendPort = process.env.FRONTEND_PORT || '3200';
 
 module.exports = {
   apps: [

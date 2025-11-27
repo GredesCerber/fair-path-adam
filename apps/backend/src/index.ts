@@ -9,7 +9,7 @@ import { startRoomCleanupService } from './services/roomCleanupService';
 const app = express();
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL ?? 'http://localhost:3000',
+    origin: process.env.FRONTEND_URL ?? 'http://localhost:3200',
     credentials: true,
   }),
 );
@@ -22,7 +22,7 @@ const server = http.createServer(app);
 registerSocketServer(server);
 startRoomCleanupService();
 
-const port = Number(process.env.PORT ?? 4000);
+const port = Number(process.env.PORT ?? 4200);
 server.listen(port, () => {
   process.stdout.write(
     `[backend] server running on http://localhost:${port}\n`,

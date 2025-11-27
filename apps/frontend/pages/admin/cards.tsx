@@ -4,7 +4,7 @@ import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import { useTranslation } from 'next-i18next';
 
 const BACKEND_BASE =
-  process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
+  process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4200';
 
 interface CardTranslation {
   id?: string;

@@ -159,25 +159,25 @@
 **Получить все карточки:**
 
 ```bash
-curl http://localhost:4000/api/cards
+curl http://localhost:4200/api/cards
 ```
 
 **Фильтр по локали:**
 
 ```bash
-curl http://localhost:4000/api/cards?locale=ru
+curl http://localhost:4200/api/cards?locale=ru
 ```
 
 **Фильтр по категории:**
 
 ```bash
-curl http://localhost:4000/api/cards?category=HONESTY
+curl http://localhost:4200/api/cards?category=HONESTY
 ```
 
 **Создать карточку (требует auth):**
 
 ```bash
-curl -X POST http://localhost:4000/api/cards \
+curl -X POST http://localhost:4200/api/cards \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer <token>" \
   -d '{

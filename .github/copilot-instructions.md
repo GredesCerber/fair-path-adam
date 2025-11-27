@@ -9,7 +9,7 @@
 
 ## Critical Workflows
 
-- Install with `pnpm install`. Use workspace scripts (`pnpm dev:backend`, `pnpm dev:frontend`, `pnpm dev:all`) so Turbo builds shared packages before apps. Default ports: 3000 (Next) / 4000 (API/socket).
+- Install with `pnpm install`. Use workspace scripts (`pnpm dev:backend`, `pnpm dev:frontend`, `pnpm dev:all`) so Turbo builds shared packages before apps. Default ports: 3200 (Next) / 4200 (API/socket).
 - Database: schema in `prisma/schema.prisma`. After edits run `pnpm -w prisma db push`; reseed with `pnpm db:seed` (seed uses upsert patterns in `prisma/seed.ts`).
 - Tests: `pnpm lint`, `pnpm test` for app suites, `pnpm --filter game-engine test` for engine logic, Playwright specs in `tests/e2e` (disabled by default).
 - Cleanup service (`apps/backend/src/services/roomCleanupService.ts`) auto-purges idle bot-only rooms; human players marked `ACTIVE`/`DISCONNECTED` block deletion, so keep disconnect handling in sync with `roomService.leaveRoom`.
@@ -38,4 +38,4 @@
 
 - Round/appeal handling is mid-refactor. Coordinate changes across `roundSessionService`, `useGameFlow`, and shared types before extending stages or timers.
 - Scoreboard data may omit virtue totals; guard UI reads (see `components/game-flow/ScoreboardTable.tsx`).
-- Ports 3000/4000 frequently collide with stale dev servers—stop old processes before running `pnpm dev:all`.
+- Ports 3200/4200 frequently collide with stale dev servers—stop old processes before running `pnpm dev:all`.

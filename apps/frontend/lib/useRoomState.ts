@@ -33,6 +33,7 @@ export function useRoomState(roomId?: string | null) {
     required: boolean;
     error: string | null;
   }>({ required: false, error: null });
+  const [authRequired, setAuthRequired] = useState(false);
   const activeRoomId = useRef<string | null>(null);
   const joinCredentialsRef = useRef<{ password: string | null }>({
     password: null,
@@ -49,6 +50,7 @@ export function useRoomState(roomId?: string | null) {
       setTimeline([]);
       setDeletion(null);
       setPasswordPrompt({ required: false, error: null });
+      setAuthRequired(false);
       setLoading(false);
       setError(null);
       return () => {};
@@ -60,7 +62,34 @@ export function useRoomState(roomId?: string | null) {
     setError(null);
     setDeletion(null);
     setPasswordPrompt({ required: false, error: null });
+    setAuthRequired(false);
     disableSkipRoomLeave();
+
+    let hasAccessToken = false;
+    if (typeof window !== 'undefined') {
+      try {
+        hasAccessToken = Boolean(window.localStorage.getItem('accessToken'));
+      } catch {
+        hasAccessToken = false;
+      }
+    }
+
+    if (!hasAccessToken) {
+      const message = t('rooms.errors.authRequiredJoin');
+      setLoading(false);
+      setAuthRequired(true);
+      setError(message);
+      attemptJoinRef.current = () =>
+        Promise.resolve({
+          ok: false,
+          code: 'auth_required',
+          message,
+        });
+      return () => {
+        attemptJoinRef.current = () =>
+          Promise.resolve({ ok: false, code: 'cancelled' });
+      };
+    }
 
     const resolveJoinErrorMessage = (error?: {
       code?: string;
@@ -94,6 +123,7 @@ export function useRoomState(roomId?: string | null) {
       setDeletion(null);
       setError(null);
       setPasswordPrompt({ required: false, error: null });
+      setAuthRequired(false);
     };
 
     const handleConfigChanged = (payload: RoomConfigChangedPayload) => {
@@ -126,6 +156,7 @@ export function useRoomState(roomId?: string | null) {
       setTimeline([]);
       setLoading(false);
       setError(t('rooms.alerts.deleted'));
+        setAuthRequired(false);
     };
 
     const handleError = (payload: { code: string; message?: string }) => {
@@ -188,6 +219,15 @@ export function useRoomState(roomId?: string | null) {
               setPasswordPrompt({ required: true, error: message });
               setLoading(false);
               resolve({ ok: false, code: joinError.code, message });
+              return;
+            }
+
+            if (joinError?.code === 'unauthorized') {
+              const message = t('rooms.errors.authRequiredJoin');
+              setAuthRequired(true);
+              setLoading(false);
+              setError(message);
+              resolve({ ok: false, code: 'unauthorized', message });
               return;
             }
 
@@ -257,6 +297,7 @@ export function useRoomState(roomId?: string | null) {
     error,
     deletion,
     deleted: Boolean(deletion),
+    authRequired,
     passwordPrompt,
     submitPassword,
   } as const;

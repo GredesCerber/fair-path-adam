@@ -28,6 +28,7 @@ export type RoomModifier =
 export interface User {
   id: string;
   email: string;
+  isAdmin: boolean;
   displayName: string;
   nickname?: string | null;
   avatarUrl?: string | null;

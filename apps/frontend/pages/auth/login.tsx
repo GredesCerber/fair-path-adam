@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import { syncSocketAuthToken, syncSocketUserId } from '../../lib/socket';
+import { setStoredAdminFlag } from '../../lib/admin';
 
 export default function Login() {
   const { t } = useTranslation('common');
@@ -29,6 +30,7 @@ export default function Login() {
             if (data?.user?.id) {
               syncSocketUserId(data.user.id);
             }
+            setStoredAdminFlag(Boolean(data?.user?.isAdmin));
           }
         } catch {}
         // redirect to home

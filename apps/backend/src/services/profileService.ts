@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import { prisma } from '../lib/prisma';
+import { withAdminFlag } from '../lib/admin';
 import { userProfileSelect } from './authService';
 
 type AgeCategoryValue = 'CHILD' | 'TEEN' | 'YOUNG_ADULT' | 'ADULT' | 'SENIOR';
@@ -24,10 +25,12 @@ function normalizeOptionalString(value: unknown): string | null | undefined {
 }
 
 export async function getUserProfile(userId: string) {
-  return prisma.user.findUnique({
+  const profile = await prisma.user.findUnique({
     where: { id: userId },
     select: userProfileSelect,
   });
+
+  return withAdminFlag(profile);
 }
 
 export type UpdateProfilePayload = {
@@ -103,11 +106,12 @@ export async function updateUserProfile(
   }
 
   try {
-    return await prisma.user.update({
+    const updated = await prisma.user.update({
       where: { id: userId },
       data,
       select: userProfileSelect,
     });
+    return withAdminFlag(updated);
   } catch (error: unknown) {
     if (
       error instanceof PrismaClientKnownRequestError &&
@@ -153,11 +157,12 @@ export async function updateUserEmail(
   }
 
   try {
-    return await prisma.user.update({
+    const updated = await prisma.user.update({
       where: { id: userId },
       data: { email: normalizedEmail },
       select: userProfileSelect,
     });
+    return withAdminFlag(updated);
   } catch (error: unknown) {
     if (
       error instanceof PrismaClientKnownRequestError &&

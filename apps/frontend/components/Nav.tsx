@@ -5,10 +5,20 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { syncSocketAuthToken, syncSocketUserId } from '../lib/socket';
 import { enableSkipRoomLeave, disableSkipRoomLeave } from '../lib/sessionFlags';
+import {
+  clearStoredAdminFlag,
+  getStoredAdminFlag,
+  setStoredAdminFlag,
+} from '../lib/admin';
 
 export const Nav = () => {
   const { t } = useTranslation('common');
+  const initialAdmin = getStoredAdminFlag();
   const [loggedIn, setLoggedIn] = useState(false);
+  const [isAdmin, setIsAdmin] = useState<boolean>(Boolean(initialAdmin));
+  const [adminResolved, setAdminResolved] = useState<boolean>(
+    initialAdmin !== null,
+  );
   const [isSwitchingLocale, setIsSwitchingLocale] = useState(false);
   const [storedLocaleApplied, setStoredLocaleApplied] = useState(false);
   const router = useRouter();
@@ -21,6 +31,80 @@ export const Nav = () => {
       setLoggedIn(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (!loggedIn) {
+      setIsAdmin(false);
+      setAdminResolved(true);
+      clearStoredAdminFlag();
+      return;
+    }
+
+    let cancelled = false;
+
+    const resolveAdmin = async () => {
+      const backend =
+        process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4200';
+
+      try {
+        let token: string | null = null;
+        try {
+          token = window.localStorage.getItem('accessToken');
+        } catch {
+          token = null;
+        }
+
+        if (!token) {
+          if (!cancelled) {
+            setIsAdmin(false);
+            setAdminResolved(true);
+            clearStoredAdminFlag();
+          }
+          return;
+        }
+
+        const response = await fetch(`${backend}/api/profile`, {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          credentials: 'include',
+        });
+
+        if (!response.ok) {
+          if (response.status === 401) {
+            clearStoredAdminFlag();
+            setLoggedIn(false);
+          }
+          if (!cancelled) {
+            setIsAdmin(false);
+            setAdminResolved(true);
+          }
+          return;
+        }
+
+        const json = await response.json();
+        const adminFlag = Boolean(json?.profile?.isAdmin);
+
+        if (!cancelled) {
+          setIsAdmin(adminFlag);
+          setAdminResolved(true);
+          setStoredAdminFlag(adminFlag);
+        }
+      } catch (error) {
+        console.warn('Failed to resolve admin status', error);
+        if (!cancelled) {
+          setAdminResolved(true);
+        }
+      }
+    };
+
+    void resolveAdmin();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loggedIn]);
 
   useEffect(() => {
     if (!isReady || storedLocaleApplied) {
@@ -60,6 +144,7 @@ export const Nav = () => {
       syncSocketAuthToken(null);
       syncSocketUserId(null);
     } catch {}
+    clearStoredAdminFlag();
     setLoggedIn(false);
     // reload to reflect auth state
     window.location.href = '/';
@@ -117,7 +202,7 @@ export const Nav = () => {
         >
           {t('nav.feedback')}
         </Link>
-        {loggedIn && (
+        {loggedIn && adminResolved && isAdmin && (
           <Link
             href="/admin/cards"
             className="text-sm text-slate-300 hover:text-white"

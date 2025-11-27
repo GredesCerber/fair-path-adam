@@ -5,6 +5,7 @@ import type { GetStaticPropsContext } from 'next';
 import Image from 'next/image';
 import { useRouter } from 'next/router';
 import type { AgeCategory, User } from '@fairpath/shared';
+import { clearStoredAdminFlag, setStoredAdminFlag } from '../../lib/admin';
 
 const backendUrl =
   process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4200';
@@ -95,6 +96,7 @@ export default function ProfilePage() {
       setProfileError({ key: 'not_authenticated' });
       setLoadingProfile(false);
       router.replace('/auth/login');
+      clearStoredAdminFlag();
       return;
     }
 
@@ -113,6 +115,7 @@ export default function ProfilePage() {
         if (res.status === 401) {
           setProfileError({ key: 'unauthorized' });
           router.replace('/auth/login');
+          clearStoredAdminFlag();
           return;
         }
 
@@ -126,6 +129,7 @@ export default function ProfilePage() {
 
         const json = await res.json();
         setProfile(json.profile as User);
+        setStoredAdminFlag(Boolean(json?.profile?.isAdmin));
         setGeneralForm({
           displayName: json.profile?.displayName ?? '',
           nickname: json.profile?.nickname ?? '',
@@ -215,6 +219,7 @@ export default function ProfilePage() {
 
       const json = await res.json();
       setProfile(json.profile as User);
+      setStoredAdminFlag(Boolean(json.profile?.isAdmin));
       setGeneralForm({
         displayName: json.profile.displayName ?? '',
         nickname: json.profile.nickname ?? '',
@@ -276,6 +281,7 @@ export default function ProfilePage() {
 
       const json = await res.json();
       setProfile(json.profile as User);
+      setStoredAdminFlag(Boolean(json.profile?.isAdmin));
       setEmailForm({ email: json.profile.email, currentPassword: '' });
       setGeneralForm((prev) => ({
         ...prev,

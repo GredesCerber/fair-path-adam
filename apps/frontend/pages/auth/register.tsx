@@ -4,6 +4,7 @@ import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { syncSocketAuthToken, syncSocketUserId } from '../../lib/socket';
+import { setStoredAdminFlag } from '../../lib/admin';
 
 export default function Register() {
   const { t } = useTranslation('common');
@@ -35,6 +36,7 @@ export default function Register() {
             if (data?.user?.id) {
               syncSocketUserId(data.user.id);
             }
+            setStoredAdminFlag(Boolean(data?.user?.isAdmin));
           }
         } catch {}
         router.push('/');

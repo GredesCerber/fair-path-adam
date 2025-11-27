@@ -9,6 +9,8 @@
   - Апелляции ставятся в очередь со статусом `PENDING` и требуют явного действия хоста для запуска обсуждения
   - UI остаётся на фазе «Результаты» до тех пор, пока activeAppeal не перейдёт в стадию DISCUSSION или VOTING
   - Обновлены типы `MinimalAppealAdvanceInput` и `handleFlowAdvanceAppeal` для поддержки параметра `targetStage`
+  - **Гостевой вход в комнаты требует авторизации**: `useRoomState` блокирует socket join без токена, `pages/game/[roomId].tsx` показывает CTA входа/регистрации с redirect, локализации ru/kz синхронизированы
+  - **Менеджер карточек скрыт для не-админов**: `/admin/cards` проверяет профиль на `isAdmin`, навигация `Nav` рендерит ссылку только администраторам, login/register/Profile синхронизируют локальный флаг
   - Добавлена пользовательская страница `/feedback`: фронтенд показывает ленту отзывов, форму отправки и сводку; backend `listFeedback` теперь возвращает `totalCount` и среднюю оценку, локализации ru/kz синхронизированы
   - Подготовлен production-скрипт `scripts/pm2-start.sh` и конфигурация `ecosystem.config.cjs` для запуска фронтенда и backend через PM2 на Alma Linux (перезапуск, билд и Prisma generate автоматизированы)
   - Скрипт `pm2-start.sh` автоматически собирает `apps/frontend/.env.production`, подставляя `NEXT_PUBLIC_BACKEND_URL` и `NEXTAUTH_SECRET`

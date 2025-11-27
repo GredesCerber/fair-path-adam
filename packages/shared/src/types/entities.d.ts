@@ -2,6 +2,7 @@ export type AgeCategory = 'CHILD' | 'TEEN' | 'YOUNG_ADULT' | 'ADULT' | 'SENIOR';
 export interface User {
   id: string;
   email: string;
+  isAdmin: boolean;
   displayName: string;
   nickname?: string | null;
   avatarUrl?: string | null;

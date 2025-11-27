@@ -1,7 +1,12 @@
 import Image from 'next/image';
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import { useTranslation } from 'next-i18next';
+import {
+  clearStoredAdminFlag,
+  setStoredAdminFlag,
+} from '../../lib/admin';
 
 const BACKEND_BASE =
   process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4200';
@@ -52,6 +57,8 @@ export default function AdminCards() {
   const [cards, setCards] = useState<Card[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+  const [checkingAdmin, setCheckingAdmin] = useState<boolean>(true);
   const [isModalOpen, setModalOpen] = useState(false);
   const [editingCard, setEditingCard] = useState<Card | null>(null);
   const [filterCategory, setFilterCategory] = useState<string>('');
@@ -153,8 +160,104 @@ export default function AdminCards() {
   }, [t]);
 
   useEffect(() => {
-    void loadCards();
-  }, [loadCards]);
+    let cancelled = false;
+
+    const verifyAdmin = async () => {
+      setCheckingAdmin(true);
+
+      let token: string | null = null;
+      try {
+        token = window.localStorage.getItem('accessToken');
+      } catch {
+        token = null;
+      }
+
+      if (!token) {
+        if (!cancelled) {
+          clearStoredAdminFlag();
+          setIsAdmin(false);
+          setError(t('admin.cards.messages.authRequired'));
+          setLoading(false);
+          setCheckingAdmin(false);
+        }
+        return;
+      }
+
+      try {
+        const response = await fetch(`${BACKEND_BASE}/api/profile`, {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          credentials: 'include',
+        });
+
+        if (response.status === 401) {
+          if (!cancelled) {
+            clearStoredAdminFlag();
+            setIsAdmin(false);
+            setError(t('admin.cards.messages.authRequired'));
+            setLoading(false);
+          }
+          return;
+        }
+
+        if (response.status === 403) {
+          if (!cancelled) {
+            setStoredAdminFlag(false);
+            setIsAdmin(false);
+            setError(t('admin.cards.messages.forbidden'));
+            setLoading(false);
+          }
+          return;
+        }
+
+        if (!response.ok) {
+          if (!cancelled) {
+            setIsAdmin(false);
+            setError(t('admin.cards.messages.loadError'));
+            setLoading(false);
+          }
+          return;
+        }
+
+        const json = await response.json();
+        const adminFlag = Boolean(json?.profile?.isAdmin);
+        setStoredAdminFlag(adminFlag);
+
+        if (cancelled) {
+          return;
+        }
+
+        setIsAdmin(adminFlag);
+
+        if (!adminFlag) {
+          setError(t('admin.cards.messages.forbidden'));
+          setLoading(false);
+          return;
+        }
+
+        await loadCards();
+      } catch (adminError) {
+        if (!cancelled) {
+          console.error('Failed to verify admin access', adminError);
+          setIsAdmin(false);
+          setError(t('admin.cards.messages.loadError'));
+          setLoading(false);
+        }
+      } finally {
+        if (!cancelled) {
+          setCheckingAdmin(false);
+        }
+      }
+    };
+
+    void verifyAdmin();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loadCards, t]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -366,6 +469,41 @@ export default function AdminCards() {
   const errorBanner =
     'rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-100';
   const subtleText = 'text-sm text-slate-300';
+
+  if (checkingAdmin) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-4xl items-center justify-center px-4 py-10 text-slate-200">
+        <p>{t('admin.cards.messages.checking')}</p>
+      </main>
+    );
+  }
+
+  if (isAdmin === false) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-3xl items-center justify-center px-4 py-10">
+        <div className="space-y-4 rounded-xl border border-rose-500/40 bg-rose-900/30 p-6 text-sm text-rose-100">
+          <h1 className="text-lg font-semibold text-white">
+            {t('admin.cards.title')}
+          </h1>
+          <p>{error ?? t('admin.cards.messages.forbidden')}</p>
+          <div className="flex flex-wrap gap-3 pt-2">
+            <Link
+              href="/"
+              className="inline-flex items-center justify-center rounded-md border border-rose-400/40 px-4 py-2 text-sm font-semibold text-rose-100 transition hover:border-rose-300 hover:text-white"
+            >
+              {t('nav.rooms')}
+            </Link>
+            <Link
+              href="/auth/login"
+              className="inline-flex items-center justify-center rounded-md bg-rose-500 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-rose-400"
+            >
+              {t('nav.login')}
+            </Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <div className="space-y-6 py-6">

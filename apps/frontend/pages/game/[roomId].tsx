@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import type { GetServerSideProps } from 'next';
 import { useRouter } from 'next/router';
+import Link from 'next/link';
 import { useTranslation } from 'next-i18next';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import {
@@ -128,6 +129,7 @@ export default function GameRoomPage() {
     deletion,
     deleted,
     passwordPrompt,
+    authRequired,
     submitPassword: submitRoomPassword,
   } = useRoomState(roomId);
   const room = state?.room ?? null;
@@ -274,6 +276,34 @@ export default function GameRoomPage() {
   const [joinPasswordSubmitting, setJoinPasswordSubmitting] = useState(false);
   const [joinPasswordError, setJoinPasswordError] = useState<string | null>(
     null,
+  );
+
+  const authRedirectTarget = useMemo(() => {
+    if (typeof router.asPath === 'string' && router.asPath.length > 0) {
+      return router.asPath;
+    }
+
+    if (roomId) {
+      return `/game/${roomId}`;
+    }
+
+    return '/rooms';
+  }, [roomId, router.asPath]);
+
+  const loginRedirectHref = useMemo(
+    () => ({
+      pathname: '/auth/login',
+      query: { redirect: authRedirectTarget },
+    } as const),
+    [authRedirectTarget],
+  );
+
+  const registerRedirectHref = useMemo(
+    () => ({
+      pathname: '/auth/register',
+      query: { redirect: authRedirectTarget },
+    } as const),
+    [authRedirectTarget],
   );
 
   useEffect(() => {
@@ -1457,6 +1487,36 @@ export default function GameRoomPage() {
     endError,
   ].filter(Boolean) as string[];
   const showEmptyState = !room && !loading && !deleted;
+
+  if (authRequired) {
+    return (
+      <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-16 text-slate-100">
+        <header className="space-y-2">
+          <h1 className="text-2xl font-semibold">
+            {t('rooms.errors.authRequiredJoin.title')}
+          </h1>
+          <p className="text-sm text-slate-400">
+            {t('rooms.errors.authRequiredJoin.description')}
+          </p>
+        </header>
+
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href={loginRedirectHref}
+            className="inline-flex items-center justify-center rounded-md bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-sky-500"
+          >
+            {t('rooms.errors.authRequiredJoin.login')}
+          </Link>
+          <Link
+            href={registerRedirectHref}
+            className="inline-flex items-center justify-center rounded-md border border-slate-600 px-4 py-2 text-sm font-semibold text-slate-100 transition hover:border-slate-500 hover:bg-slate-800"
+          >
+            {t('rooms.errors.authRequiredJoin.register')}
+          </Link>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <>

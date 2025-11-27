@@ -88,7 +88,13 @@ echo "[pm2-start] Building packages and apps (turbo run build)..."
 pnpm run build
 
 echo "[pm2-start] Generating Prisma client for the backend..."
-pnpm --filter backend exec prisma generate
+PRISMA_SCHEMA_PATH="${PRISMA_SCHEMA_PATH:-${ROOT_DIR}/prisma/schema.prisma}"
+if [ ! -f "${PRISMA_SCHEMA_PATH}" ]; then
+  echo "[pm2-start] Error: Prisma schema not found at ${PRISMA_SCHEMA_PATH}" >&2
+  echo "[pm2-start] Set PRISMA_SCHEMA_PATH to the schema location or ensure prisma/schema.prisma exists." >&2
+  exit 1
+fi
+pnpm exec prisma generate --schema "${PRISMA_SCHEMA_PATH}"
 
 echo "[pm2-start] Removing stale pm2 processes if present..."
 if pm2 describe fairpath-backend >/dev/null 2>&1; then

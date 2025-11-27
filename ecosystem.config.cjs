@@ -27,7 +27,16 @@ module.exports = {
     {
       name: 'fairpath-frontend',
       cwd: path.join(rootDir, 'apps', 'frontend'),
-      script: path.join(rootDir, 'node_modules', 'next', 'dist', 'bin', 'next'),
+      script: path.join(
+        rootDir,
+        'apps',
+        'frontend',
+        'node_modules',
+        'next',
+        'dist',
+        'bin',
+        'next'
+      ),
       args: ['start', '-p', frontendPort],
       interpreter: 'node',
       env: {

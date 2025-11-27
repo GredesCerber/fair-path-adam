@@ -249,6 +249,7 @@
     "hostHintStart": "Хост бірінші раундты бастай алады.",
     "waitingForHost": "Хост шешімін күтеміз.",
     "answerCardTitle": "Сіздің карточкаңыз",
+    "assignmentDetails": "Тапсырма туралы толығырақ",
     "noAssignment": "Жеке тапсырма әлі берілмеді.",
     "answerCount": "Жауаптар: {{count}} / {{total}}",
     "reviewCount": "Бағалар: {{count}} / {{total}}",
@@ -256,6 +257,7 @@
     "everyoneSubmitted": "Барлық жауаптар алынды!",
     "everyoneRated": "Барлық бағалар жіберілді!",
     "answerPlaceholder": "Жауабыңызды жазыңыз...",
+    "answerPromptLabel": "Сіздің жауабыңыз",
     "answerSubmitted": "Жауап жіберілді",
     "answerSubmit": "Жауапты жіберу",
     "reviewTitle": "Жауапты бағалаңыз",
@@ -273,6 +275,10 @@
     "noRoundScores": "Ұпай әлі есептелген жоқ.",
     "resultsDescription": "Раунд нәтижесін талқылап, жауаптарды салыстырамыз.",
     "yourAnswerLabel": "Сіздің жауабыңыз",
+    "resultsTopTitle": "Раунд көшбасшылары",
+    "resultsTopEmpty": "Әзірге ешкім алда келе жатқан жоқ — алғашқы ұпайларды күтеміз.",
+    "resultsTopPosition": "#{{position}} орын",
+    "resultsTableToggle": "Толық кесте",
     "resultsHint": "Бағаға келіспесеңіз, апелляция жіберіңіз.",
     "resultsHintUnavailable": "Апелляция бағалау аяқталғаннан кейін қолжетімді болады.",
     "appealButton": "Апелляция жіберу",
@@ -452,6 +458,14 @@
         "disconnected": "Үзіліс",
         "spectator": "Көрермен"
       }
+    },
+    "mobileNav": {
+      "players": "Ойыншылар",
+      "timeline": "Тарих",
+      "info": "Ақпарат"
+    },
+    "mobileInfo": {
+      "statusTitle": "Ағымдағы күй"
     },
     "placeholder": {
       "title": "Жаңа интерфейс сынақта",

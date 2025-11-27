@@ -82,6 +82,12 @@ export function ResultsStage({
     [appealAdvanceStatus],
   );
 
+  const sortedScores = useMemo(() => {
+    return [...roundScores].sort((a, b) => b.totalPoints - a.totalPoints);
+  }, [roundScores]);
+
+  const topScores = useMemo(() => sortedScores.slice(0, 3), [sortedScores]);
+
   const appealLookup = useMemo(
     () => {
       const entries = new Map<
@@ -187,6 +193,128 @@ export function ResultsStage({
     [advanceStatus.isPending, onAdvanceAppealStage, roundNumber],
   );
 
+  const renderScoreboardTable = () => (
+    <div className="overflow-x-auto">
+      <table className="min-w-full text-sm">
+        <thead className="text-xs uppercase text-slate-400">
+          <tr>
+            <th className="px-3 py-2 text-left">{labels.player}</th>
+            <th className="px-3 py-2 text-left">{labels.card}</th>
+            <th className="px-3 py-2 text-right">{labels.honesty}</th>
+            <th className="px-3 py-2 text-right">{labels.justice}</th>
+            <th className="px-3 py-2 text-right">{labels.responsibility}</th>
+            <th className="px-3 py-2 text-right">{labels.points}</th>
+            <th className="px-3 py-2 text-left">{labels.appeal}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {roundScores.map((score) => {
+            const player = players.find((item) => item.id === score.playerId);
+            const appealEntry = appealLookup.get(score.playerId);
+            const highlightActive =
+              appealEntry?.isActive && appealEntry.appeal.stage !== 'RESOLVED';
+            const appealCell = (() => {
+              if (!appealEntry) {
+                return (
+                  <span className="text-xs text-slate-500">
+                    {t('gameFlow.resultsAppeals.none')}
+                  </span>
+                );
+              }
+
+              const { appeal, isActive, position } = appealEntry;
+
+              if (appeal.stage === 'PENDING') {
+                if (isHost && isActive && onAdvanceAppealStage) {
+                  return (
+                    <div className="flex flex-col gap-1">
+                      <Button
+                        variant="secondary"
+                        onClick={() => {
+                          handleStartDiscussion(appeal.id);
+                        }}
+                        disabled={advanceStatus.isPending}
+                      >
+                        {advanceStatus.isPending
+                          ? t('gameFlow.resultsAppeals.hostActionPending')
+                          : t('gameFlow.resultsAppeals.hostAction')}
+                      </Button>
+                      <span className="text-[11px] text-slate-500">
+                        {t('gameFlow.resultsAppeals.hostHint')}
+                      </span>
+                      {advanceStatus.error ? (
+                        <span className="text-[11px] text-rose-300">
+                          {advanceStatus.error}
+                        </span>
+                      ) : null}
+                    </div>
+                  );
+                }
+
+                const queuedLabel = position
+                  ? t('gameFlow.resultsAppeals.queuedWithPosition', {
+                      position,
+                    })
+                  : t('gameFlow.resultsAppeals.queued');
+
+                return <span className="text-xs text-amber-300">{queuedLabel}</span>;
+              }
+
+              if (appeal.stage === 'DISCUSSION') {
+                return (
+                  <span className="text-xs text-sky-300">
+                    {t('gameFlow.resultsAppeals.inDiscussion')}
+                  </span>
+                );
+              }
+
+              if (appeal.stage === 'VOTING') {
+                return (
+                  <span className="text-xs text-emerald-200">
+                    {t('gameFlow.resultsAppeals.inVoting')}
+                  </span>
+                );
+              }
+
+              const resolvedKey = appeal.status === 'REJECTED' ? 'rejected' : 'resolved';
+              return (
+                <span className="text-xs text-slate-400">
+                  {t(`gameFlow.resultsAppeals.${resolvedKey}`)}
+                </span>
+              );
+            })();
+            return (
+              <tr
+                key={score.playerId}
+                className={`border-t border-slate-800/70 ${highlightActive ? 'bg-slate-900/60' : ''}`}
+              >
+                <td className="px-3 py-2">
+                  <div className="font-medium text-slate-100">
+                    {player?.displayName ?? player?.nickname ?? score.playerId}
+                  </div>
+                </td>
+                <td className="px-3 py-2 text-sm text-slate-300">{score.cardId}</td>
+                <td className="px-3 py-2 text-right text-emerald-200">
+                  {score.honestyScore.toFixed(1)}
+                </td>
+                <td className="px-3 py-2 text-right text-sky-300">
+                  {(score.averageJustice * score.cardJustice).toFixed(1)}
+                </td>
+                <td className="px-3 py-2 text-right text-amber-300">
+                  {(score.averageResponsibility * score.cardResponsibility).toFixed(1)}
+                </td>
+                <td className="px-3 py-2 text-right font-semibold text-emerald-300">
+                  {score.totalPoints.toFixed(1)}
+                </td>
+                <td className="px-3 py-2 align-top">{appealCell}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+
   return (
     <div className="space-y-4">
       {progressCard}
@@ -198,126 +326,50 @@ export function ResultsStage({
         {roundScores.length === 0 ? (
           <p className="mt-4 text-sm text-slate-400">{emptyLabel}</p>
         ) : (
-          <div className="mt-4 overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead className="text-xs uppercase text-slate-400">
-                <tr>
-                  <th className="px-3 py-2 text-left">{labels.player}</th>
-                  <th className="px-3 py-2 text-left">{labels.card}</th>
-                  <th className="px-3 py-2 text-right">{labels.honesty}</th>
-                  <th className="px-3 py-2 text-right">{labels.justice}</th>
-                  <th className="px-3 py-2 text-right">{labels.responsibility}</th>
-                  <th className="px-3 py-2 text-right">{labels.points}</th>
-                  <th className="px-3 py-2 text-left">{labels.appeal}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {roundScores.map((score) => {
-                  const player = players.find((item) => item.id === score.playerId);
-                  const appealEntry = appealLookup.get(score.playerId);
-                  const highlightActive =
-                    appealEntry?.isActive && appealEntry.appeal.stage !== 'RESOLVED';
-                  const appealCell = (() => {
-                    if (!appealEntry) {
-                      return (
-                        <span className="text-xs text-slate-500">
-                          {t('gameFlow.resultsAppeals.none')}
-                        </span>
-                      );
-                    }
-
-                    const { appeal, isActive, position } = appealEntry;
-
-                    if (appeal.stage === 'PENDING') {
-                      if (isHost && isActive && onAdvanceAppealStage) {
-                        return (
-                          <div className="flex flex-col gap-1">
-                            <Button
-                              variant="secondary"
-                              onClick={() => {
-                                handleStartDiscussion(appeal.id);
-                              }}
-                              disabled={advanceStatus.isPending}
-                            >
-                              {advanceStatus.isPending
-                                ? t('gameFlow.resultsAppeals.hostActionPending')
-                                : t('gameFlow.resultsAppeals.hostAction')}
-                            </Button>
-                            <span className="text-[11px] text-slate-500">
-                              {t('gameFlow.resultsAppeals.hostHint')}
-                            </span>
-                            {advanceStatus.error ? (
-                              <span className="text-[11px] text-rose-300">
-                                {advanceStatus.error}
-                              </span>
-                            ) : null}
-                          </div>
-                        );
-                      }
-
-                      const queuedLabel = position
-                        ? t('gameFlow.resultsAppeals.queuedWithPosition', {
-                            position,
-                          })
-                        : t('gameFlow.resultsAppeals.queued');
-
-                      return (
-                        <span className="text-xs text-amber-300">{queuedLabel}</span>
-                      );
-                    }
-
-                    if (appeal.stage === 'DISCUSSION') {
-                      return (
-                        <span className="text-xs text-sky-300">
-                          {t('gameFlow.resultsAppeals.inDiscussion')}
-                        </span>
-                      );
-                    }
-
-                    if (appeal.stage === 'VOTING') {
-                      return (
-                        <span className="text-xs text-emerald-200">
-                          {t('gameFlow.resultsAppeals.inVoting')}
-                        </span>
-                      );
-                    }
-
-                    const resolvedKey = appeal.status === 'REJECTED' ? 'rejected' : 'resolved';
+          <div className="mt-4 space-y-4">
+            <div className="space-y-2 rounded-xl border border-slate-800/60 bg-slate-950/50 p-4 md:hidden">
+              <h4 className="text-sm font-semibold text-emerald-200">
+                {t('gameFlow.resultsTopTitle')}
+              </h4>
+              {topScores.length === 0 ? (
+                <p className="text-xs text-slate-400">
+                  {t('gameFlow.resultsTopEmpty')}
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  {topScores.map((score, index) => {
+                    const player = players.find((item) => item.id === score.playerId);
                     return (
-                      <span className="text-xs text-slate-400">
-                        {t(`gameFlow.resultsAppeals.${resolvedKey}`)}
-                      </span>
-                    );
-                  })();
-                  return (
-                    <tr
-                      key={score.playerId}
-                      className={`border-t border-slate-800/70 ${highlightActive ? 'bg-slate-900/60' : ''}`}
-                    >
-                      <td className="px-3 py-2">
-                        <div className="font-medium text-slate-100">
-                          {player?.displayName ?? player?.nickname ?? score.playerId}
+                      <li
+                        key={score.playerId}
+                        className="flex items-center justify-between rounded-lg border border-slate-800/70 bg-slate-900/70 px-3 py-2 text-xs"
+                      >
+                        <div className="flex flex-col">
+                          <span className="text-slate-300">
+                            {t('gameFlow.resultsTopPosition', { position: index + 1 })}
+                          </span>
+                          <span className="text-sm font-medium text-slate-100">
+                            {player?.displayName ?? player?.nickname ?? score.playerId}
+                          </span>
                         </div>
-                      </td>
-                      <td className="px-3 py-2 text-sm text-slate-300">{score.cardId}</td>
-                      <td className="px-3 py-2 text-right text-emerald-200">
-                        {score.honestyScore.toFixed(1)}
-                      </td>
-                      <td className="px-3 py-2 text-right text-sky-300">
-                        {(score.averageJustice * score.cardJustice).toFixed(1)}
-                      </td>
-                      <td className="px-3 py-2 text-right text-amber-300">
-                        {(score.averageResponsibility * score.cardResponsibility).toFixed(1)}
-                      </td>
-                      <td className="px-3 py-2 text-right font-semibold text-emerald-300">
-                        {score.totalPoints.toFixed(1)}
-                      </td>
-                      <td className="px-3 py-2 align-top">{appealCell}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        <span className="text-sm font-semibold text-emerald-300">
+                          {score.totalPoints.toFixed(1)}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+            <div className="md:hidden">
+              <details className="rounded-xl border border-slate-800/60 bg-slate-950/40 p-4">
+                <summary className="cursor-pointer text-sm font-semibold text-slate-200">
+                  {t('gameFlow.resultsTableToggle')}
+                </summary>
+                <div className="mt-3">{renderScoreboardTable()}</div>
+              </details>
+            </div>
+            <div className="hidden md:block">{renderScoreboardTable()}</div>
           </div>
         )}
         {existingAnswer ? (

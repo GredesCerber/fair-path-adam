@@ -49,23 +49,36 @@ export function AnswerStage({
       />
       <Card className="border border-slate-800/70 bg-slate-900/70 p-6 text-slate-100">
         <div className="space-y-3">
-          <div className="space-y-1">
+          <div className="space-y-2">
             <p className="text-xs uppercase tracking-wide text-sky-300">
               {t('gameFlow.answerCardTitle')}
             </p>
             {assignment ? (
               <>
-                <h3 className="text-xl font-semibold text-emerald-200">
+                <h3 className="text-lg font-semibold text-emerald-200 md:text-xl">
                   {assignment.title}
                 </h3>
-                <p className="text-sm text-slate-200 whitespace-pre-wrap">
+                <p className="hidden whitespace-pre-wrap text-sm text-slate-200 md:block">
                   {assignment.description}
                 </p>
-                <div className="flex flex-wrap gap-3 text-xs text-slate-400">
+                <div className="hidden flex-wrap gap-3 text-xs text-slate-400 md:flex">
                   <span>🪞 {assignment.honesty}</span>
                   <span>⚖ {assignment.justice}</span>
                   <span>🤝 {assignment.responsibility}</span>
                 </div>
+                <details className="block text-sm text-slate-200 md:hidden">
+                  <summary className="cursor-pointer text-slate-300">
+                    {t('gameFlow.assignmentDetails')}
+                  </summary>
+                  <div className="mt-2 space-y-2 text-slate-200">
+                    <p className="whitespace-pre-wrap">{assignment.description}</p>
+                    <div className="flex flex-wrap gap-3 text-xs text-slate-400">
+                      <span>🪞 {assignment.honesty}</span>
+                      <span>⚖ {assignment.justice}</span>
+                      <span>🤝 {assignment.responsibility}</span>
+                    </div>
+                  </div>
+                </details>
               </>
             ) : (
               <p className="text-sm text-slate-400">
@@ -80,7 +93,7 @@ export function AnswerStage({
         <div className="space-y-3">
           <label className="flex flex-col gap-2 text-sm text-slate-200">
             <span className="text-xs uppercase tracking-wide text-slate-400">
-              {t('gameFlow.answerCardTitle')}
+              {t('gameFlow.answerPromptLabel')}
             </span>
             <textarea
               className="min-h-[160px] w-full rounded-lg border border-slate-700 bg-slate-950/80 p-3 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"

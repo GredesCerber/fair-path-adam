@@ -1,4 +1,4 @@
-import { ReactNode, useMemo } from 'react';
+import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import type { GameFlowPhase, GameFlowState, PlayerState, Room } from '@fairpath/shared';
 import { Card } from '@fairpath/ui';
@@ -6,6 +6,9 @@ import { Card } from '@fairpath/ui';
 import { RoomLayout } from './RoomLayout';
 import { RoomTopBar, type RoomTopBarTone } from './TopBar';
 import { RoomPlayerList } from './PlayerList';
+import { RoomMobileNav } from './MobileNav';
+import { RoomMobileSheet } from './MobileSheet';
+import { useIsMobile } from '../../lib/useIsMobile';
 
 type PhaseToneMap = Partial<Record<GameFlowPhase, RoomTopBarTone>>;
 
@@ -57,6 +60,14 @@ export function RoomExperience({
   alerts,
 }: RoomExperienceProps) {
   const { t } = useTranslation('common');
+  const isMobile = useIsMobile();
+  const [activeSheet, setActiveSheet] = useState<'players' | 'timeline' | 'info' | null>(null);
+
+  useEffect(() => {
+    if (!isMobile && activeSheet) {
+      setActiveSheet(null);
+    }
+  }, [activeSheet, isMobile]);
 
   const statusTone = phaseToneMap[phase] ?? 'neutral';
   const statusLabel = t(`roomUiV2.topBar.phase.${phase}`);
@@ -126,17 +137,27 @@ export function RoomExperience({
     [t],
   );
 
-  const sidebar = (
-    <RoomPlayerList
-      title={t('roomUiV2.playerList.title')}
-      players={activePlayers}
-      highlightPlayerId={highlightPlayerId}
-      hostPlayerId={hostPlayerId}
-      spectatorsTitle={t('roomUiV2.playerList.spectatorsTitle')}
-      spectators={spectators}
-      emptyLabel={t('roomUiV2.playerList.empty')}
-      labels={playerLabels}
-    />
+  const sidebar = useMemo(
+    () => (
+      <RoomPlayerList
+        title={t('roomUiV2.playerList.title')}
+        players={activePlayers}
+        highlightPlayerId={highlightPlayerId}
+        hostPlayerId={hostPlayerId}
+        spectatorsTitle={t('roomUiV2.playerList.spectatorsTitle')}
+        spectators={spectators}
+        emptyLabel={t('roomUiV2.playerList.empty')}
+        labels={playerLabels}
+      />
+    ),
+    [
+      activePlayers,
+      highlightPlayerId,
+      hostPlayerId,
+      playerLabels,
+      spectators,
+      t,
+    ],
   );
 
   const meta = (
@@ -164,27 +185,147 @@ export function RoomExperience({
 
   const main = (
     <div className="space-y-4">
-      {alerts}
+      {!isMobile ? alerts : null}
       {stage ?? fallbackStage}
     </div>
   );
 
+  const infoPanel = useMemo(() => {
+    if (!alerts && !footer) {
+      return null;
+    }
+    return (
+      <div className="space-y-4 text-sm text-slate-200">
+        <Card className="border border-slate-800/70 bg-slate-900/60 p-4">
+          <div className="space-y-2">
+            <span className="text-xs uppercase tracking-wide text-slate-400">
+              {t('roomUiV2.mobileInfo.statusTitle')}
+            </span>
+            <div className="text-sm text-slate-100">
+              {statusLabel}
+            </div>
+            <div className="text-xs text-slate-400">{subtitle}</div>
+            <div className="text-xs text-slate-400">
+              {roundLabel} · {timerLabel}
+            </div>
+          </div>
+        </Card>
+        {alerts ? <div className="space-y-4">{alerts}</div> : null}
+        {footer ? <div className="space-y-4">{footer}</div> : null}
+      </div>
+    );
+  }, [alerts, footer, roundLabel, statusLabel, subtitle, t, timerLabel]);
+
+  const playersLabel = t('roomUiV2.mobileNav.players');
+  const timelineLabel = t('roomUiV2.mobileNav.timeline');
+  const infoLabel = t('roomUiV2.mobileNav.info');
+  const closeSheet = useCallback(() => {
+    setActiveSheet(null);
+  }, []);
+
+  const mobileNav = useMemo(() => {
+    if (!isMobile) {
+      return null;
+    }
+
+    const items: Array<{
+      id: 'players' | 'timeline' | 'info';
+      label: string;
+      onSelect: () => void;
+      active: boolean;
+      disabled?: boolean;
+    }> = [];
+
+    if (sidebar) {
+      items.push({
+        id: 'players',
+        label: playersLabel,
+        onSelect: () => setActiveSheet('players'),
+        active: activeSheet === 'players',
+      });
+    }
+
+    if (timeline) {
+      items.push({
+        id: 'timeline',
+        label: timelineLabel,
+        onSelect: () => setActiveSheet('timeline'),
+        active: activeSheet === 'timeline',
+      });
+    }
+
+    if (infoPanel) {
+      items.push({
+        id: 'info',
+        label: infoLabel,
+        onSelect: () => setActiveSheet('info'),
+        active: activeSheet === 'info',
+      });
+    }
+
+    if (!items.length) {
+      return null;
+    }
+
+    return <RoomMobileNav items={items} />;
+  }, [activeSheet, infoLabel, infoPanel, isMobile, playersLabel, sidebar, timeline, timelineLabel]);
+
+  const layoutSidebar = isMobile ? null : sidebar;
+  const layoutTimeline = isMobile ? null : timeline;
+  const layoutFooter = isMobile ? null : footer;
+
+  const sheet = (() => {
+    if (!isMobile || !activeSheet) {
+      return null;
+    }
+
+    if (activeSheet === 'players' && sidebar) {
+      return (
+        <RoomMobileSheet title={playersLabel} onClose={closeSheet}>
+          {sidebar}
+        </RoomMobileSheet>
+      );
+    }
+
+    if (activeSheet === 'timeline' && timeline) {
+      return (
+        <RoomMobileSheet title={timelineLabel} onClose={closeSheet}>
+          {timeline}
+        </RoomMobileSheet>
+      );
+    }
+
+    if (activeSheet === 'info' && infoPanel) {
+      return (
+        <RoomMobileSheet title={infoLabel} onClose={closeSheet}>
+          {infoPanel}
+        </RoomMobileSheet>
+      );
+    }
+
+    return null;
+  })();
+
   return (
-    <RoomLayout
-      topBar={
-        <RoomTopBar
-          title={room.name ?? t('gameView.defaultRoomTitle')}
-          subtitle={subtitle}
-          statusLabel={statusLabel}
-          statusTone={statusTone}
-          meta={meta}
-          actions={actions}
-        />
-      }
-      sidebar={sidebar}
-      main={main}
-      timeline={timeline}
-      footer={footer}
-    />
+    <>
+      <RoomLayout
+        topBar={
+          <RoomTopBar
+            title={room.name ?? t('gameView.defaultRoomTitle')}
+            subtitle={subtitle}
+            statusLabel={statusLabel}
+            statusTone={statusTone}
+            meta={meta}
+            actions={actions}
+          />
+        }
+        sidebar={layoutSidebar}
+        main={main}
+        timeline={layoutTimeline}
+        footer={layoutFooter}
+        mobileNav={mobileNav}
+      />
+      {sheet}
+    </>
   );
 }

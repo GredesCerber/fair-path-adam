@@ -19,6 +19,7 @@ const config: Config = {
     '!**/node_modules/**',
     '!**/dist/**',
   ],
+  testPathIgnorePatterns: ['<rootDir>/node_modules/', '<rootDir>/.*/dist/'],
   transform: {
     '^.+\\.(ts|tsx)$': [
       'ts-jest',

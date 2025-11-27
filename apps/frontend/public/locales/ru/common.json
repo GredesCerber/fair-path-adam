@@ -751,6 +751,7 @@
     "hostHintStart": "Хост может запустить первый раунд.",
     "waitingForHost": "Ожидаем решения хоста.",
     "answerCardTitle": "Ваша карточка",
+    "assignmentDetails": "Подробнее о задании",
     "noAssignment": "Персональное задание ещё не назначено.",
     "answerCount": "Ответы: {{count}} / {{total}}",
     "reviewCount": "Оценки: {{count}} / {{total}}",
@@ -758,6 +759,7 @@
     "everyoneSubmitted": "Все ответы получены!",
     "everyoneRated": "Все оценки отправлены!",
     "answerPlaceholder": "Опишите ваш ответ...",
+    "answerPromptLabel": "Ваш ответ",
     "answerSubmitted": "Ответ отправлен",
     "answerSubmit": "Отправить ответ",
     "reviewTitle": "Оцените ответ",
@@ -775,6 +777,10 @@
     "noRoundScores": "Очки ещё не начислены.",
     "resultsDescription": "Обсуждаем итоги раунда и сравниваем ответы.",
     "yourAnswerLabel": "Ваш ответ",
+    "resultsTopTitle": "Лидеры раунда",
+    "resultsTopEmpty": "Пока никто не опережает остальных — ждём первых очков.",
+    "resultsTopPosition": "#{{position}} место",
+    "resultsTableToggle": "Полная таблица",
     "resultsHint": "Если не согласны с оценкой, вы можете отправить апелляцию.",
     "resultsHintUnavailable": "Апелляция станет доступна после завершения оценивания.",
     "appealButton": "Подать апелляцию",
@@ -952,6 +958,14 @@
         "disconnected": "Отключён",
         "spectator": "Зритель"
       }
+    },
+    "mobileNav": {
+      "players": "Игроки",
+      "timeline": "История",
+      "info": "Инфо"
+    },
+    "mobileInfo": {
+      "statusTitle": "Текущее состояние"
     },
     "placeholder": {
       "title": "Комната в новом интерфейсе",

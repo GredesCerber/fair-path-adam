@@ -4,6 +4,7 @@ import authRouter from './auth';
 import cardsRouter from './cards';
 import roomsRouter from './rooms';
 import profileRouter from './profile';
+import feedbackRouter from './feedback';
 
 // Register API routes
 export function registerRoutes(app: Express) {
@@ -21,6 +22,8 @@ export function registerRoutes(app: Express) {
   router.use('/rooms', roomsRouter);
   // Cards
   router.use('/cards', cardsRouter);
+  // Feedback
+  router.use('/feedback', feedbackRouter);
 
   app.use('/api', router);
 }

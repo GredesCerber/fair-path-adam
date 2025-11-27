@@ -100,6 +100,30 @@ pnpm --filter frontend dev
 pnpm dev
 ```
 
+## Production Deployment (PM2)
+
+For Alma Linux (or any systemd-compatible Linux host) we provide a PM2-based production script.
+
+1. Ensure `pnpm` and `pm2` are installed globally (`corepack enable pnpm`, `npm install -g pm2`).
+2. Copy or configure the required environment variables in `.env` (database connection, secrets, etc.).
+3. From the repository root run:
+
+	```bash
+	pnpm start:pm2
+	```
+
+The command installs dependencies, runs the Turbo build, regenerates the Prisma client, then launches two PM2 apps described in `ecosystem.config.cjs`:
+
+- `fairpath-backend`: Express + Socket.IO server (`apps/backend/dist/index.js`, port 4000 by default).
+- `fairpath-frontend`: Next.js production server (`next start`, port 3000 by default).
+
+Deployment notes:
+
+- Override ports by exporting `BACKEND_PORT` / `FRONTEND_PORT` before running the script.
+- Set `NEXT_PUBLIC_BACKEND_URL` (e.g. your public API domain) so the frontend talks to the right backend.
+- `pm2 save` is executed automatically; use `pm2 resurrect` after a reboot.
+- To stop the stack run `pm2 delete fairpath-backend fairpath-frontend`.
+
 ## Troubleshooting
 
 - **PowerShell execution policy blocks the script.** Run PowerShell as Administrator once and execute `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`, then rerun `bootstrap.ps1` with `-ExecutionPolicy Bypass`.

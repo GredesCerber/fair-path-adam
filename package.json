@@ -10,6 +10,7 @@
     "dev:backend": "turbo run dev --filter=backend",
     "build": "turbo run build",
     "build:packages": "turbo run build --filter='./packages/*' --filter='./packages/plugins/*'",
+    "start:pm2": "bash ./scripts/pm2-start.sh",
     "lint": "turbo run lint",
     "test": "turbo run test",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",

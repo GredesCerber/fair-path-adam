@@ -111,6 +111,12 @@ export const Nav = () => {
         <Link href="/docs" className="text-sm text-slate-300 hover:text-white">
           {t('nav.docs')}
         </Link>
+        <Link
+          href="/feedback"
+          className="text-sm text-slate-300 hover:text-white"
+        >
+          {t('nav.feedback')}
+        </Link>
         {loggedIn && (
           <Link
             href="/admin/cards"

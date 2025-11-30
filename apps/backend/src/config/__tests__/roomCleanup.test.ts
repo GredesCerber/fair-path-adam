@@ -1,5 +1,9 @@
 /** @jest-environment node */
-import { getRoomIdleTimeoutMinutes, getRoomIdleTimeoutMs } from '../roomCleanup';
+import {
+  getRoomCleanupSettings,
+  getRoomIdleTimeoutMinutes,
+  getRoomIdleTimeoutMs,
+} from '../roomCleanup';
 
 describe('room cleanup config helpers', () => {
   const ORIGINAL_ENV = { ...process.env };
@@ -35,5 +39,34 @@ describe('room cleanup config helpers', () => {
     process.env.ROOM_IDLE_TIMEOUT_MS = 'not-a-number';
 
     expect(getRoomIdleTimeoutMinutes()).toBe(5);
+  });
+
+  it('returns normalized cleanup settings with defaults', () => {
+    delete process.env.ROOM_AUTOCLEAN_ENABLED;
+    delete process.env.ROOM_AUTOCLEAN_INTERVAL_MS;
+    delete process.env.ROOM_AUTOCLEAN_BATCH_LIMIT;
+
+    const settings = getRoomCleanupSettings();
+
+    expect(settings.enabled).toBe(true);
+    expect(settings.intervalMs).toBe(60_000);
+    expect(settings.batchLimit).toBe(50);
+    expect(settings.idleTimeoutMinutes).toBe(5);
+    expect(settings.idleTimeoutMs).toBe(5 * 60_000);
+  });
+
+  it('respects env overrides for cleanup settings', () => {
+    process.env.ROOM_AUTOCLEAN_ENABLED = 'false';
+    process.env.ROOM_AUTOCLEAN_INTERVAL_MS = '15000.8';
+    process.env.ROOM_AUTOCLEAN_BATCH_LIMIT = '5.2';
+    process.env.ROOM_AUTOCLEAN_IDLE_MINUTES = '9';
+
+    const settings = getRoomCleanupSettings();
+
+    expect(settings.enabled).toBe(false);
+    expect(settings.intervalMs).toBe(15001);
+    expect(settings.batchLimit).toBe(5);
+    expect(settings.idleTimeoutMinutes).toBe(9);
+    expect(settings.idleTimeoutMs).toBe(9 * 60_000);
   });
 });

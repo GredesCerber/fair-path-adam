@@ -102,6 +102,18 @@ interface SyncBundlePayload {
 
 Clients should cache `RoomStatePayload.lastEventId` and supply it via `SyncRequestPayload.lastEventId` so the server can stream only new timeline entries.
 
+## Room Cleanup Metadata
+
+- `RoomStatePayload.cleanup` (optional) surfaces the current auto-cleanup rules so Room UI V2 can warn hosts before a stale room is purged.
+- Fields:
+  - `enabled`: mirrors `ROOM_AUTOCLEAN_ENABLED` flag.
+  - `idleTimeoutMinutes` / `idleTimeoutMs`: effective inactivity window applied by the backend.
+  - `humanCount` / `activeHumanCount`: number of non-bot participants and how many are currently ACTIVE (not LEFT/DISCONNECTED).
+  - `lastHumanActivityAt`: timestamp of the last human action seen by the server.
+  - `inactiveSince`: populated when all humans are idle/disconnected (the reference timestamp used for cleanup checks).
+  - `expiresAt`: when the room becomes eligible for automatic deletion if no new human activity happens (null when humans are active or cleanup disabled).
+- Clients can treat `cleanup.expiresAt` as a soft deadline to prompt reconnections or user activity; backend still enforces final deletion through `roomCleanupService`.
+
 ## Versioning & Compatibility
 
 - Socket version guarded by constant in `packages/shared/src/config/socketVersion.ts`.

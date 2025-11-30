@@ -172,6 +172,17 @@ export interface RoomTimerState {
   break?: RoomTimerInfo;
 }
 
+export interface RoomCleanupSnapshot {
+  enabled: boolean;
+  idleTimeoutMs: number;
+  idleTimeoutMinutes: number;
+  humanCount: number;
+  activeHumanCount: number;
+  lastHumanActivityAt: string | null;
+  inactiveSince: string | null;
+  expiresAt: string | null;
+}
+
 export interface VoteTally {
   totals: Record<'APPROVE' | 'REJECT', number>;
   byPlayer: Record<string, 'APPROVE' | 'REJECT'>;
@@ -210,6 +221,7 @@ export interface RoomStatePayload {
   voteTally?: VoteTally;
   lastEventId: string;
   phaseVersion: number;
+  cleanup?: RoomCleanupSnapshot;
 }
 
 export interface RoomConfigChangedPayload {

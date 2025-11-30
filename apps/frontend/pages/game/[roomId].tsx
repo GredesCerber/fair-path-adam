@@ -1709,6 +1709,7 @@ export default function GameRoomPage() {
                 <GameFlowView
                   room={room}
                   state={gameFlow.state}
+                  cleanup={state?.cleanup ?? null}
                   phase={gameFlow.phase}
                   deadline={gameFlow.deadline}
                   remainingSeconds={gameFlow.remainingSeconds}

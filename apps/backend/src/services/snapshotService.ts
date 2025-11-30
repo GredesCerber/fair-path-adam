@@ -3,6 +3,7 @@ import type {
   RoomConfig,
   RoomStatePayload,
   RoomTimelineEvent,
+  RoomCleanupSnapshot,
 } from '@fairpath/shared';
 import { prisma } from '../lib/prisma';
 import { roomManager } from './roomManager';
@@ -155,6 +156,10 @@ function ensureRoomStatePayload(
       ? (candidate.timers as RoomStatePayload['timers'])
       : {};
   const voteTally = candidate.voteTally as RoomStatePayload['voteTally'];
+  const cleanup =
+    candidate.cleanup && typeof candidate.cleanup === 'object'
+      ? (candidate.cleanup as RoomCleanupSnapshot)
+      : undefined;
   const lastEventId =
     typeof candidate.lastEventId === 'string'
       ? candidate.lastEventId
@@ -170,6 +175,7 @@ function ensureRoomStatePayload(
     lastEventId,
     phaseVersion:
       typeof candidate.phaseVersion === 'number' ? candidate.phaseVersion : 0,
+    cleanup,
   };
 }
 

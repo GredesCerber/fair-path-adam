@@ -12,6 +12,7 @@ import type {
   RoomStatePayload,
   RoomTimelineEvent,
   RoomTimelineEventType,
+  RoomCleanupSnapshot,
   RoomDeletedPayload,
   RoomDeletionReason,
   RoundResultsPayload,
@@ -20,7 +21,10 @@ import type {
   VirtueWeights,
 } from '@fairpath/shared';
 import { prisma } from '../lib/prisma';
-import { getRoomIdleTimeoutMinutes } from '../config/roomCleanup';
+import {
+  getRoomCleanupSettings,
+  getRoomIdleTimeoutMinutes,
+} from '../config/roomCleanup';
 import { roomManager } from './roomManager';
 import { BOT_DISPLAY_NAME, BOT_USER_ID, ensureBotUser } from './botService';
 
@@ -1762,6 +1766,56 @@ function buildRoomState(room: RoomWithRelations): RoomStatePayload {
     timeline,
     lastEventId,
     phaseVersion: room.updatedAt.getTime(),
+    cleanup: buildRoomCleanupSnapshot(room),
+  };
+}
+
+function buildRoomCleanupSnapshot(
+  room: RoomWithRelations,
+): RoomCleanupSnapshot {
+  const settings = getRoomCleanupSettings();
+  const humanPlayers = room.players.filter(
+    (player) => player.userId !== BOT_USER_ID,
+  );
+  const activeHumanPlayers = humanPlayers.filter(
+    (player) => player.status !== 'LEFT' && player.status !== 'DISCONNECTED',
+  );
+
+  let lastHumanActivityMs = 0;
+  for (const player of humanPlayers) {
+    if (player.lastActiveAt) {
+      lastHumanActivityMs = Math.max(
+        lastHumanActivityMs,
+        player.lastActiveAt.getTime(),
+      );
+    }
+  }
+
+  const referenceMs =
+    lastHumanActivityMs > 0 ? lastHumanActivityMs : room.updatedAt.getTime();
+
+  const inactiveSince =
+    settings.enabled && activeHumanPlayers.length === 0
+      ? new Date(referenceMs).toISOString()
+      : null;
+
+  const expiresAt =
+    inactiveSince && settings.enabled
+      ? new Date(referenceMs + settings.idleTimeoutMs).toISOString()
+      : null;
+
+  return {
+    enabled: settings.enabled,
+    idleTimeoutMs: settings.idleTimeoutMs,
+    idleTimeoutMinutes: settings.idleTimeoutMinutes,
+    humanCount: humanPlayers.length,
+    activeHumanCount: activeHumanPlayers.length,
+    lastHumanActivityAt:
+      lastHumanActivityMs > 0
+        ? new Date(lastHumanActivityMs).toISOString()
+        : null,
+    inactiveSince,
+    expiresAt,
   };
 }
 

@@ -1,4 +1,4 @@
-import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChangeEvent, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import type {
   GameFlowPhase,
@@ -11,6 +11,7 @@ import type {
   Room,
   RoundAppealTone,
   RoundAppeal,
+  RoomCleanupSnapshot,
 } from '@fairpath/shared';
 import { Button, Card } from '@fairpath/ui';
 
@@ -62,6 +63,7 @@ type MinimalAppealAdvanceInput = {
 export interface GameFlowViewProps {
   room: Room;
   state: GameFlowState | null;
+  cleanup?: RoomCleanupSnapshot | null;
   phase: GameFlowPhase;
   deadline: string | null;
   remainingSeconds: number;
@@ -196,6 +198,7 @@ function clampRatingToCard(value: number | null | undefined, max: number): numbe
 export function GameFlowView({
   room,
   state,
+  cleanup,
   phase,
   deadline,
   remainingSeconds,
@@ -629,6 +632,38 @@ export function GameFlowView({
       value: 'text-emerald-200',
     };
   }, [deadline, remainingSeconds, t]);
+
+  const cleanupAlert = useMemo(() => {
+    if (!cleanup || !cleanup.enabled || !isHost || cleanup.activeHumanCount > 0) {
+      return null;
+    }
+
+    const expiry = cleanup.expiresAt ? new Date(cleanup.expiresAt).getTime() : NaN;
+    if (!Number.isFinite(expiry)) {
+      return null;
+    }
+
+    const secondsRemaining = Math.max(0, Math.ceil((expiry - Date.now()) / 1000));
+    const formattedTime = formatCountdown(secondsRemaining);
+    const idleMinutes = Math.max(1, Math.round(cleanup.idleTimeoutMinutes));
+    const hint = idleMinutes
+      ? t('roomUiV2.cleanupAlert.hint', { minutes: idleMinutes })
+      : null;
+
+    return (
+      <Card key="cleanup-alert" className="border border-amber-500/40 bg-amber-500/10 text-amber-50">
+        <div className="space-y-1.5">
+          <p className="text-sm font-semibold text-amber-50">
+            {t('roomUiV2.cleanupAlert.title')}
+          </p>
+          <p className="text-xs text-amber-50/90">
+            {t('roomUiV2.cleanupAlert.description', { time: formattedTime })}
+          </p>
+          {hint ? <p className="text-[11px] text-amber-50/70">{hint}</p> : null}
+        </div>
+      </Card>
+    );
+  }, [cleanup, isHost, t]);
 
   const gridColumnsClass = isAppealPhase
     ? 'grid-cols-1 xl:grid-cols-[2fr_1fr]'
@@ -1173,11 +1208,27 @@ export function GameFlowView({
     </div>
   );
 
-  const alerts = error ? (
-    <Card className="border border-rose-500/40 bg-rose-500/10 text-rose-100">
-      <p>{t('gameFlow.error', { message: error })}</p>
-    </Card>
-  ) : null;
+  const alerts = useMemo(() => {
+    const items: ReactNode[] = [];
+
+    if (error) {
+      items.push(
+        <Card key="error-alert" className="border border-rose-500/40 bg-rose-500/10 text-rose-100">
+          <p>{t('gameFlow.error', { message: error })}</p>
+        </Card>,
+      );
+    }
+
+    if (cleanupAlert) {
+      items.push(cleanupAlert);
+    }
+
+    if (!items.length) {
+      return null;
+    }
+
+    return <div className="space-y-3">{items}</div>;
+  }, [cleanupAlert, error, t]);
 
   const topBarActions = (
     <div className="flex flex-wrap justify-end gap-2">

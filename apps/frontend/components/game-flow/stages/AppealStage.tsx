@@ -623,7 +623,7 @@ export function AppealPanel({
                     ) : null}
                     {!entry.isActive && entry.isComplete ? (
                       <p className="mt-1.5 text-[10px] uppercase tracking-wide text-slate-400">
-                        ✓
+                        {t('gameFlow.appealPanel.timelineComplete')}
                       </p>
                     ) : null}
                   </div>

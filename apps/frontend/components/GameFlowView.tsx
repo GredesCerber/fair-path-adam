@@ -1168,6 +1168,7 @@ export function GameFlowView({
     const {
       appeal,
       queue,
+      history,
       roundNumber,
       card,
       answer,
@@ -1195,7 +1196,8 @@ export function GameFlowView({
         selfId={appealSelfId}
         isHost={appealIsHost}
         t={appealTranslate}
-        pendingCount={queue.length}
+        queue={queue}
+        history={history}
         onSubmitAppealComment={appealCommentHandler}
         commentStatus={commentStatus}
         onSubmitAppealVote={appealVoteHandler}
@@ -1208,13 +1210,21 @@ export function GameFlowView({
     );
   }, [appealStageProps, isAppealPhase]);
 
-  const timelineContent = (
-    <div className="space-y-4">
+  const scoreboardNode = useMemo(() => {
+    if (!scoreboard || scoreboard.length === 0) {
+      return null;
+    }
+    return (
       <ScoreboardTable
         scoreboard={scoreboard}
         title={t('gameFlow.scoreboardTitle')}
         labels={scoreboardLabels}
       />
+    );
+  }, [scoreboard, scoreboardLabels, t]);
+
+  const timelineContent = (
+    <div className="space-y-4">
       {!isAppealPhase && appealPanelNode ? appealPanelNode : null}
       <AppealQueueList
         activeAppeal={appealStageProps.appeal}
@@ -1292,6 +1302,7 @@ export function GameFlowView({
         self={self}
         actions={topBarActions}
         stage={stageContent}
+        mainExtras={scoreboardNode}
         timeline={timelineContent}
         alerts={alerts}
       />
@@ -1360,7 +1371,16 @@ export function GameFlowView({
       ) : null}
 
       <div className={`grid gap-4 ${gridColumnsClass}`}>
-        <div className={primaryColumnClass}>{stageContent}</div>
+        <div className={primaryColumnClass}>
+          {scoreboardNode ? (
+            <div className="space-y-4">
+              {scoreboardNode}
+              {stageContent}
+            </div>
+          ) : (
+            stageContent
+          )}
+        </div>
         <div className="space-y-4">{timelineContent}</div>
       </div>
     </div>

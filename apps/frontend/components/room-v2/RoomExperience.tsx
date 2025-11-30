@@ -40,6 +40,7 @@ export interface RoomExperienceProps {
   self: PlayerState | null;
   actions?: ReactNode;
   stage?: ReactNode;
+  mainExtras?: ReactNode;
   timeline?: ReactNode;
   footer?: ReactNode;
   alerts?: ReactNode;
@@ -55,6 +56,7 @@ export function RoomExperience({
   self,
   actions,
   stage,
+  mainExtras,
   timeline,
   footer,
   alerts,
@@ -185,6 +187,7 @@ export function RoomExperience({
 
   const main = (
     <div className="space-y-4">
+      {mainExtras}
       {!isMobile ? alerts : null}
       {stage ?? fallbackStage}
     </div>

@@ -27,6 +27,13 @@ const VOTE_CHOICES: ReadonlyArray<RoundAppealVoteChoice> = [
   'DECREASE',
 ];
 
+const APPEAL_STAGE_ORDER: ReadonlyArray<RoundAppeal['stage']> = [
+  'PENDING',
+  'DISCUSSION',
+  'VOTING',
+  'RESOLVED',
+];
+
 const clampSliderValue = (value: string): number => {
   const parsed = Number.parseFloat(value);
   if (!Number.isFinite(parsed)) {
@@ -78,46 +85,69 @@ export function AppealStage({
   onResolveAppealSession,
   resolveStatus,
 }: AppealStageProps) {
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-4 2xl:grid 2xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] 2xl:items-start 2xl:gap-6">
-        <div className="space-y-4">
-          {progressCard}
-          {appeal ? (
-            <AppealPanel
-              appeal={appeal}
-              roundNumber={roundNumber}
-              card={card}
-              answer={answer}
-              players={players}
-              selfId={selfId}
-              isHost={isHost}
-              t={t}
-              pendingCount={queue.length}
-              onSubmitAppealComment={onSubmitAppealComment}
-              commentStatus={commentStatus}
-              onSubmitAppealVote={onSubmitAppealVote}
-              voteStatus={voteStatus}
-              onAdvanceAppealStage={onAdvanceAppealStage}
-              advanceStatus={advanceStatus}
-              onResolveAppealSession={onResolveAppealSession}
-              resolveStatus={resolveStatus}
-            />
-          ) : null}
-        </div>
-        <div className="space-y-4 2xl:sticky 2xl:top-4">
+  if (!appeal) {
+    return (
+      <div className="space-y-5">
+        {progressCard}
+        <Card className="rounded-3xl border border-slate-800/60 bg-slate-950/80 p-6 text-slate-100">
+          <h3 className="text-xl font-semibold">
+            {t('gameFlow.appealPanel.title')}
+          </h3>
+          <p className="mt-2 text-sm text-slate-400">
+            {t('gameFlow.appealPanel.noActiveAppeal')}
+          </p>
+          <p className="mt-4 text-xs text-slate-500">
+            {isHost
+              ? t('gameFlow.appealPanel.pendingHostHint')
+              : t('gameFlow.appealPanel.pendingPlayerHint')}
+          </p>
+        </Card>
+        <div className="grid gap-4 lg:grid-cols-2">
           <AppealQueueList
-            activeAppeal={appeal}
+            activeAppeal={null}
             queue={queue}
             players={players}
             t={t}
-            showActiveSummary={!appeal}
+            showActiveSummary
           />
           {history.length > 0 ? (
             <AppealHistoryList history={history} players={players} t={t} />
-          ) : null}
+          ) : (
+            <Card className="border border-slate-800/60 bg-slate-950/60 p-4 text-sm text-slate-400">
+              {t('gameFlow.appealHistory.title')}
+              <p className="mt-2 text-xs text-slate-500">
+                {t('gameFlow.appealQueue.empty')}
+              </p>
+            </Card>
+          )}
         </div>
       </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      {progressCard}
+      <AppealPanel
+        appeal={appeal}
+        roundNumber={roundNumber}
+        card={card}
+        answer={answer}
+        players={players}
+        selfId={selfId}
+        isHost={isHost}
+        t={t}
+        queue={queue}
+        history={history}
+        onSubmitAppealComment={onSubmitAppealComment}
+        commentStatus={commentStatus}
+        onSubmitAppealVote={onSubmitAppealVote}
+        voteStatus={voteStatus}
+        onAdvanceAppealStage={onAdvanceAppealStage}
+        advanceStatus={advanceStatus}
+        onResolveAppealSession={onResolveAppealSession}
+        resolveStatus={resolveStatus}
+      />
     </div>
   );
 }
@@ -131,7 +161,8 @@ export interface AppealPanelProps {
   selfId: string | null;
   isHost: boolean;
   t: TranslateFn;
-  pendingCount: number;
+  queue: RoundAppeal[];
+  history: RoundAppeal[];
   onSubmitAppealComment?: (input: AppealCommentInput) => Promise<boolean>;
   commentStatus: ActionStatus;
   onSubmitAppealVote?: (input: AppealVoteInput) => Promise<boolean>;
@@ -151,7 +182,8 @@ export function AppealPanel({
   selfId,
   isHost,
   t,
-  pendingCount,
+  queue,
+  history,
   onSubmitAppealComment,
   commentStatus,
   onSubmitAppealVote,
@@ -243,64 +275,91 @@ export function AppealPanel({
     [appeal.discussion],
   );
 
+  const [messageDraft, setMessageDraft] = useState('');
+  const [discussionDuration, setDiscussionDuration] = useState('180');
+  const [votingDuration, setVotingDuration] = useState('120');
+  const [finalHonestyInput, setFinalHonestyInput] = useState(() =>
+    typeof appeal.finalHonesty === 'number' && Number.isFinite(appeal.finalHonesty)
+      ? appeal.finalHonesty.toString()
+      : '',
+  );
+  const [finalJusticeInput, setFinalJusticeInput] = useState(() =>
+    typeof appeal.finalJustice === 'number' && Number.isFinite(appeal.finalJustice)
+      ? appeal.finalJustice.toString()
+      : '',
+  );
+  const [finalResponsibilityInput, setFinalResponsibilityInput] = useState(() =>
+    typeof appeal.finalResponsibility === 'number' &&
+    Number.isFinite(appeal.finalResponsibility)
+      ? appeal.finalResponsibility.toString()
+      : '',
+  );
+  const [notes, setNotes] = useState(appeal.resolutionNotes ?? '');
+
+  useEffect(() => {
+    setMessageDraft('');
+    const toInput = (value?: number | null) =>
+      typeof value === 'number' && Number.isFinite(value) ? value.toString() : '';
+    setFinalHonestyInput(toInput(appeal.finalHonesty));
+    setFinalJusticeInput(toInput(appeal.finalJustice));
+    setFinalResponsibilityInput(toInput(appeal.finalResponsibility));
+    setNotes(appeal.resolutionNotes ?? '');
+  }, [appeal.finalHonesty, appeal.finalJustice, appeal.finalResponsibility, appeal.id, appeal.resolutionNotes]);
+
+  const finalHonestySliderValue = clampSliderValue(finalHonestyInput);
+  const finalJusticeSliderValue = clampSliderValue(finalJusticeInput);
+  const finalResponsibilitySliderValue = clampSliderValue(finalResponsibilityInput);
+
   const stageLabel = t(`gameFlow.appealPanel.stage.${appeal.stage}`);
   const statusLabel = t(`gameFlow.appealPanel.status.${appeal.status}`);
   const toneLabel = t(`gameFlow.appealPanel.tones.${appeal.tone}`);
-  const stageOrder = useMemo(
-    () =>
-      [
-        { key: 'PENDING', label: t('gameFlow.appealPanel.stage.PENDING') },
-        { key: 'DISCUSSION', label: t('gameFlow.appealPanel.stage.DISCUSSION') },
-        { key: 'VOTING', label: t('gameFlow.appealPanel.stage.VOTING') },
-        { key: 'RESOLVED', label: t('gameFlow.appealPanel.stage.RESOLVED') },
-      ] as const,
-    [t],
-  );
-  const stageIndex = useMemo(() => {
-    const index = stageOrder.findIndex((entry) => entry.key === appeal.stage);
-    return index >= 0 ? index : 0;
-  }, [appeal.stage, stageOrder]);
-  const stageTimeline = useMemo(
-    () =>
-      stageOrder.map((entry, index) => ({
-        ...entry,
-        isActive: index === stageIndex,
-        isComplete: index < stageIndex,
-      })),
-    [stageIndex, stageOrder],
-  );
   const reasonText = appeal.reason?.trim().length
-    ? appeal.reason
+    ? appeal.reason.trim()
     : t('gameFlow.appealPanel.reasonEmpty');
-  const pendingMessage = useMemo(
-    () =>
-      isHost
-        ? t('gameFlow.appealPanel.pendingHostHint')
-        : t('gameFlow.appealPanel.pendingPlayerHint'),
-    [isHost, t],
-  );
+  const pendingMessage = appeal.stage === 'PENDING'
+    ? isHost
+      ? t('gameFlow.appealPanel.pendingHostHint')
+      : t('gameFlow.appealPanel.pendingPlayerHint')
+    : null;
 
-  const [messageDraft, setMessageDraft] = useState('');
-  useEffect(() => {
-    setMessageDraft('');
-  }, [appeal.id]);
-
-  const handleSendMessage = useCallback(async () => {
-    const trimmed = messageDraft.trim();
-    if (!onSubmitAppealComment || trimmed.length === 0) {
-      return;
+  const scoreBadges = useMemo(() => {
+    const badges: string[] = [];
+    if (typeof appeal.submittedScore === 'number' && Number.isFinite(appeal.submittedScore)) {
+      badges.push(
+        t('gameFlow.appealPanel.submittedScore', {
+          value: appeal.submittedScore.toFixed(2),
+        }),
+      );
     }
-    const ok = await onSubmitAppealComment({
-      appealId: appeal.id,
-      roundNumber,
-      message: trimmed,
-    });
-    if (ok) {
-      setMessageDraft('');
+    if (typeof appeal.proposedScore === 'number' && Number.isFinite(appeal.proposedScore)) {
+      badges.push(
+        t('gameFlow.appealPanel.proposedScore', {
+          value: appeal.proposedScore.toFixed(2),
+        }),
+      );
     }
-  }, [appeal.id, messageDraft, onSubmitAppealComment, roundNumber]);
+    if (typeof appeal.resolvedScore === 'number' && Number.isFinite(appeal.resolvedScore)) {
+      badges.push(
+        t('gameFlow.appealPanel.resolvedScore', {
+          value: appeal.resolvedScore.toFixed(2),
+        }),
+      );
+    }
+    return badges;
+  }, [appeal.proposedScore, appeal.resolvedScore, appeal.submittedScore, t]);
 
-  const voteChoices = VOTE_CHOICES;
+  const stageTimeline = useMemo(() => {
+    const currentIndex = APPEAL_STAGE_ORDER.indexOf(appeal.stage);
+    return APPEAL_STAGE_ORDER.map((stage, index) => ({
+      key: stage,
+      label: t(`gameFlow.appealPanel.stage.${stage}`),
+      isActive: index === currentIndex,
+      isComplete: index < currentIndex,
+    }));
+  }, [appeal.stage, t]);
+
+  const pendingCount = queue.length;
+
   const myVote = useMemo(() => {
     if (!selfId) {
       return null;
@@ -308,9 +367,50 @@ export function AppealPanel({
     return appeal.votes.find((vote) => vote.voterId === selfId) ?? null;
   }, [appeal.votes, selfId]);
 
+  const voteSummary = useMemo(() => {
+    if (appeal.voteSummary) {
+      return VOTE_CHOICES.map((choice) => ({
+        choice,
+        count: appeal.voteSummary?.[choice] ?? 0,
+      }));
+    }
+
+    const counts = new Map<RoundAppealVoteChoice, number>();
+    VOTE_CHOICES.forEach((choice) => counts.set(choice, 0));
+    appeal.votes.forEach((vote) => {
+      counts.set(vote.choice, (counts.get(vote.choice) ?? 0) + 1);
+    });
+    return VOTE_CHOICES.map((choice) => ({
+      choice,
+      count: counts.get(choice) ?? 0,
+    }));
+  }, [appeal.voteSummary, appeal.votes]);
+
+  const isAppellant = appeal.playerId === selfId;
+  const canVote = Boolean(onSubmitAppealVote) && !isAppellant && appeal.stage === 'VOTING';
+  const disableVoting = !canVote || voteStatus.isPending;
+
+  const handleSendMessage = useCallback(async () => {
+    if (!onSubmitAppealComment) {
+      return;
+    }
+    const trimmed = messageDraft.trim();
+    if (!trimmed) {
+      return;
+    }
+    const success = await onSubmitAppealComment({
+      appealId: appeal.id,
+      roundNumber,
+      message: trimmed,
+    });
+    if (success) {
+      setMessageDraft('');
+    }
+  }, [appeal.id, messageDraft, onSubmitAppealComment, roundNumber]);
+
   const handleVote = useCallback(
     async (choice: RoundAppealVoteChoice) => {
-      if (!onSubmitAppealVote) {
+      if (!onSubmitAppealVote || !canVote) {
         return;
       }
       await onSubmitAppealVote({
@@ -319,101 +419,7 @@ export function AppealPanel({
         choice,
       });
     },
-    [appeal.id, onSubmitAppealVote, roundNumber],
-  );
-
-  const isAppellant = selfId != null && appeal.playerId === selfId;
-  const disableVoting =
-    appeal.stage !== 'VOTING' || !onSubmitAppealVote || voteStatus.isPending || isAppellant;
-
-  const voteSummary = useMemo(() => {
-    const summary: Partial<Record<RoundAppealVoteChoice, number>> = appeal.voteSummary ?? {};
-    return voteChoices.map((choice) => ({
-      choice,
-      count: summary[choice] ?? 0,
-    }));
-  }, [appeal.voteSummary, voteChoices]);
-
-  const formatNumberInput = (value: number | null | undefined) =>
-    typeof value === 'number' && Number.isFinite(value) ? value.toFixed(2) : '';
-
-  const [discussionDuration, setDiscussionDuration] = useState('180');
-  const [votingDuration, setVotingDuration] = useState('120');
-  useEffect(() => {
-    setDiscussionDuration('180');
-    setVotingDuration('120');
-  }, [appeal.id]);
-
-  const [finalHonestyInput, setFinalHonestyInput] = useState(() =>
-    formatNumberInput(appeal.finalHonesty),
-  );
-  const [finalJusticeInput, setFinalJusticeInput] = useState(() =>
-    formatNumberInput(appeal.finalJustice),
-  );
-  const [finalResponsibilityInput, setFinalResponsibilityInput] = useState(() =>
-    formatNumberInput(appeal.finalResponsibility),
-  );
-  const [finalScoreInput, setFinalScoreInput] = useState(() =>
-    formatNumberInput(
-      appeal.resolvedScore ?? appeal.proposedScore ?? appeal.submittedScore ?? null,
-    ),
-  );
-  const [notes, setNotes] = useState(appeal.resolutionNotes ?? '');
-
-  useEffect(() => {
-    setFinalHonestyInput(formatNumberInput(appeal.finalHonesty));
-    setFinalJusticeInput(formatNumberInput(appeal.finalJustice));
-    setFinalResponsibilityInput(formatNumberInput(appeal.finalResponsibility));
-    setFinalScoreInput(
-      formatNumberInput(
-        appeal.resolvedScore ?? appeal.proposedScore ?? appeal.submittedScore ?? null,
-      ),
-    );
-    setNotes(appeal.resolutionNotes ?? '');
-  }, [
-    appeal.finalHonesty,
-    appeal.finalJustice,
-    appeal.finalResponsibility,
-    appeal.id,
-    appeal.proposedScore,
-    appeal.resolutionNotes,
-    appeal.resolvedScore,
-    appeal.submittedScore,
-  ]);
-
-  const parseOptional = useCallback((value: string) => {
-    const trimmed = value.trim().replace(',', '.');
-    if (!trimmed) {
-      return undefined;
-    }
-    const num = Number.parseFloat(trimmed);
-    if (Number.isNaN(num)) {
-      return undefined;
-    }
-    return num;
-  }, []);
-
-  const clamp01 = (value: number | undefined) => {
-    if (value === undefined) {
-      return undefined;
-    }
-    if (!Number.isFinite(value)) {
-      return undefined;
-    }
-    return Math.max(0, Math.min(1, value));
-  };
-
-  const finalHonestySliderValue = clampSliderValue(finalHonestyInput);
-  const finalJusticeSliderValue = clampSliderValue(finalJusticeInput);
-  const finalResponsibilitySliderValue = clampSliderValue(finalResponsibilityInput);
-
-  const resolveDuration = useCallback(
-    (target: 'DISCUSSION' | 'VOTING') => {
-      const raw = target === 'DISCUSSION' ? discussionDuration : votingDuration;
-      const parsed = Number.parseInt(raw.trim(), 10);
-      return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
-    },
-    [discussionDuration, votingDuration],
+    [appeal.id, canVote, onSubmitAppealVote, roundNumber],
   );
 
   const handleAdvance = useCallback(
@@ -421,15 +427,19 @@ export function AppealPanel({
       if (!onAdvanceAppealStage) {
         return;
       }
-      const deadlineSeconds = resolveDuration(targetStage);
-      await onAdvanceAppealStage({
+      const source = targetStage === 'DISCUSSION' ? discussionDuration : votingDuration;
+      const parsed = Number.parseInt(source, 10);
+      const payload: AppealAdvanceInput = {
         appealId: appeal.id,
         roundNumber,
         targetStage,
-        deadlineSeconds,
-      });
+      };
+      if (Number.isFinite(parsed) && parsed > 0) {
+        payload.deadlineSeconds = parsed;
+      }
+      await onAdvanceAppealStage(payload);
     },
-    [appeal.id, onAdvanceAppealStage, resolveDuration, roundNumber],
+    [appeal.id, discussionDuration, onAdvanceAppealStage, roundNumber, votingDuration],
   );
 
   const handleResolve = useCallback(
@@ -437,165 +447,147 @@ export function AppealPanel({
       if (!onResolveAppealSession) {
         return;
       }
-      const payload: AppealResolveInput = {
+      const parseMetric = (value: string) => {
+        const parsed = Number.parseFloat(value);
+        return Number.isFinite(parsed) ? parsed : undefined;
+      };
+      await onResolveAppealSession({
         appealId: appeal.id,
         roundNumber,
         status,
-        finalHonesty: clamp01(parseOptional(finalHonestyInput)),
-        finalJustice: clamp01(parseOptional(finalJusticeInput)),
-        finalResponsibility: clamp01(parseOptional(finalResponsibilityInput)),
-        finalScore: parseOptional(finalScoreInput),
-        notes: notes.trim().length > 0 ? notes.trim() : undefined,
-      };
-      await onResolveAppealSession(payload);
+        finalHonesty: parseMetric(finalHonestyInput),
+        finalJustice: parseMetric(finalJusticeInput),
+        finalResponsibility: parseMetric(finalResponsibilityInput),
+        notes: notes.trim() || undefined,
+      });
     },
     [
       appeal.id,
       finalHonestyInput,
       finalJusticeInput,
       finalResponsibilityInput,
-      finalScoreInput,
       notes,
       onResolveAppealSession,
-      parseOptional,
       roundNumber,
     ],
   );
 
   return (
-    <Card className="border border-emerald-400/30 bg-slate-950/80 text-slate-50 shadow-lg shadow-emerald-500/10">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-1">
-          <span className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.28em] text-emerald-300">
-            {t('gameFlow.appealPanel.title')}
-          </span>
-          <h3 className="text-xl font-semibold text-white">
-            {t('gameFlow.appealPanel.stageLabel', { stage: stageLabel })}
-          </h3>
-          <p className="text-sm text-slate-400">
-            {t('gameFlow.appealPanel.statusLabel', { status: statusLabel })}
-          </p>
-        </div>
-        <div className="flex flex-col items-end gap-2 text-right text-xs text-slate-300">
-          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-500/10 px-3 py-1 text-emerald-200">
-            {t('gameFlow.appealPanel.appellant', { name: appellantName })}
-          </span>
-          {pendingCount > 0 ? (
-            <span className="rounded-full border border-emerald-400/30 bg-slate-900/70 px-3 py-1 text-[11px] uppercase tracking-wide text-emerald-200">
-              {t('gameFlow.appealQueue.pendingCount', { count: pendingCount })}
+    <section className="space-y-5">
+      <Card className="rounded-3xl border border-emerald-400/25 bg-gradient-to-br from-slate-950 via-slate-950/80 to-slate-900 p-6 text-slate-100">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.3em] text-emerald-300">
+              {t('gameFlow.appealPanel.title')}
             </span>
-          ) : null}
-          {timerLabel ? (
-            <span className="text-sm font-medium text-emerald-300">{timerLabel}</span>
+            <h3 className="text-2xl font-semibold text-white">
+              {t('gameFlow.appealPanel.stageLabel', { stage: stageLabel })}
+            </h3>
+            <p className="text-sm text-slate-300">
+              {t('gameFlow.appealPanel.statusLabel', { status: statusLabel })}
+            </p>
+          </div>
+          <div className="flex flex-col items-end gap-2 text-right text-xs text-slate-300">
+            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-500/10 px-3 py-1 text-emerald-200">
+              {t('gameFlow.appealPanel.appellant', { name: appellantName })}
+            </span>
+            {pendingCount > 0 ? (
+              <span className="rounded-full border border-emerald-400/30 bg-slate-900/70 px-3 py-1 text-[11px] uppercase tracking-wide text-emerald-200">
+                {t('gameFlow.appealQueue.pendingCount', { count: pendingCount })}
+              </span>
+            ) : null}
+            {timerLabel ? (
+              <span className="text-sm font-semibold text-emerald-200">{timerLabel}</span>
+            ) : null}
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2 text-xs text-slate-200">
+          <span className="rounded-full border border-emerald-400/30 bg-slate-900/70 px-3 py-1">
+            {t('gameFlow.appealPanel.toneLabel', { tone: toneLabel })}
+          </span>
+          {scoreBadges.map((badge) => (
+            <span key={badge} className="rounded-full border border-slate-800/60 bg-slate-900/70 px-3 py-1">
+              {badge}
+            </span>
+          ))}
+        </div>
+        <div className="mt-5 grid gap-3 sm:grid-cols-4">
+          {stageTimeline.map((entry) => {
+            const palette = entry.isActive
+              ? 'border-emerald-400/40 bg-emerald-500/10 text-emerald-50'
+              : entry.isComplete
+                ? 'border-emerald-400/20 bg-slate-950/60 text-slate-100'
+                : 'border-slate-800/60 bg-slate-950/40 text-slate-500';
+            return (
+              <div key={entry.key} className={`rounded-2xl border p-4 text-xs sm:text-sm ${palette}`}>
+                <p className="font-semibold uppercase tracking-wide">{entry.label}</p>
+                {entry.isActive ? (
+                  <p className="mt-2 text-[11px] uppercase tracking-wide text-emerald-200">
+                    {t('gameFlow.appealPanel.timelineCurrent')}
+                  </p>
+                ) : null}
+                {!entry.isActive && entry.isComplete ? (
+                  <p className="mt-2 text-[11px] uppercase tracking-wide text-slate-400">
+                    {t('gameFlow.appealPanel.timelineComplete')}
+                  </p>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+        <div className="mt-5 rounded-2xl border border-emerald-400/20 bg-slate-950/60 p-4">
+          <p className="text-xs uppercase tracking-wide text-slate-400">
+            {t('gameFlow.appealPanel.reasonLabel')}
+          </p>
+          <p className="mt-2 whitespace-pre-wrap text-base text-slate-100">{reasonText}</p>
+          {pendingMessage ? (
+            <p className="mt-3 text-xs text-amber-300">{pendingMessage}</p>
           ) : null}
         </div>
-      </div>
+      </Card>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-4">
-          <div className="space-y-3 rounded-lg border border-emerald-400/20 bg-slate-900/70 p-4">
-            <div className="text-xs uppercase tracking-wide text-emerald-300">
-              {t('gameFlow.appealPanel.timelineHeading')}
-            </div>
-            <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
-              {stageTimeline.map((entry) => {
-                const stateClass = entry.isActive
-                  ? 'border-emerald-300/80 bg-emerald-500/20 text-emerald-50 shadow-inner shadow-emerald-500/30'
-                  : entry.isComplete
-                    ? 'border-emerald-400/40 bg-slate-900/80 text-slate-100'
-                    : 'border-slate-800/70 bg-slate-950/60 text-slate-400';
-                return (
-                  <div
-                    key={entry.key}
-                    className={`flex-1 rounded-md border p-3 text-xs sm:text-sm transition-colors ${stateClass}`}
-                  >
-                    <div className="font-semibold uppercase tracking-wide">
-                      {entry.label}
-                    </div>
-                    {entry.isActive ? (
-                      <p className="mt-2 text-[11px] uppercase tracking-wider text-emerald-200">
-                        {t('gameFlow.appealPanel.timelineCurrent')}
-                      </p>
-                    ) : null}
-                    {!entry.isActive && entry.isComplete ? (
-                      <p className="mt-2 text-[11px] uppercase tracking-wider text-slate-400">
-                        {t('gameFlow.appealPanel.timelineComplete')}
-                      </p>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-            {appeal.stage === 'PENDING' ? (
-              <p className="text-sm text-amber-200">{pendingMessage}</p>
+      <div className="grid gap-5 2xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <div className="space-y-5">
+          <div className="grid gap-5 lg:grid-cols-2">
+            {card ? (
+              <Card className="rounded-2xl border border-slate-800/70 bg-slate-950/70 p-4">
+                <p className="text-xs uppercase tracking-wide text-emerald-300">
+                  {t('gameFlow.appealPanel.cardHeading')}
+                </p>
+                <h4 className="mt-2 text-lg font-semibold text-emerald-200">{card.title}</h4>
+                <p className="mt-2 text-sm text-slate-200 whitespace-pre-wrap">{card.description}</p>
+                <div className="mt-3 grid gap-2 text-xs text-slate-400 sm:grid-cols-3">
+                  <span>{t('gameFlow.columns.honesty')}: {card.honesty.toFixed(2)}</span>
+                  <span>{t('gameFlow.columns.justice')}: {card.justice.toFixed(2)}</span>
+                  <span>{t('gameFlow.columns.responsibility')}: {card.responsibility.toFixed(2)}</span>
+                </div>
+              </Card>
+            ) : (
+              <Card className="rounded-2xl border border-dashed border-slate-800/60 bg-slate-950/40 p-4 text-sm text-slate-400">
+                {t('gameFlow.appealPanel.cardHeading')}
+                <p className="mt-2 text-xs text-slate-500">
+                  {t('gameFlow.appealPanel.reasonEmpty')}
+                </p>
+              </Card>
+            )}
+
+            {answer ? (
+              <Card className="rounded-2xl border border-slate-800/70 bg-slate-950/70 p-4">
+                <p className="text-xs uppercase tracking-wide text-emerald-300">
+                  {t('gameFlow.appealPanel.answerHeading')}
+                </p>
+                <p className="mt-2 rounded-xl border border-slate-800/70 bg-slate-900/70 p-3 text-sm text-slate-100 whitespace-pre-wrap">
+                  {answer.text}
+                </p>
+              </Card>
             ) : null}
           </div>
 
-          <div className="rounded-lg border border-slate-800/70 bg-slate-950/60 p-4 text-sm text-slate-200">
-            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
-              <span className="rounded-full bg-slate-900/80 px-3 py-1">
-                {t('gameFlow.appealPanel.toneLabel', { tone: toneLabel })}
-              </span>
-              {appeal.submittedScore != null ? (
-                <span className="rounded-full bg-slate-900/80 px-3 py-1">
-                  {t('gameFlow.appealPanel.submittedScore', {
-                    value: appeal.submittedScore.toFixed(2),
-                  })}
-                </span>
-              ) : null}
-              {appeal.proposedScore != null ? (
-                <span className="rounded-full bg-slate-900/80 px-3 py-1">
-                  {t('gameFlow.appealPanel.proposedScore', {
-                    value: appeal.proposedScore.toFixed(2),
-                  })}
-                </span>
-              ) : null}
-              {appeal.resolvedScore != null ? (
-                <span className="rounded-full bg-slate-900/80 px-3 py-1">
-                  {t('gameFlow.appealPanel.resolvedScore', {
-                    value: appeal.resolvedScore.toFixed(2),
-                  })}
-                </span>
-              ) : null}
-            </div>
-            <div className="mt-3 space-y-1">
-              <p className="text-xs uppercase tracking-wide text-slate-400">
-                {t('gameFlow.appealPanel.reasonLabel')}
-              </p>
-              <p className="whitespace-pre-wrap text-base text-slate-100">{reasonText}</p>
-            </div>
-          </div>
-
-          {card ? (
-            <div className="space-y-2 rounded-lg border border-slate-800/70 bg-slate-950/60 p-4">
-              <p className="text-xs uppercase tracking-wide text-emerald-300">
-                {t('gameFlow.appealPanel.cardHeading')}
-              </p>
-              <div className="rounded-md border border-emerald-400/30 bg-slate-900/70 p-3">
-                <p className="text-sm font-semibold text-emerald-200">{card.title}</p>
-                <p className="mt-2 text-sm text-slate-200 whitespace-pre-wrap">{card.description}</p>
-              </div>
-            </div>
-          ) : null}
-
-          {answer ? (
-            <div className="space-y-2 rounded-lg border border-slate-800/70 bg-slate-950/60 p-4">
-              <p className="text-xs uppercase tracking-wide text-emerald-300">
-                {t('gameFlow.appealPanel.answerHeading')}
-              </p>
-              <p className="rounded-md border border-emerald-400/30 bg-slate-900/70 p-3 text-sm text-slate-100 whitespace-pre-wrap">
-                {answer.text}
-              </p>
-            </div>
-          ) : null}
-        </div>
-
-        <div className="min-w-0 space-y-4">
-          <div className="space-y-3 rounded-lg border border-slate-800/70 bg-slate-950/60 p-4">
+          <Card className="rounded-2xl border border-slate-800/70 bg-slate-950/70 p-4">
             <p className="text-xs uppercase tracking-wide text-emerald-300">
               {t('gameFlow.appealPanel.discussionHeading')}
             </p>
-            <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
+            <div className="mt-3 max-h-72 space-y-3 overflow-y-auto pr-1">
               {orderedMessages.length === 0 ? (
                 <p className="text-xs text-slate-500">
                   {t('gameFlow.appealPanel.noMessages')}
@@ -617,7 +609,7 @@ export function AppealPanel({
                   return (
                     <div
                       key={message.id}
-                      className="rounded-md border border-slate-800/70 bg-slate-900/70 p-3"
+                      className="rounded-2xl border border-slate-800/60 bg-slate-900/70 p-3"
                     >
                       <div className="flex items-center justify-between text-[11px] text-slate-500">
                         <span>{author}</span>
@@ -632,9 +624,9 @@ export function AppealPanel({
               )}
             </div>
             {appeal.stage === 'DISCUSSION' && onSubmitAppealComment ? (
-              <div className="space-y-2">
+              <div className="mt-4 space-y-2">
                 <textarea
-                  className="w-full rounded-md border border-slate-700 bg-slate-950/80 p-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950/80 p-3 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
                   rows={3}
                   value={messageDraft}
                   onChange={(event) => setMessageDraft(event.target.value)}
@@ -648,7 +640,9 @@ export function AppealPanel({
                     <span />
                   )}
                   <Button
-                    onClick={handleSendMessage}
+                    onClick={() => {
+                      void handleSendMessage();
+                    }}
                     disabled={commentStatus.isPending || messageDraft.trim().length === 0}
                   >
                     {commentStatus.isPending
@@ -658,99 +652,112 @@ export function AppealPanel({
                 </div>
               </div>
             ) : null}
-          </div>
+          </Card>
 
-          {appeal.stage === 'VOTING' ? (
-            <div className="space-y-3 rounded-lg border border-slate-800/70 bg-slate-950/60 p-4">
-              <p className="text-xs uppercase tracking-wide text-emerald-300">
-                {t('gameFlow.appealPanel.votesHeading')}
-              </p>
-              <p className="text-xs text-slate-400">
-                {t('gameFlow.appealPanel.voteDescription')}
-              </p>
-              {isAppellant ? (
-                <p className="text-xs text-amber-300">
-                  {t('gameFlow.appealPanel.voteDisabledAppellant')}
+          {(appeal.stage === 'VOTING' || appeal.votes.length > 0) ? (
+            <Card className="rounded-2xl border border-slate-800/70 bg-slate-950/70 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs uppercase tracking-wide text-emerald-300">
+                  {t('gameFlow.appealPanel.votesHeading')}
                 </p>
-              ) : null}
-              <div className="grid gap-2 sm:grid-cols-3">
-                {voteChoices.map((choice) => {
-                  const label = t(`gameFlow.appealPanel.voteAction.${choice}`);
-                  const isActive = voteStatus.choice === choice || myVote?.choice === choice;
-                  return (
-                    <Button
-                      key={choice}
-                      variant={isActive ? 'primary' : 'secondary'}
-                      onClick={() => {
-                        void handleVote(choice);
-                      }}
-                      disabled={disableVoting}
-                    >
-                      {label}
-                    </Button>
-                  );
-                })}
+                <span className="text-[11px] uppercase tracking-wide text-slate-500">
+                  {t('gameFlow.appealPanel.voteCount', { count: appeal.votes.length })}
+                </span>
               </div>
-              {voteStatus.error ? (
-                <p className="text-xs text-rose-300">{voteStatus.error}</p>
+              {appeal.stage === 'VOTING' ? (
+                <>
+                  <p className="mt-2 text-xs text-slate-400">
+                    {t('gameFlow.appealPanel.voteDescription')}
+                  </p>
+                  {isAppellant ? (
+                    <p className="mt-2 text-xs text-amber-300">
+                      {t('gameFlow.appealPanel.voteDisabledAppellant')}
+                    </p>
+                  ) : null}
+                  <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                    {VOTE_CHOICES.map((choice) => {
+                      const label = t(`gameFlow.appealPanel.voteAction.${choice}`);
+                      const isActive = voteStatus.choice === choice || myVote?.choice === choice;
+                      return (
+                        <Button
+                          key={choice}
+                          variant={isActive ? 'primary' : 'secondary'}
+                          onClick={() => {
+                            void handleVote(choice);
+                          }}
+                          disabled={disableVoting}
+                        >
+                          {label}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                  {voteStatus.error ? (
+                    <p className="mt-2 text-xs text-rose-300">{voteStatus.error}</p>
+                  ) : null}
+                </>
               ) : null}
-              <div className="rounded-md border border-slate-800/70 bg-slate-900/70 p-3 text-xs text-slate-400">
-                <p className="font-semibold text-slate-300">
+              <div className="mt-3 rounded-2xl border border-slate-800/70 bg-slate-900/70 p-3 text-xs text-slate-400">
+                <p className="font-semibold text-slate-200">
                   {t('gameFlow.appealPanel.voteSummaryLabel')}
                 </p>
                 <ul className="mt-2 space-y-1">
                   {voteSummary.map((entry) => (
                     <li key={entry.choice} className="flex items-center justify-between">
                       <span>{t(`gameFlow.appealPanel.voteAction.${entry.choice}`)}</span>
-                      <span className="font-semibold text-slate-200">{entry.count}</span>
+                      <span className="font-semibold text-slate-100">{entry.count}</span>
                     </li>
                   ))}
                 </ul>
-                <p className="mt-2 text-[11px] text-slate-500">
-                  {t('gameFlow.appealPanel.voteCount', {
-                    count: appeal.votes.length,
-                  })}
-                </p>
               </div>
-            </div>
+            </Card>
           ) : null}
 
-          {isHost && appeal.stage !== 'RESOLVED' ? (
-            <div className="space-y-4 rounded-lg border border-emerald-400/20 bg-slate-900/70 p-4">
+          {appeal.stage === 'RESOLVED' && appeal.resolutionNotes ? (
+            <Card className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm text-emerald-100">
+              <p className="font-semibold">
+                {t('gameFlow.appealPanel.resolutionNotesHeading')}
+              </p>
+              <p className="mt-1 whitespace-pre-wrap">{appeal.resolutionNotes}</p>
+            </Card>
+          ) : null}
+        </div>
+
+        <div className="space-y-5 2xl:sticky 2xl:top-6">
+          {isHost ? (
+            <Card className="space-y-4 rounded-2xl border border-emerald-400/30 bg-slate-950/80 p-5 text-slate-100">
               <p className="text-xs uppercase tracking-wide text-emerald-300">
                 {t('gameFlow.appealPanel.hostActionsHeading')}
               </p>
               {appeal.stage === 'PENDING' && onAdvanceAppealStage ? (
-                <div className="space-y-2">
+                <div className="rounded-2xl border border-slate-800/70 bg-slate-950/60 p-4 space-y-3">
                   <p className="text-xs text-slate-400">
                     {t('gameFlow.appealPanel.discussionSetupLabel')}
                   </p>
-                  <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
-                    <label className="flex flex-col gap-1 text-xs text-slate-300 sm:w-40">
-                      <span>{t('gameFlow.appealPanel.discussionDurationLabel')}</span>
-                      <input
-                        type="number"
-                        min={60}
-                        step={15}
-                        className="rounded-md border border-slate-700 bg-slate-950/80 p-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
-                        value={discussionDuration}
-                        onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                          setDiscussionDuration(event.target.value)
-                        }
-                        disabled={advanceStatus.isPending}
-                      />
-                    </label>
-                    <Button
-                      onClick={() => {
-                        void handleAdvance('DISCUSSION');
-                      }}
+                  <label className="flex flex-col gap-1 text-xs text-slate-300">
+                    <span>{t('gameFlow.appealPanel.discussionDurationLabel')}</span>
+                    <input
+                      type="number"
+                      min={60}
+                      step={15}
+                      className="rounded-md border border-slate-700 bg-slate-950/80 p-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
+                      value={discussionDuration}
+                      onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                        setDiscussionDuration(event.target.value)
+                      }
                       disabled={advanceStatus.isPending}
-                    >
-                      {advanceStatus.isPending
-                        ? t('gameFlow.appealPanel.advancePending')
-                        : t('gameFlow.appealPanel.advanceToDiscussion')}
-                    </Button>
-                  </div>
+                    />
+                  </label>
+                  <Button
+                    onClick={() => {
+                      void handleAdvance('DISCUSSION');
+                    }}
+                    disabled={advanceStatus.isPending}
+                  >
+                    {advanceStatus.isPending
+                      ? t('gameFlow.appealPanel.advancePending')
+                      : t('gameFlow.appealPanel.advanceToDiscussion')}
+                  </Button>
                   {advanceStatus.error ? (
                     <p className="text-xs text-rose-300">{advanceStatus.error}</p>
                   ) : null}
@@ -758,36 +765,34 @@ export function AppealPanel({
               ) : null}
 
               {appeal.stage === 'DISCUSSION' && onAdvanceAppealStage ? (
-                <div className="space-y-2 border-t border-emerald-400/10 pt-4">
+                <div className="rounded-2xl border border-slate-800/70 bg-slate-950/60 p-4 space-y-3">
                   <p className="text-xs text-slate-400">
                     {t('gameFlow.appealPanel.votingSetupLabel')}
                   </p>
-                  <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
-                    <label className="flex flex-col gap-1 text-xs text-slate-300 sm:w-40">
-                      <span>{t('gameFlow.appealPanel.votingDurationLabel')}</span>
-                      <input
-                        type="number"
-                        min={60}
-                        step={15}
-                        className="rounded-md border border-slate-700 bg-slate-950/80 p-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
-                        value={votingDuration}
-                        onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                          setVotingDuration(event.target.value)
-                        }
-                        disabled={advanceStatus.isPending}
-                      />
-                    </label>
-                    <Button
-                      onClick={() => {
-                        void handleAdvance('VOTING');
-                      }}
+                  <label className="flex flex-col gap-1 text-xs text-slate-300">
+                    <span>{t('gameFlow.appealPanel.votingDurationLabel')}</span>
+                    <input
+                      type="number"
+                      min={60}
+                      step={15}
+                      className="rounded-md border border-slate-700 bg-slate-950/80 p-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
+                      value={votingDuration}
+                      onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                        setVotingDuration(event.target.value)
+                      }
                       disabled={advanceStatus.isPending}
-                    >
-                      {advanceStatus.isPending
-                        ? t('gameFlow.appealPanel.advancePending')
-                        : t('gameFlow.appealPanel.advanceToVoting')}
-                    </Button>
-                  </div>
+                    />
+                  </label>
+                  <Button
+                    onClick={() => {
+                      void handleAdvance('VOTING');
+                    }}
+                    disabled={advanceStatus.isPending}
+                  >
+                    {advanceStatus.isPending
+                      ? t('gameFlow.appealPanel.advancePending')
+                      : t('gameFlow.appealPanel.advanceToVoting')}
+                  </Button>
                   {advanceStatus.error ? (
                     <p className="text-xs text-rose-300">{advanceStatus.error}</p>
                   ) : null}
@@ -795,11 +800,11 @@ export function AppealPanel({
               ) : null}
 
               {onResolveAppealSession ? (
-                <div className="space-y-3 border-t border-emerald-400/10 pt-4">
+                <div className="rounded-2xl border border-slate-800/70 bg-slate-950/60 p-4 space-y-4">
                   <p className="text-xs uppercase tracking-wide text-emerald-300">
                     {t('gameFlow.appealPanel.resolveHeading')}
                   </p>
-                  <div className="grid gap-4 lg:grid-cols-3">
+                  <div className="grid gap-4">
                     <label className="flex flex-col gap-2 text-xs text-slate-300">
                       <span>{t('gameFlow.appealPanel.resolveInputs.finalHonesty')}</span>
                       <input
@@ -835,9 +840,7 @@ export function AppealPanel({
                       </span>
                     </label>
                     <label className="flex flex-col gap-2 text-xs text-slate-300">
-                      <span>
-                        {t('gameFlow.appealPanel.resolveInputs.finalResponsibility')}
-                      </span>
+                      <span>{t('gameFlow.appealPanel.resolveInputs.finalResponsibility')}</span>
                       <input
                         type="range"
                         min={0}
@@ -854,19 +857,6 @@ export function AppealPanel({
                       </span>
                     </label>
                   </div>
-                  <label className="flex flex-col gap-1 text-xs text-slate-300">
-                    <span>{t('gameFlow.appealPanel.resolveInputs.finalScore')}</span>
-                    <input
-                      type="number"
-                      step={0.1}
-                      className="rounded-md border border-slate-700 bg-slate-950/80 p-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
-                      value={finalScoreInput}
-                      onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                        setFinalScoreInput(event.target.value)
-                      }
-                      disabled={resolveStatus.isPending}
-                    />
-                  </label>
                   <label className="flex flex-col gap-1 text-xs text-slate-300">
                     <span>{t('gameFlow.appealPanel.notesLabel')}</span>
                     <textarea
@@ -909,20 +899,16 @@ export function AppealPanel({
                   ) : null}
                 </div>
               ) : null}
-            </div>
+            </Card>
           ) : null}
 
-          {appeal.stage === 'RESOLVED' && appeal.resolutionNotes ? (
-            <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm text-emerald-100">
-              <p className="font-semibold">
-                {t('gameFlow.appealPanel.resolutionNotesHeading')}
-              </p>
-              <p className="mt-1 whitespace-pre-wrap">{appeal.resolutionNotes}</p>
-            </div>
+          <AppealQueueList activeAppeal={appeal} queue={queue} players={players} t={t} />
+          {history.length > 0 ? (
+            <AppealHistoryList history={history} players={players} t={t} />
           ) : null}
         </div>
       </div>
-    </Card>
+    </section>
   );
 }
 

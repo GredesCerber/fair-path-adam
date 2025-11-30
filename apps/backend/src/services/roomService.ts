@@ -20,6 +20,7 @@ import type {
   VirtueWeights,
 } from '@fairpath/shared';
 import { prisma } from '../lib/prisma';
+import { getRoomIdleTimeoutMinutes } from '../config/roomCleanup';
 import { roomManager } from './roomManager';
 import { BOT_DISPLAY_NAME, BOT_USER_ID, ensureBotUser } from './botService';
 
@@ -594,6 +595,14 @@ type PurgeStaleRoomsOptions = {
   statuses?: string[];
 };
 
+type RoomDeletionExecutor = (
+  roomId: string,
+  reason: RoomDeletionReason,
+  deletedBy: string | null,
+) => Promise<RoomDeletedPayload>;
+
+let purgeRoomDeletionExecutor: RoomDeletionExecutor = performRoomDeletion;
+
 export async function purgeStaleRooms(
   options: PurgeStaleRoomsOptions = {},
 ): Promise<{
@@ -601,10 +610,12 @@ export async function purgeStaleRooms(
   deleted: number;
   roomIds: string[];
 }> {
+  const defaultIdleMinutes = getRoomIdleTimeoutMinutes();
   const {
-    olderThanMinutes = Number(process.env.ROOM_AUTOCLEAN_IDLE_MINUTES ?? 180),
-    limit = Number(process.env.ROOM_AUTOCLEAN_BATCH_LIMIT ?? 10),
-    statuses = ['LOBBY', 'PAUSED', 'FINISHED'],
+    olderThanMinutes = defaultIdleMinutes,
+    limit = Number(process.env.ROOM_AUTOCLEAN_BATCH_LIMIT ?? 50),
+    // include IN_GAME so rooms with only bots (or disconnected humans) can be considered
+    statuses = ['LOBBY', 'PAUSED', 'FINISHED', 'IN_GAME'],
   } = options;
 
   if (olderThanMinutes <= 0 || limit <= 0 || statuses.length === 0) {
@@ -613,10 +624,23 @@ export async function purgeStaleRooms(
 
   const cutoff = new Date(Date.now() - olderThanMinutes * 60_000);
 
+  // Find candidate rooms either updated before the cutoff or where at least one
+  // human player's lastActiveAt is already older than the cutoff (so we can
+  // detect rooms where humans disconnected but the room row wasn't updated).
   const candidates = await prisma.room.findMany({
     where: {
-      updatedAt: { lt: cutoff },
       status: { in: statuses },
+      OR: [
+        { updatedAt: { lt: cutoff } },
+        {
+          players: {
+            some: {
+              userId: { not: BOT_USER_ID },
+              lastActiveAt: { lt: cutoff },
+            },
+          },
+        },
+      ],
     },
     include: {
       players: {
@@ -624,6 +648,7 @@ export async function purgeStaleRooms(
           id: true,
           userId: true,
           status: true,
+          lastActiveAt: true,
         },
       },
     },
@@ -635,28 +660,51 @@ export async function purgeStaleRooms(
   const removedIds: string[] = [];
 
   for (const candidate of candidates) {
-    const activePlayers = candidate.players.filter(
-      (player) => player.status !== 'LEFT',
-    );
-    const hasHumanPlayers = activePlayers.some(
-      (player) => player.userId !== BOT_USER_ID,
+    // Determine whether the room has any human players who are effectively active.
+    const humanPlayers = candidate.players.filter(
+      (p) => p.userId !== BOT_USER_ID,
     );
 
-    if (hasHumanPlayers) {
+    // If there are no human players at all, delete immediately.
+    if (humanPlayers.length === 0) {
+      try {
+        await purgeRoomDeletionExecutor(candidate.id, 'expired', null);
+        deleted += 1;
+        removedIds.push(candidate.id);
+      } catch (error) {
+        if (process.env.NODE_ENV !== 'production') {
+          console.warn('[roomService] failed to purge stale room', candidate.id, error);
+        }
+      }
       continue;
     }
 
+    // If any human is currently ACTIVE (not LEFT or DISCONNECTED), skip deletion.
+    const anyHumanActive = humanPlayers.some(
+      (p) => p.status !== 'LEFT' && p.status !== 'DISCONNECTED',
+    );
+    if (anyHumanActive) {
+      continue;
+    }
+
+    // All humans are either LEFT or DISCONNECTED. If any human was recently
+    // active (lastActiveAt >= cutoff), skip — they may have just disconnected.
+    const anyHumanRecent = humanPlayers.some((p) => {
+      if (!p.lastActiveAt) return false;
+      return new Date(p.lastActiveAt) >= cutoff;
+    });
+    if (anyHumanRecent) {
+      continue;
+    }
+
+    // At this point there are human players but none active and none recent => expired
     try {
-      await performRoomDeletion(candidate.id, 'expired', null);
+      await purgeRoomDeletionExecutor(candidate.id, 'expired', null);
       deleted += 1;
       removedIds.push(candidate.id);
     } catch (error) {
       if (process.env.NODE_ENV !== 'production') {
-        console.warn(
-          '[roomService] failed to purge stale room',
-          candidate.id,
-          error,
-        );
+        console.warn('[roomService] failed to purge stale room', candidate.id, error);
       }
     }
   }
@@ -717,6 +765,12 @@ async function performRoomDeletion(
     deletedAt,
     deletedBy,
   };
+}
+
+export function __setRoomDeletionExecutor(
+  executor?: RoomDeletionExecutor,
+): void {
+  purgeRoomDeletionExecutor = executor ?? performRoomDeletion;
 }
 
 async function disposeRoomSessions(roomId: string): Promise<void> {

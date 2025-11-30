@@ -1,14 +1,15 @@
+import { getRoomIdleTimeoutMinutes } from '../config/roomCleanup';
 import { purgeStaleRooms } from './roomService';
 
 const CLEANUP_ENABLED = process.env.ROOM_AUTOCLEAN_ENABLED !== 'false';
+// Run cleanup every minute by default so we can react quickly to idle rooms
 const CLEANUP_INTERVAL_MS = Number(
-  process.env.ROOM_AUTOCLEAN_INTERVAL_MS ?? 15 * 60_000,
+  process.env.ROOM_AUTOCLEAN_INTERVAL_MS ?? 60_000,
 );
-const CLEANUP_IDLE_MINUTES = Number(
-  process.env.ROOM_AUTOCLEAN_IDLE_MINUTES ?? 180,
-);
+// Default idle threshold is 5 minutes (user-requested); configurable via env
+const CLEANUP_IDLE_MINUTES = getRoomIdleTimeoutMinutes();
 const CLEANUP_BATCH_LIMIT = Number(
-  process.env.ROOM_AUTOCLEAN_BATCH_LIMIT ?? 10,
+  process.env.ROOM_AUTOCLEAN_BATCH_LIMIT ?? 50,
 );
 
 let cleanupTimer: NodeJS.Timeout | null = null;

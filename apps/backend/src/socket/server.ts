@@ -38,6 +38,7 @@ import {
   syncRoomRoundPhase,
   applyRoundOutcome,
 } from '../services/roomService';
+import { prisma } from '../lib/prisma';
 import {
   getGameState,
   hasGameSession,
@@ -200,6 +201,53 @@ export function registerSocketServer(server: http.Server) {
 
   io.on('connection', (socket) => {
     hydrateSocketIdentity(socket);
+
+    socket.on('disconnect', async (reason) => {
+      try {
+        const userId = socket.data?.userId;
+        if (!userId) return;
+
+        const roomIds = Array.from(socket.rooms ?? []).filter(
+          (r) => typeof r === 'string' && r !== socket.id,
+        );
+
+        for (const roomId of roomIds) {
+          try {
+            const player = await prisma.player.findFirst({
+              where: { roomId, userId },
+              select: { id: true, status: true },
+            });
+            if (!player) continue;
+
+            if (player.status === 'LEFT' || player.status === 'DISCONNECTED') {
+              continue;
+            }
+
+            await prisma.player.update({
+              where: { id: player.id },
+              data: { status: 'DISCONNECTED', lastActiveAt: new Date() },
+            });
+
+            // Broadcast updated room state so clients see the disconnected player
+            try {
+              await emitRoomState(io, roomId);
+            } catch (err) {
+              if (process.env.NODE_ENV !== 'production') {
+                console.warn('[socket] failed to emit room state after disconnect', roomId, err);
+              }
+            }
+          } catch (err) {
+            if (process.env.NODE_ENV !== 'production') {
+              console.warn('[socket] disconnect handler error', err);
+            }
+          }
+        }
+      } catch (err) {
+        if (process.env.NODE_ENV !== 'production') {
+          console.warn('[socket] disconnect top-level handler error', err, reason);
+        }
+      }
+    });
 
     socket.on('auth:refresh', (payload, ack) => {
       try {

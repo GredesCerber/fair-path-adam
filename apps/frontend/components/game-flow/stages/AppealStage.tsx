@@ -27,6 +27,14 @@ const VOTE_CHOICES: ReadonlyArray<RoundAppealVoteChoice> = [
   'DECREASE',
 ];
 
+const clampSliderValue = (value: string): number => {
+  const parsed = Number.parseFloat(value);
+  if (!Number.isFinite(parsed)) {
+    return 0;
+  }
+  return Math.max(0, Math.min(1, parsed));
+};
+
 export interface AppealStageProps {
   progressCard: ReactNode;
   appeal: RoundAppeal | null;
@@ -72,38 +80,44 @@ export function AppealStage({
 }: AppealStageProps) {
   return (
     <div className="space-y-4">
-      {progressCard}
-      {appeal ? (
-        <AppealPanel
-          appeal={appeal}
-          roundNumber={roundNumber}
-          card={card}
-          answer={answer}
-          players={players}
-          selfId={selfId}
-          isHost={isHost}
-          t={t}
-          pendingCount={queue.length}
-          onSubmitAppealComment={onSubmitAppealComment}
-          commentStatus={commentStatus}
-          onSubmitAppealVote={onSubmitAppealVote}
-          voteStatus={voteStatus}
-          onAdvanceAppealStage={onAdvanceAppealStage}
-          advanceStatus={advanceStatus}
-          onResolveAppealSession={onResolveAppealSession}
-          resolveStatus={resolveStatus}
-        />
-      ) : null}
-      <AppealQueueList
-        activeAppeal={appeal}
-        queue={queue}
-        players={players}
-        t={t}
-        showActiveSummary={!appeal}
-      />
-      {history.length > 0 ? (
-        <AppealHistoryList history={history} players={players} t={t} />
-      ) : null}
+      <div className="flex flex-col gap-4 2xl:grid 2xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] 2xl:items-start 2xl:gap-6">
+        <div className="space-y-4">
+          {progressCard}
+          {appeal ? (
+            <AppealPanel
+              appeal={appeal}
+              roundNumber={roundNumber}
+              card={card}
+              answer={answer}
+              players={players}
+              selfId={selfId}
+              isHost={isHost}
+              t={t}
+              pendingCount={queue.length}
+              onSubmitAppealComment={onSubmitAppealComment}
+              commentStatus={commentStatus}
+              onSubmitAppealVote={onSubmitAppealVote}
+              voteStatus={voteStatus}
+              onAdvanceAppealStage={onAdvanceAppealStage}
+              advanceStatus={advanceStatus}
+              onResolveAppealSession={onResolveAppealSession}
+              resolveStatus={resolveStatus}
+            />
+          ) : null}
+        </div>
+        <div className="space-y-4 2xl:sticky 2xl:top-4">
+          <AppealQueueList
+            activeAppeal={appeal}
+            queue={queue}
+            players={players}
+            t={t}
+            showActiveSummary={!appeal}
+          />
+          {history.length > 0 ? (
+            <AppealHistoryList history={history} players={players} t={t} />
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 }
@@ -388,6 +402,10 @@ export function AppealPanel({
     }
     return Math.max(0, Math.min(1, value));
   };
+
+  const finalHonestySliderValue = clampSliderValue(finalHonestyInput);
+  const finalJusticeSliderValue = clampSliderValue(finalJusticeInput);
+  const finalResponsibilitySliderValue = clampSliderValue(finalResponsibilityInput);
 
   const resolveDuration = useCallback(
     (target: 'DISCUSSION' | 'VOTING') => {
@@ -781,68 +799,74 @@ export function AppealPanel({
                   <p className="text-xs uppercase tracking-wide text-emerald-300">
                     {t('gameFlow.appealPanel.resolveHeading')}
                   </p>
-                  <div className="grid gap-2 sm:grid-cols-4">
-                    <label className="flex flex-col gap-1 text-xs text-slate-300">
+                  <div className="grid gap-4 lg:grid-cols-3">
+                    <label className="flex flex-col gap-2 text-xs text-slate-300">
                       <span>{t('gameFlow.appealPanel.resolveInputs.finalHonesty')}</span>
                       <input
-                        type="number"
+                        type="range"
                         min={0}
                         max={1}
                         step={0.05}
-                        className="rounded-md border border-slate-700 bg-slate-950/80 p-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
-                        value={finalHonestyInput}
+                        value={finalHonestySliderValue}
                         onChange={(event: ChangeEvent<HTMLInputElement>) =>
                           setFinalHonestyInput(event.target.value)
                         }
                         disabled={resolveStatus.isPending}
                       />
+                      <span className="text-[11px] text-slate-400">
+                        {finalHonestySliderValue.toFixed(2)} / 1.00
+                      </span>
                     </label>
-                    <label className="flex flex-col gap-1 text-xs text-slate-300">
+                    <label className="flex flex-col gap-2 text-xs text-slate-300">
                       <span>{t('gameFlow.appealPanel.resolveInputs.finalJustice')}</span>
                       <input
-                        type="number"
+                        type="range"
                         min={0}
                         max={1}
                         step={0.05}
-                        className="rounded-md border border-slate-700 bg-slate-950/80 p-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
-                        value={finalJusticeInput}
+                        value={finalJusticeSliderValue}
                         onChange={(event: ChangeEvent<HTMLInputElement>) =>
                           setFinalJusticeInput(event.target.value)
                         }
                         disabled={resolveStatus.isPending}
                       />
+                      <span className="text-[11px] text-slate-400">
+                        {finalJusticeSliderValue.toFixed(2)} / 1.00
+                      </span>
                     </label>
-                    <label className="flex flex-col gap-1 text-xs text-slate-300">
+                    <label className="flex flex-col gap-2 text-xs text-slate-300">
                       <span>
                         {t('gameFlow.appealPanel.resolveInputs.finalResponsibility')}
                       </span>
                       <input
-                        type="number"
+                        type="range"
                         min={0}
                         max={1}
                         step={0.05}
-                        className="rounded-md border border-slate-700 bg-slate-950/80 p-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
-                        value={finalResponsibilityInput}
+                        value={finalResponsibilitySliderValue}
                         onChange={(event: ChangeEvent<HTMLInputElement>) =>
                           setFinalResponsibilityInput(event.target.value)
                         }
                         disabled={resolveStatus.isPending}
                       />
-                    </label>
-                    <label className="flex flex-col gap-1 text-xs text-slate-300">
-                      <span>{t('gameFlow.appealPanel.resolveInputs.finalScore')}</span>
-                      <input
-                        type="number"
-                        step={0.1}
-                        className="rounded-md border border-slate-700 bg-slate-950/80 p-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
-                        value={finalScoreInput}
-                        onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                          setFinalScoreInput(event.target.value)
-                        }
-                        disabled={resolveStatus.isPending}
-                      />
+                      <span className="text-[11px] text-slate-400">
+                        {finalResponsibilitySliderValue.toFixed(2)} / 1.00
+                      </span>
                     </label>
                   </div>
+                  <label className="flex flex-col gap-1 text-xs text-slate-300">
+                    <span>{t('gameFlow.appealPanel.resolveInputs.finalScore')}</span>
+                    <input
+                      type="number"
+                      step={0.1}
+                      className="rounded-md border border-slate-700 bg-slate-950/80 p-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
+                      value={finalScoreInput}
+                      onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                        setFinalScoreInput(event.target.value)
+                      }
+                      disabled={resolveStatus.isPending}
+                    />
+                  </label>
                   <label className="flex flex-col gap-1 text-xs text-slate-300">
                     <span>{t('gameFlow.appealPanel.notesLabel')}</span>
                     <textarea

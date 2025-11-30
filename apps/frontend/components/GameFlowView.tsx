@@ -60,6 +60,12 @@ type MinimalAppealAdvanceInput = {
   deadlineSeconds?: number;
 };
 
+type RatingDraft = {
+  honesty: number;
+  justice: number;
+  responsibility: number;
+};
+
 export interface GameFlowViewProps {
   room: Room;
   state: GameFlowState | null;
@@ -331,58 +337,88 @@ export function GameFlowView({
       }
     | null
   >(null);
+  const ratingDraftRef = useRef<Record<string, RatingDraft>>({});
+
+  const ratingSnapshot = useMemo<RatingDraft | null>(() => {
+    if (!existingRating) {
+      return null;
+    }
+    return {
+      honesty: clampRatingToCard(existingRating.honesty, honestyMax),
+      justice: clampRatingToCard(existingRating.justice, justiceMax),
+      responsibility: clampRatingToCard(existingRating.responsibility, responsibilityMax),
+    };
+  }, [existingRating, honestyMax, justiceMax, responsibilityMax]);
+
+  const persistRatingDraft = useCallback(
+    (partial: Partial<RatingDraft>) => {
+      if (!reviewAssignmentId) {
+        return;
+      }
+      const current = ratingDraftRef.current[reviewAssignmentId] ?? {
+        honesty: honestyValue,
+        justice: justiceValue,
+        responsibility: responsibilityValue,
+      };
+      ratingDraftRef.current[reviewAssignmentId] = {
+        honesty: partial.honesty ?? current.honesty,
+        justice: partial.justice ?? current.justice,
+        responsibility: partial.responsibility ?? current.responsibility,
+      };
+    },
+    [honestyValue, justiceValue, responsibilityValue, reviewAssignmentId],
+  );
 
   useEffect(() => {
     setAnswerDraft(existingAnswer?.text ?? '');
   }, [existingAnswer?.text]);
 
   useEffect(() => {
-    const ratingSnapshot = existingRating
-      ? {
-          honesty: clampRatingToCard(existingRating.honesty, honestyMax),
-          justice: clampRatingToCard(existingRating.justice, justiceMax),
-          responsibility: clampRatingToCard(
-            existingRating.responsibility,
-            responsibilityMax,
-          ),
-        }
-      : null;
-
     const assignmentChanged = reviewAssignmentId !== assignmentIdRef.current;
+    const nextAssignmentId = reviewAssignmentId;
+
+    const applyRatingValues = (values: RatingDraft) => {
+      setHonestyValue(values.honesty);
+      setJusticeValue(values.justice);
+      setResponsibilityValue(values.responsibility);
+    };
 
     if (assignmentChanged) {
-      assignmentIdRef.current = reviewAssignmentId;
+      assignmentIdRef.current = nextAssignmentId;
 
-      if (ratingSnapshot) {
-        if (honestyValue !== ratingSnapshot.honesty) {
-          setHonestyValue(ratingSnapshot.honesty);
-        }
-        if (justiceValue !== ratingSnapshot.justice) {
-          setJusticeValue(ratingSnapshot.justice);
-        }
-        if (responsibilityValue !== ratingSnapshot.responsibility) {
-          setResponsibilityValue(ratingSnapshot.responsibility);
-        }
-        lastSyncedRatingRef.current = ratingSnapshot;
-      } else if (reviewAssignmentId) {
-        const defaultHonesty = clampRatingToCard(null, honestyMax);
-        const defaultJustice = clampRatingToCard(null, justiceMax);
-        const defaultResponsibility = clampRatingToCard(null, responsibilityMax);
-
-        if (honestyValue !== defaultHonesty) {
-          setHonestyValue(defaultHonesty);
-        }
-        if (justiceValue !== defaultJustice) {
-          setJusticeValue(defaultJustice);
-        }
-        if (responsibilityValue !== defaultResponsibility) {
-          setResponsibilityValue(defaultResponsibility);
-        }
+      if (!nextAssignmentId) {
         lastSyncedRatingRef.current = null;
-      } else {
-        lastSyncedRatingRef.current = null;
+        return;
       }
 
+      if (ratingSnapshot) {
+        applyRatingValues(ratingSnapshot);
+        ratingDraftRef.current[nextAssignmentId] = ratingSnapshot;
+        lastSyncedRatingRef.current = ratingSnapshot;
+        return;
+      }
+
+      const draft = ratingDraftRef.current[nextAssignmentId];
+      if (draft) {
+        applyRatingValues(draft);
+        lastSyncedRatingRef.current = draft;
+        return;
+      }
+
+      const defaults: RatingDraft = {
+        honesty: clampRatingToCard(null, honestyMax),
+        justice: clampRatingToCard(null, justiceMax),
+        responsibility: clampRatingToCard(null, responsibilityMax),
+      };
+      applyRatingValues(defaults);
+      ratingDraftRef.current[nextAssignmentId] = defaults;
+      lastSyncedRatingRef.current = defaults;
+
+      return;
+    }
+
+    if (!nextAssignmentId) {
+      lastSyncedRatingRef.current = null;
       return;
     }
 
@@ -395,33 +431,12 @@ export function GameFlowView({
         previous.responsibility !== ratingSnapshot.responsibility;
 
       if (changed) {
-        if (honestyValue !== ratingSnapshot.honesty) {
-          setHonestyValue(ratingSnapshot.honesty);
-        }
-        if (justiceValue !== ratingSnapshot.justice) {
-          setJusticeValue(ratingSnapshot.justice);
-        }
-        if (responsibilityValue !== ratingSnapshot.responsibility) {
-          setResponsibilityValue(ratingSnapshot.responsibility);
-        }
+        applyRatingValues(ratingSnapshot);
+        ratingDraftRef.current[nextAssignmentId] = ratingSnapshot;
         lastSyncedRatingRef.current = ratingSnapshot;
       }
-    } else if (lastSyncedRatingRef.current !== null) {
-      lastSyncedRatingRef.current = null;
     }
-  }, [
-    existingRating,
-    existingRating?.honesty,
-    existingRating?.justice,
-    existingRating?.responsibility,
-    honestyMax,
-    honestyValue,
-    justiceMax,
-    justiceValue,
-    responsibilityMax,
-    responsibilityValue,
-    reviewAssignmentId,
-  ]);
+  }, [honestyMax, justiceMax, ratingSnapshot, responsibilityMax, reviewAssignmentId]);
 
   useEffect(() => {
     setHonestyValue((current) => {
@@ -870,23 +885,29 @@ export function GameFlowView({
 
   const handleHonestyChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
-      setHonestyValue(Number(event.target.value));
+      const next = Number(event.target.value);
+      setHonestyValue(next);
+      persistRatingDraft({ honesty: next });
     },
-    [],
+    [persistRatingDraft],
   );
 
   const handleJusticeChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
-      setJusticeValue(Number(event.target.value));
+      const next = Number(event.target.value);
+      setJusticeValue(next);
+      persistRatingDraft({ justice: next });
     },
-    [],
+    [persistRatingDraft],
   );
 
   const handleResponsibilityChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
-      setResponsibilityValue(Number(event.target.value));
+      const next = Number(event.target.value);
+      setResponsibilityValue(next);
+      persistRatingDraft({ responsibility: next });
     },
-    [],
+    [persistRatingDraft],
   );
 
   const handleSubmitRating = useCallback(() => {

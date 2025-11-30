@@ -372,6 +372,19 @@ export async function ensureRoundSession(roomId: string): Promise<RoundState> {
 
   const participants = mapRoomParticipants(room);
 
+  const hostParticipantId = (() => {
+    if (room.hostId) {
+      const hostPlayer = room.players.find(
+        (player) => player.userId === room.hostId && player.status === 'ACTIVE',
+      );
+      if (hostPlayer) {
+        return hostPlayer.id;
+      }
+    }
+    const flaggedHost = participants.find((participant) => participant.isHost);
+    return flaggedHost?.playerId ?? participants[0].playerId;
+  })();
+
   if (participants.length === 0) {
     throw Object.assign(new Error('no_active_players'), {
       statusCode: 409,
@@ -392,7 +405,7 @@ export async function ensureRoundSession(roomId: string): Promise<RoundState> {
     roundId: randomUUID(),
     roomId: room.id,
     roundNumber,
-    hostId: room.hostId ?? participants[0].playerId,
+    hostId: hostParticipantId,
     activePlayerId: activeParticipantId,
     scenario,
     participants,

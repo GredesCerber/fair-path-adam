@@ -113,35 +113,55 @@
 
 ## 7. Implementation Roadmap
 
-### Phase A – Scaffolding (backend untouched)
+### Phase A – Scaffolding (backend untouched) ✅ COMPLETED
 
-- Create UI feature flag (e.g. `ROOM_UI_V2`) to develop iteratively.
-- Introduce new components under `apps/frontend/components/game-room-v2/` while keeping existing GameView intact.
-- Extend `GameView` to delegate to v2 layout when flag enabled and required data (assignments) available.
+- Create UI feature flag (e.g. `ROOM_UI_V2`) to develop iteratively. ✅
+- Introduce new components under `apps/frontend/components/room-v2/` while keeping existing GameView intact. ✅
+- Extend `GameView` to delegate to v2 layout when flag enabled and required data (assignments) available. ✅
 
-### Phase B – Answer Stage Refresh
+**Implemented components:**
+- `StageCanvas.tsx` — swappable stage container with sticky header/footer
+- `StageHeader`, `StageFooter` — standard header/footer for stages
+- `CardSituation` — situation card with virtue impacts display
+- `RightRail.tsx` — tabbed sidebar for chat/appeals/tips
+- `ChatPanel`, `TipsPanel` — chat and tips panel components
 
-- Implement `TopBar`, `PlayerList`, `CardSituation`, `AnswerPanel` with existing hooks (`useRoomState`, `useRoundState`).
-- Wire submission flow, ensure disabled state honours backend acknowledgement.
-- Update locales with new copy (ru/kz).
+### Phase B – Answer Stage Refresh ✅ COMPLETED
 
-### Phase C – Review Stage Experience
+- Implement `TopBar`, `PlayerList`, `CardSituation`, `AnswerPanel` with existing hooks (`useRoomState`, `useRoundState`). ✅
+- Wire submission flow, ensure disabled state honours backend acknowledgement. ✅
+- Update locales with new copy (ru/kz). ✅
 
-- Build `EvaluationPanel` with slider input and weight validation.
-- Display assignment hints (impact, maxScore) and pending status indicator.
-- Animate stage transition and integrate progress meter.
+**Implemented components:**
+- `AnswerPanel.tsx` — multiline input with autosave (localStorage), character count, min/max validation, Ctrl+Enter submit
 
-### Phase D – Results & Appeals
+### Phase C – Review Stage Experience ✅ COMPLETED
 
-- Implement `ResultsTable` using round summary payload, surface appeal button stub.
-- Design `AppealModal` skeleton hooking into planned backend endpoints.
+- Build `EvaluationPanel` with slider input and weight validation. ✅
+- Display assignment hints (impact, maxScore) and pending status indicator. ✅
+- Animate stage transition and integrate progress meter. ✅
 
-### Phase E – Wrap-up and Theming
+**Implemented components:**
+- `EvaluationPanel.tsx` — virtue sliders with +/- buttons, total score display, locked state
+- `ProgressMeter` — completion status with visual progress bar
 
-- Add final titles UI, hook into `gameState` data once available.
-- Polish theme (soft shadows, palette tokens), ensure night mode toggle extends existing theme infrastructure.
+### Phase D – Results & Appeals ✅ COMPLETED
 
-### Phase F – Responsive & QA
+- Implement `ResultsTable` using round summary payload, surface appeal button stub. ✅
+- Design `AppealModal` skeleton hooking into planned backend endpoints. ✅
+
+**Implemented components:**
+- `ResultsTable.tsx` — dashboard-style table with sorting, self-highlight, appeal status badges
+
+### Phase E – Wrap-up and Theming ✅ COMPLETED
+
+- Add final titles UI, hook into `gameState` data once available. ✅
+- Polish theme (soft shadows, palette tokens), ensure night mode toggle extends existing theme infrastructure. ✅
+
+**Implemented components:**
+- `FinalTitles.tsx` — title cards with trophies, final scoreboard, restart/lobby CTAs
+
+### Phase F – Responsive & QA (IN PROGRESS)
 
 - Optimise layout for tablet/mobile (collapse side rails, move chat to drawer).
 - Run regression tests, visual snapshots, localisation pass.

@@ -493,6 +493,56 @@
       "title": "Жаңа интерфейстегі бөлме",
       "description": "Ойын экранын кезең-кезеңімен жаңартамыз. Қазір негізгі мәліметтер мен қатысушылар тізімі ғана қолжетімді.",
       "helper": "Ескі экран керек пе? Room UI V2 фича-флагын өшіріңіз."
+    },
+    "stageCanvas": {
+      "stageLabel": "Кезең",
+      "timerLabel": "Таймер"
+    },
+    "answerPanel": {
+      "placeholder": "Жағдайға қатысты шешіміңізді сипаттаңыз...",
+      "submitLabel": "Жауапты жіберу",
+      "pendingLabel": "Жіберілуде...",
+      "lockedLabel": "Жауап қазірдің өзінде жіберілді",
+      "charCountLabel": "{{count}} / {{max}} таңба",
+      "minLengthHint": "Кемінде {{min}} таңба",
+      "ctrlEnterHint": "Жіберу үшін Ctrl+Enter"
+    },
+    "evaluationPanel": {
+      "honestyLabel": "Адалдық",
+      "justiceLabel": "Әділдік",
+      "responsibilityLabel": "Жауапкершілік",
+      "submitLabel": "Бағаны жіберу",
+      "pendingLabel": "Жіберілуде...",
+      "submittedLabel": "Баға жіберілді",
+      "hintLabel": "Жауапты үш парасат бойынша бағалаңыз",
+      "totalScoreLabel": "Жалпы ұпай"
+    },
+    "progressMeter": {
+      "completedLabel": "Бәрі дайын!",
+      "awaitingLabel": "Басқаларды күтуде"
+    },
+    "resultsTable": {
+      "heading": "{{round}}-раунд нәтижелері",
+      "emptyLabel": "Нәтижелер әлі жоқ",
+      "appealLabel": "Апелляция",
+      "youLabel": "Сіз"
+    },
+    "finalTitles": {
+      "titlesHeading": "Атақтар",
+      "scoreboardHeading": "Қорытынды кесте",
+      "congratsLabel": "Ойынды аяқтағаныңызбен құттықтаймыз!",
+      "restartLabel": "Жаңа ойын",
+      "lobbyLabel": "Лоббиге",
+      "rankLabel": "#",
+      "pointsLabel": "ұпай"
+    },
+    "rightRail": {
+      "chatTab": "Чат",
+      "appealsTab": "Апелляциялар",
+      "tipsTab": "Кеңестер",
+      "chatEmpty": "Хабарламалар әлі жоқ",
+      "chatPlaceholder": "Хабарлама жазыңыз...",
+      "tipsEmpty": "Кеңестер әлі жоқ"
     }
   },
   "auth": {

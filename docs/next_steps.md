@@ -2,7 +2,34 @@
 
 Этот укороченный трекер отражает текущий курс: финальная идея игры ещё не определена, поэтому сосредотачиваемся на прояснении продукта и улучшении интерфейса.
 
-### Актуализация статуса — 01.12.2025 (mobile + desktop UI апелляции)
+### Актуализация статуса — 01.12.2025 (Game Room UI v2)
+
+- Что сделано:
+  - **Phase A – Layout Skeleton реализован**:
+    - `StageCanvas.tsx` — контейнер для сменных панелей этапов с sticky header/footer
+    - `StageHeader` — заголовок этапа с прогрессом и таймером
+    - `StageFooter` — футер с CTA кнопками
+    - `CardSituation` — карточка ситуации с добродетелями
+    - `RightRail.tsx` — tabbed sidebar для чата/апелляций/подсказок с компонентами `ChatPanel`, `TipsPanel`
+  - **Phase B – Answer Stage реализован**:
+    - `AnswerPanel.tsx` — текстовое поле с autosave в localStorage, валидацией длины, Ctrl+Enter для отправки
+  - **Phase C – Review Stage реализован**:
+    - `EvaluationPanel.tsx` — слайдеры оценки с +/- кнопками, визуализация прогресса
+    - `ProgressMeter` — индикатор «ожидаем остальных»
+  - **Phase D – Results реализован**:
+    - `ResultsTable.tsx` — dashboard-стиль таблица с сортировкой, выделением своей строки, статусами апелляций
+  - **Phase E – Final Stage реализован**:
+    - `FinalTitles.tsx` — карточки титулов с трофеями, финальная таблица, CTA кнопки «Новая игра»/«В лобби»
+  - **Локализация обновлена**:
+    - Добавлены ключи `roomUiV2.{stageCanvas,answerPanel,evaluationPanel,progressMeter,resultsTable,finalTitles,rightRail}.*` в ru/kz
+  - Все компоненты экспортированы через `apps/frontend/components/room-v2/index.ts`
+
+- TODO (Phase F – Responsive pass):
+  - [ ] Адаптив ≤768px: left/right rails в drawers
+  - [ ] Sticky таймер/CTA на мобильных
+  - [ ] Интеграция компонентов в GameFlowView через useStageController
+
+### Предыдущие обновления — 01.12.2025 (mobile + desktop UI апелляции)
 
 - Что сделано:
   - **Мобильный UI апелляции (≤768px) перенесён на dashboard-стиль**:

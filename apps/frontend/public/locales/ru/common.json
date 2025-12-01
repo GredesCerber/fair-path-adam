@@ -991,6 +991,56 @@
       "title": "Комната в новом интерфейсе",
       "description": "Мы постепенно переносим игровой экран. Пока доступны основные сведения и список участников.",
       "helper": "Нужно вернуть старый экран? Выключите фичу Room UI V2 в настройках фич-флагов."
+    },
+    "stageCanvas": {
+      "stageLabel": "Этап",
+      "timerLabel": "Таймер"
+    },
+    "answerPanel": {
+      "placeholder": "Опишите ваше решение ситуации...",
+      "submitLabel": "Отправить ответ",
+      "pendingLabel": "Отправляем...",
+      "lockedLabel": "Ответ уже отправлен",
+      "charCountLabel": "{{count}} / {{max}} символов",
+      "minLengthHint": "Минимум {{min}} символов",
+      "ctrlEnterHint": "Ctrl+Enter для отправки"
+    },
+    "evaluationPanel": {
+      "honestyLabel": "Честность",
+      "justiceLabel": "Справедливость",
+      "responsibilityLabel": "Ответственность",
+      "submitLabel": "Отправить оценку",
+      "pendingLabel": "Отправляем...",
+      "submittedLabel": "Оценка отправлена",
+      "hintLabel": "Оцените ответ по трём добродетелям",
+      "totalScoreLabel": "Общий балл"
+    },
+    "progressMeter": {
+      "completedLabel": "Все готовы!",
+      "awaitingLabel": "Ожидаем остальных"
+    },
+    "resultsTable": {
+      "heading": "Результаты раунда {{round}}",
+      "emptyLabel": "Результатов пока нет",
+      "appealLabel": "Апелляция",
+      "youLabel": "Вы"
+    },
+    "finalTitles": {
+      "titlesHeading": "Титулы",
+      "scoreboardHeading": "Финальная таблица",
+      "congratsLabel": "Поздравляем с завершением игры!",
+      "restartLabel": "Новая игра",
+      "lobbyLabel": "В лобби",
+      "rankLabel": "#",
+      "pointsLabel": "очков"
+    },
+    "rightRail": {
+      "chatTab": "Чат",
+      "appealsTab": "Апелляции",
+      "tipsTab": "Подсказки",
+      "chatEmpty": "Сообщений пока нет",
+      "chatPlaceholder": "Напишите сообщение...",
+      "tipsEmpty": "Подсказок пока нет"
     }
   },
   "admin": {

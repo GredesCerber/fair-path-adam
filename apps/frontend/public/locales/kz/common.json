@@ -395,6 +395,20 @@
       "finalResponsibility": "Қорытынды жауапкершілік: {{value}}",
       "finalScore": "Қорытынды ұпай: {{value}}"
     },
+    "appealDesktop": {
+      "appellantBadge": "Апеллянт",
+      "messageCount": "{{count}} хабарлама",
+      "messageResolved": "Шешілген деп белгіленді",
+      "startDiscussionTitle": "Талқылауды бастау",
+      "startVotingTitle": "Дауыс беруге көшу",
+      "notesPlaceholder": "Шешімге түсіндірме жазыңыз...",
+      "stageColumn": "Кезең",
+      "timeColumn": "Уақыт",
+      "statusColumn": "Мәртебе",
+      "resolvedColumn": "Шешілді",
+      "historyItemSingular": "жазба",
+      "historyItemPlural": "жазбалар"
+    },
     "resultsAppeals": {
       "column": "Апелляция",
       "none": "Апелляция жоқ",

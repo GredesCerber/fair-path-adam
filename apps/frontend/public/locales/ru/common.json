@@ -893,6 +893,20 @@
       "finalResponsibility": "Финальная ответственность: {{value}}",
       "finalScore": "Финальный балл: {{value}}"
     },
+    "appealDesktop": {
+      "appellantBadge": "Апеллянт",
+      "messageCount": "{{count}} сообщений",
+      "messageResolved": "Помечено как решено",
+      "startDiscussionTitle": "Запуск обсуждения",
+      "startVotingTitle": "Переход к голосованию",
+      "notesPlaceholder": "Напишите комментарий к решению...",
+      "stageColumn": "Стадия",
+      "timeColumn": "Время",
+      "statusColumn": "Статус",
+      "resolvedColumn": "Решено",
+      "historyItemSingular": "запись",
+      "historyItemPlural": "записей"
+    },
     "resultsAppeals": {
       "column": "Апелляция",
       "none": "Апелляции нет",

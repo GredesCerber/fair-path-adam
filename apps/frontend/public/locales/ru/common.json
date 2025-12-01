@@ -904,7 +904,9 @@
       "timeColumn": "Время",
       "statusColumn": "Статус",
       "resolvedColumn": "Решено",
-      "historyCount": "{{count}} записей"
+      "historyCount": "{{count}} записей",
+      "sliderTooltip": "Перетащите ползунок для оценки добродетели",
+      "validationError": "Укажите значения для всех трёх добродетелей"
     },
     "resultsAppeals": {
       "column": "Апелляция",

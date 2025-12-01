@@ -406,7 +406,9 @@
       "timeColumn": "Уақыт",
       "statusColumn": "Мәртебе",
       "resolvedColumn": "Шешілді",
-      "historyCount": "{{count}} жазба"
+      "historyCount": "{{count}} жазба",
+      "sliderTooltip": "Парасатты бағалау үшін жүгірткіні сырғытыңыз",
+      "validationError": "Барлық үш парасат үшін мәндерді көрсетіңіз"
     },
     "resultsAppeals": {
       "column": "Апелляция",

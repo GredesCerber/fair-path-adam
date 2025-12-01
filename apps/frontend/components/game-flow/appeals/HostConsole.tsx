@@ -1,9 +1,10 @@
-import { useState, useCallback, type ChangeEvent } from 'react';
+import { useState, useCallback, useMemo, type ChangeEvent } from 'react';
 import type { RoundAppeal, RoundAppealStatus, GameVirtueCard } from '@fairpath/shared';
 import { Button } from '@fairpath/ui';
 
 import type { TranslateFn, ActionStatus, AppealAdvanceInput, AppealResolveInput } from '../types';
 import { VIRTUE_COLORS, DEFAULT_DURATIONS } from './constants';
+import { VirtueSlider, clampSliderValue } from './VirtueSlider';
 
 export interface HostConsoleProps {
   appeal: RoundAppeal;
@@ -14,24 +15,9 @@ export interface HostConsoleProps {
   advanceStatus: ActionStatus;
   onResolveAppealSession?: (input: AppealResolveInput) => Promise<boolean>;
   resolveStatus: ActionStatus;
+  /** Compact mode for mobile layouts */
+  compact?: boolean;
 }
-
-/**
- * Clamp slider value to [0, max], defaulting to max/2 if invalid.
- */
-const clampSliderValue = (value: string | number | null | undefined, max: number): number => {
-  const cap = Number.isFinite(max) && max > 0 ? max : 1;
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return Math.max(0, Math.min(cap, value));
-  }
-  if (typeof value === 'string') {
-    const parsed = Number.parseFloat(value);
-    if (Number.isFinite(parsed)) {
-      return Math.max(0, Math.min(cap, parsed));
-    }
-  }
-  return Math.round((cap / 2) * 10) / 10;
-};
 
 /**
  * Host console for appeal stage.
@@ -46,6 +32,7 @@ export function HostConsole({
   advanceStatus,
   onResolveAppealSession,
   resolveStatus,
+  compact = false,
 }: HostConsoleProps) {
   const honestyMax = card?.honesty ?? 1;
   const justiceMax = card?.justice ?? 1;
@@ -74,10 +61,19 @@ export function HostConsole({
       : (responsibilityMax / 2).toFixed(1),
   );
   const [notes, setNotes] = useState(appeal.resolutionNotes ?? '');
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   const honestyValue = clampSliderValue(finalHonestyInput, honestyMax);
   const justiceValue = clampSliderValue(finalJusticeInput, justiceMax);
   const responsibilityValue = clampSliderValue(finalResponsibilityInput, responsibilityMax);
+
+  // Validate that all values are set before allowing resolve
+  const canResolve = useMemo(() => {
+    const hasHonesty = honestyValue >= 0;
+    const hasJustice = justiceValue >= 0;
+    const hasResponsibility = responsibilityValue >= 0;
+    return hasHonesty && hasJustice && hasResponsibility;
+  }, [honestyValue, justiceValue, responsibilityValue]);
 
   const handleAdvance = useCallback(
     async (targetStage: 'DISCUSSION' | 'VOTING') => {
@@ -100,6 +96,14 @@ export function HostConsole({
   const handleResolve = useCallback(
     async (status: Exclude<RoundAppealStatus, 'PENDING'>) => {
       if (!onResolveAppealSession) return;
+      
+      // Validate before resolve
+      if (!canResolve) {
+        setValidationError(t('gameFlow.appealDesktop.validationError'));
+        return;
+      }
+      setValidationError(null);
+      
       const parseMetric = (value: string) => {
         const parsed = Number.parseFloat(value);
         return Number.isFinite(parsed) ? parsed : undefined;
@@ -116,22 +120,28 @@ export function HostConsole({
     },
     [
       appeal.id,
+      canResolve,
       finalHonestyInput,
       finalJusticeInput,
       finalResponsibilityInput,
       notes,
       onResolveAppealSession,
       roundNumber,
+      t,
     ],
   );
 
+  const containerClass = compact
+    ? 'rounded-xl border border-emerald-500/20 bg-slate-950/80 overflow-hidden'
+    : 'rounded-2xl border border-emerald-500/20 bg-slate-950/80 overflow-hidden';
+
   return (
-    <div className="rounded-2xl border border-emerald-500/20 bg-slate-950/80 overflow-hidden">
+    <div className={containerClass}>
       {/* Header */}
-      <div className="px-4 py-3 border-b border-emerald-500/10 bg-emerald-500/5">
+      <div className={`px-4 py-3 border-b border-emerald-500/10 bg-emerald-500/5 ${compact ? 'py-2.5' : ''}`}>
         <div className="flex items-center gap-2">
           <svg
-            className="w-5 h-5 text-emerald-400"
+            className={`${compact ? 'w-4 h-4' : 'w-5 h-5'} text-emerald-400`}
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -149,18 +159,18 @@ export function HostConsole({
               d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
             />
           </svg>
-          <span className="text-sm font-semibold text-emerald-300">
+          <span className={`${compact ? 'text-xs' : 'text-sm'} font-semibold text-emerald-300`}>
             {t('gameFlow.appealPanel.hostActionsHeading')}
           </span>
         </div>
       </div>
 
-      <div className="p-4 space-y-4">
+      <div className={`${compact ? 'p-3 space-y-3' : 'p-4 space-y-4'}`}>
         {/* Stage Actions */}
         {appeal.stage === 'PENDING' && onAdvanceAppealStage && (
-          <div className="space-y-3 p-4 rounded-xl border border-slate-800/60 bg-slate-900/50">
+          <div className={`space-y-3 ${compact ? 'p-3' : 'p-4'} rounded-xl border border-slate-800/60 bg-slate-900/50`}>
             <div className="flex items-center gap-2">
-              <svg className="w-4 h-4 text-phase-appeal" fill="currentColor" viewBox="0 0 20 20">
+              <svg className="w-4 h-4 text-phase-appeal flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                 <path d="M2 5a2 2 0 012-2h7a2 2 0 012 2v4a2 2 0 01-2 2H9l-3 3v-3H4a2 2 0 01-2-2V5z" />
                 <path d="M15 7v2a4 4 0 01-4 4H9.828l-1.766 1.767c.28.149.599.233.938.233h2l3 3v-3h2a2 2 0 002-2V9a2 2 0 00-2-2h-1z" />
               </svg>
@@ -177,14 +187,14 @@ export function HostConsole({
                 type="number"
                 min={30}
                 step={15}
-                className="h-10 rounded-lg border border-slate-700 bg-slate-900/80 px-3 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none"
+                className="h-11 rounded-lg border border-slate-700 bg-slate-900/80 px-3 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none"
                 value={discussionDuration}
                 onChange={(e: ChangeEvent<HTMLInputElement>) => setDiscussionDuration(e.target.value)}
                 disabled={advanceStatus.isPending}
               />
             </label>
             <Button
-              className="w-full h-10"
+              className="w-full h-11"
               onClick={() => void handleAdvance('DISCUSSION')}
               disabled={advanceStatus.isPending}
             >
@@ -202,9 +212,9 @@ export function HostConsole({
         )}
 
         {appeal.stage === 'DISCUSSION' && onAdvanceAppealStage && (
-          <div className="space-y-3 p-4 rounded-xl border border-slate-800/60 bg-slate-900/50">
+          <div className={`space-y-3 ${compact ? 'p-3' : 'p-4'} rounded-xl border border-slate-800/60 bg-slate-900/50`}>
             <div className="flex items-center gap-2">
-              <svg className="w-4 h-4 text-sky-400" fill="currentColor" viewBox="0 0 20 20">
+              <svg className="w-4 h-4 text-sky-400 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                 <path d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" />
               </svg>
               <span className="text-xs font-medium text-slate-300">
@@ -220,14 +230,14 @@ export function HostConsole({
                 type="number"
                 min={30}
                 step={15}
-                className="h-10 rounded-lg border border-slate-700 bg-slate-900/80 px-3 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none"
+                className="h-11 rounded-lg border border-slate-700 bg-slate-900/80 px-3 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none"
                 value={votingDuration}
                 onChange={(e: ChangeEvent<HTMLInputElement>) => setVotingDuration(e.target.value)}
                 disabled={advanceStatus.isPending}
               />
             </label>
             <Button
-              className="w-full h-10"
+              className="w-full h-11"
               onClick={() => void handleAdvance('VOTING')}
               disabled={advanceStatus.isPending}
             >
@@ -246,7 +256,7 @@ export function HostConsole({
 
         {/* Resolution section with virtue sliders */}
         {onResolveAppealSession && (
-          <div className="space-y-4 p-4 rounded-xl border border-slate-800/60 bg-slate-900/50">
+          <div className={`space-y-4 ${compact ? 'p-3' : 'p-4'} rounded-xl border border-slate-800/60 bg-slate-900/50`}>
             <div className="flex items-center gap-2">
               <svg className="w-4 h-4 text-emerald-400" fill="currentColor" viewBox="0 0 20 20">
                 <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
@@ -352,7 +362,7 @@ export function HostConsole({
               <Button
                 className="h-11 bg-emerald-600 hover:bg-emerald-700"
                 onClick={() => void handleResolve('RESOLVED')}
-                disabled={resolveStatus.isPending}
+                disabled={resolveStatus.isPending || !canResolve}
               >
                 <svg className="w-4 h-4 mr-1.5" fill="currentColor" viewBox="0 0 20 20">
                   <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
@@ -375,6 +385,12 @@ export function HostConsole({
                   : t('gameFlow.appealPanel.resolveReject')}
               </Button>
             </div>
+
+            {validationError && (
+              <p className="text-xs text-amber-400">
+                {validationError}
+              </p>
+            )}
 
             {resolveStatus.error && (
               <p className="text-xs text-rose-400">

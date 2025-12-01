@@ -904,8 +904,7 @@
       "timeColumn": "Время",
       "statusColumn": "Статус",
       "resolvedColumn": "Решено",
-      "historyItemSingular": "запись",
-      "historyItemPlural": "записей"
+      "historyCount": "{{count}} записей"
     },
     "resultsAppeals": {
       "column": "Апелляция",

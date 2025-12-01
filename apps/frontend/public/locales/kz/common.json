@@ -406,8 +406,7 @@
       "timeColumn": "Уақыт",
       "statusColumn": "Мәртебе",
       "resolvedColumn": "Шешілді",
-      "historyItemSingular": "жазба",
-      "historyItemPlural": "жазбалар"
+      "historyCount": "{{count}} жазба"
     },
     "resultsAppeals": {
       "column": "Апелляция",

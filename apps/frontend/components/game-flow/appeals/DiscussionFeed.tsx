@@ -14,15 +14,6 @@ export interface DiscussionFeedProps {
   roundNumber: number;
 }
 
-interface DiscussionMessage {
-  id: string;
-  authorId: string;
-  authorDisplayName?: string | null;
-  message: string;
-  createdAt: string;
-  isResolved?: boolean;
-}
-
 /**
  * Discussion feed with two-column message layout.
  * Shows avatar, name, role, and message with resolved indicators.
@@ -218,8 +209,8 @@ export function DiscussionFeed({
                     {msg.message}
                   </p>
 
-                  {/* Resolved indicator */}
-                  {(msg as DiscussionMessage).isResolved && (
+                  {/* Resolved indicator - reserved for future use when backend supports it */}
+                  {'isResolved' in msg && (msg as { isResolved?: boolean }).isResolved && (
                     <div className="flex items-center gap-1.5 mt-2 text-xs text-emerald-400">
                       <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
                         <path

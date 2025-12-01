@@ -85,7 +85,7 @@ export function AppealHistoryTable({
           </span>
         </div>
         <span className="text-xs text-slate-500">
-          {history.length} {history.length === 1 ? t('gameFlow.appealDesktop.historyItemSingular') : t('gameFlow.appealDesktop.historyItemPlural')}
+          {t('gameFlow.appealDesktop.historyCount', { count: history.length })}
         </span>
       </div>
 

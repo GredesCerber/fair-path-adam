@@ -42,6 +42,9 @@ export interface FinalTitlesProps {
     restartLabel?: string;
     lobbyLabel?: string;
     congratsLabel?: string;
+    pointsLabel?: string;
+    selfLabel?: string;
+    playerLabel?: string;
   };
   /** Restart handler */
   onRestart?: () => void;
@@ -91,10 +94,14 @@ function TitleCard({
   title,
   playerName,
   isSelf,
+  pointsLabel,
+  selfLabel,
 }: {
   title: FinalTitle;
   playerName: string;
   isSelf: boolean;
+  pointsLabel: string;
+  selfLabel: string;
 }) {
   const color = title.color ?? 'emerald';
   const classes = colorClasses[color];
@@ -115,14 +122,14 @@ function TitleCard({
       {/* Value if present */}
       {title.value !== undefined && (
         <p className="text-xs text-slate-400 mt-1">
-          {title.value.toFixed(1)} очков
+          {title.value.toFixed(1)} {pointsLabel}
         </p>
       )}
 
       {/* Self indicator */}
       {isSelf && (
         <span className="inline-block mt-2 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-          Это вы!
+          {selfLabel}
         </span>
       )}
     </div>
@@ -153,6 +160,9 @@ export function FinalTitles({
     restartLabel = 'Новая игра',
     lobbyLabel = 'В лобби',
     congratsLabel = 'Поздравляем с завершением игры!',
+    pointsLabel = 'очков',
+    selfLabel = 'Это вы!',
+    playerLabel = 'Игрок',
   } = labels;
 
   const resolvePlayerName = useMemo(
@@ -194,6 +204,8 @@ export function FinalTitles({
                 title={title}
                 playerName={resolvePlayerName(title.playerId)}
                 isSelf={title.playerId === selfId}
+                pointsLabel={pointsLabel}
+                selfLabel={selfLabel}
               />
             ))}
           </div>
@@ -216,7 +228,7 @@ export function FinalTitles({
             <thead className="text-xs uppercase text-slate-500 bg-slate-900/50">
               <tr>
                 <th className="px-4 py-2.5 text-left w-12">{rankLabel}</th>
-                <th className="px-4 py-2.5 text-left">Игрок</th>
+                <th className="px-4 py-2.5 text-left">{playerLabel}</th>
                 <th className="px-4 py-2.5 text-right">{honestyLabel}</th>
                 <th className="px-4 py-2.5 text-right">{justiceLabel}</th>
                 <th className="px-4 py-2.5 text-right">{responsibilityLabel}</th>
@@ -255,7 +267,7 @@ export function FinalTitles({
                         </span>
                         {isSelf && (
                           <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-300">
-                            Вы
+                            {selfLabel}
                           </span>
                         )}
                       </div>

@@ -136,6 +136,12 @@ export interface CardSituationProps {
   guidance?: string;
   /** Card locale */
   locale?: string;
+  /** Labels for localization */
+  labels?: {
+    honestyLabel?: string;
+    justiceLabel?: string;
+    responsibilityLabel?: string;
+  };
 }
 
 /**
@@ -147,7 +153,14 @@ export function CardSituation({
   virtues,
   difficulty,
   guidance,
+  labels = {},
 }: CardSituationProps) {
+  const {
+    honestyLabel = '🪞 Честность',
+    justiceLabel = '⚖ Справедливость',
+    responsibilityLabel = '🤝 Ответственность',
+  } = labels;
+
   const difficultyColors = {
     easy: 'text-emerald-300 bg-emerald-500/10 border-emerald-500/30',
     medium: 'text-amber-300 bg-amber-500/10 border-amber-500/30',
@@ -175,20 +188,17 @@ export function CardSituation({
           <div className="flex flex-wrap gap-2">
             {virtues.honesty !== undefined && virtues.honesty > 0 && (
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs text-emerald-300">
-                <span>🪞</span>
-                <span>Честность: {virtues.honesty}</span>
+                <span>{honestyLabel}: {virtues.honesty}</span>
               </span>
             )}
             {virtues.justice !== undefined && virtues.justice > 0 && (
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-xs text-sky-300">
-                <span>⚖</span>
-                <span>Справедливость: {virtues.justice}</span>
+                <span>{justiceLabel}: {virtues.justice}</span>
               </span>
             )}
             {virtues.responsibility !== undefined && virtues.responsibility > 0 && (
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs text-amber-300">
-                <span>🤝</span>
-                <span>Ответственность: {virtues.responsibility}</span>
+                <span>{responsibilityLabel}: {virtues.responsibility}</span>
               </span>
             )}
           </div>

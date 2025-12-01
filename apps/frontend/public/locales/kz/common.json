@@ -534,7 +534,9 @@
       "restartLabel": "Жаңа ойын",
       "lobbyLabel": "Лоббиге",
       "rankLabel": "#",
-      "pointsLabel": "ұпай"
+      "pointsLabel": "ұпай",
+      "selfLabel": "Бұл сіз!",
+      "playerLabel": "Ойыншы"
     },
     "rightRail": {
       "chatTab": "Чат",

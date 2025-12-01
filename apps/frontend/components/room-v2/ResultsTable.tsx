@@ -34,6 +34,7 @@ export interface ResultsTableProps {
     responsibility?: string;
     total?: string;
     appeal?: string;
+    you?: string;
   };
   /** Empty state label */
   emptyLabel?: string;
@@ -79,6 +80,7 @@ export function ResultsTable({
     responsibility: responsibilityLabel = '🤝 Ответственность',
     total: totalLabel = 'Итого',
     appeal: appealColumnLabel = 'Апелляция',
+    you: youLabel = 'Вы',
   } = labels;
 
   const {
@@ -310,7 +312,7 @@ export function ResultsTable({
                       </span>
                       {isSelf && (
                         <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-300">
-                          Вы
+                          {youLabel}
                         </span>
                       )}
                     </div>

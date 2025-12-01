@@ -3,7 +3,7 @@ import type { RoundAppeal, RoundAppealStatus, GameVirtueCard } from '@fairpath/s
 import { Button } from '@fairpath/ui';
 
 import type { TranslateFn, ActionStatus, AppealAdvanceInput, AppealResolveInput } from '../types';
-import { VIRTUE_COLORS, DEFAULT_DURATIONS } from './constants';
+import { DEFAULT_DURATIONS } from './constants';
 import { VirtueSlider, clampSliderValue } from './VirtueSlider';
 
 export interface HostConsoleProps {
@@ -268,80 +268,33 @@ export function HostConsole({
 
             {/* Virtue sliders */}
             <div className="space-y-4">
-              {/* Honesty slider */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className={`flex items-center gap-1.5 ${VIRTUE_COLORS.honesty.text}`}>
-                    <span>{VIRTUE_COLORS.honesty.icon}</span>
-                    <span>{t('gameFlow.appealPanel.resolveInputs.finalHonesty')}</span>
-                  </span>
-                  <span className="font-semibold text-slate-100">
-                    {honestyValue.toFixed(1)} / {honestyMax.toFixed(1)}
-                  </span>
-                </div>
-                <div className="relative">
-                  <input
-                    type="range"
-                    min={0}
-                    max={honestyMax}
-                    step={0.1}
-                    value={honestyValue}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) => setFinalHonestyInput(e.target.value)}
-                    disabled={resolveStatus.isPending}
-                    className={`w-full h-2 rounded-lg appearance-none cursor-pointer bg-slate-700 ${VIRTUE_COLORS.honesty.accent}`}
-                  />
-                </div>
-              </div>
-
-              {/* Justice slider */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className={`flex items-center gap-1.5 ${VIRTUE_COLORS.justice.text}`}>
-                    <span>{VIRTUE_COLORS.justice.icon}</span>
-                    <span>{t('gameFlow.appealPanel.resolveInputs.finalJustice')}</span>
-                  </span>
-                  <span className="font-semibold text-slate-100">
-                    {justiceValue.toFixed(1)} / {justiceMax.toFixed(1)}
-                  </span>
-                </div>
-                <div className="relative">
-                  <input
-                    type="range"
-                    min={0}
-                    max={justiceMax}
-                    step={0.1}
-                    value={justiceValue}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) => setFinalJusticeInput(e.target.value)}
-                    disabled={resolveStatus.isPending}
-                    className={`w-full h-2 rounded-lg appearance-none cursor-pointer bg-slate-700 ${VIRTUE_COLORS.justice.accent}`}
-                  />
-                </div>
-              </div>
-
-              {/* Responsibility slider */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className={`flex items-center gap-1.5 ${VIRTUE_COLORS.responsibility.text}`}>
-                    <span>{VIRTUE_COLORS.responsibility.icon}</span>
-                    <span>{t('gameFlow.appealPanel.resolveInputs.finalResponsibility')}</span>
-                  </span>
-                  <span className="font-semibold text-slate-100">
-                    {responsibilityValue.toFixed(1)} / {responsibilityMax.toFixed(1)}
-                  </span>
-                </div>
-                <div className="relative">
-                  <input
-                    type="range"
-                    min={0}
-                    max={responsibilityMax}
-                    step={0.1}
-                    value={responsibilityValue}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) => setFinalResponsibilityInput(e.target.value)}
-                    disabled={resolveStatus.isPending}
-                    className={`w-full h-2 rounded-lg appearance-none cursor-pointer bg-slate-700 ${VIRTUE_COLORS.responsibility.accent}`}
-                  />
-                </div>
-              </div>
+              <VirtueSlider
+                virtue="honesty"
+                value={honestyValue}
+                max={honestyMax}
+                onChange={setFinalHonestyInput}
+                disabled={resolveStatus.isPending}
+                t={t}
+                showTooltip
+              />
+              <VirtueSlider
+                virtue="justice"
+                value={justiceValue}
+                max={justiceMax}
+                onChange={setFinalJusticeInput}
+                disabled={resolveStatus.isPending}
+                t={t}
+                showTooltip
+              />
+              <VirtueSlider
+                virtue="responsibility"
+                value={responsibilityValue}
+                max={responsibilityMax}
+                onChange={setFinalResponsibilityInput}
+                disabled={resolveStatus.isPending}
+                t={t}
+                showTooltip
+              />
             </div>
 
             {/* Notes textarea */}

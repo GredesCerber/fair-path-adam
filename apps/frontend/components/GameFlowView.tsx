@@ -874,6 +874,7 @@ export function GameFlowView({
   const progressCard = useMemo(
     () => (
       <Card className="border border-slate-800/70 bg-slate-950/60 p-4 text-slate-200">
+      submitDisabled: ratingSubmitDisabled,
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <div>
             <p className="text-xs uppercase tracking-wide text-slate-500">
@@ -978,6 +979,17 @@ export function GameFlowView({
   const reviewPendingLabel = useMemo(() => t('gameFlow.reviewPending'), [t]);
   const reviewNoAssignmentLabel = useMemo(() => t('gameFlow.noReviewAssignment'), [t]);
   const reviewHasAssignment = Boolean(reviewAssignment);
+  const lastSyncedRating = lastSyncedRatingRef.current;
+  const ratingMatchesSynced =
+    lastSyncedRating != null &&
+    lastSyncedRating.honesty === honestyValue &&
+    lastSyncedRating.justice === justiceValue &&
+    lastSyncedRating.responsibility === responsibilityValue;
+  const ratingSubmitDisabled =
+    isSpectator ||
+    ratingStatus.isPending ||
+    !reviewAssignment ||
+    (existingRating ? ratingMatchesSynced : false);
 
   const handleHonestyChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -1010,13 +1022,16 @@ export function GameFlowView({
     if (!reviewAssignment || isSpectator) {
       return;
     }
+    if (existingRating && ratingMatchesSynced) {
+      return;
+    }
     void onSubmitRating({
       answerId: reviewAssignment.answerId,
       honesty: honestyValue,
       justice: justiceValue,
       responsibility: responsibilityValue,
     });
-  }, [honestyValue, isSpectator, justiceValue, onSubmitRating, responsibilityValue, reviewAssignment]);
+  }, [existingRating, honestyValue, isSpectator, justiceValue, onSubmitRating, ratingMatchesSynced, responsibilityValue, reviewAssignment]);
 
   const resultsDescription = useMemo(() => t('gameFlow.resultsDescription'), [t]);
   const resultsEmptyLabel = useMemo(() => t('gameFlow.noRoundScores'), [t]);
@@ -1086,6 +1101,7 @@ export function GameFlowView({
   const reviewStageProps = useMemo<ReviewStageProps>(
     () => ({
       progressCard,
+      submitDisabled: ratingSubmitDisabled,
       progressLabel: reviewProgressLabel,
       completed: ratingsSubmitted,
       total: reviewAssignmentsCount,
@@ -1123,6 +1139,7 @@ export function GameFlowView({
       justiceValue,
       localizedReviewCard,
       progressCard,
+      ratingSubmitDisabled,
       ratingStatus,
       ratingsSubmitted,
       responsibilityMax,

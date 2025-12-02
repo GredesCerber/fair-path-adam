@@ -946,6 +946,8 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     session.updatedAt = round.completedAt;
     this.clearTimer(session);
 
+    this.updateScoreboard(session);
+
     const snapshot = this.toRoundSnapshot(round);
     const scoreboard = this.getScoreboardArray(session);
 
@@ -974,21 +976,34 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         (rating) => rating.answerId === answer?.id,
       );
 
-      const averageHonesty = ratings.length
+      const rawHonesty = ratings.length
         ? ratings.reduce((sum, item) => sum + item.honesty, 0) / ratings.length
         : 0;
-      const averageJustice = ratings.length
+      const rawJustice = ratings.length
         ? ratings.reduce((sum, item) => sum + item.justice, 0) / ratings.length
         : 0;
-      const averageResponsibility = ratings.length
-        ? ratings.reduce((sum, item) => sum + item.responsibility, 0) /
-          ratings.length
+      const rawResponsibility = ratings.length
+        ?
+            ratings.reduce((sum, item) => sum + item.responsibility, 0) /
+            ratings.length
         : 0;
 
-      const honestyScore = averageHonesty * assignment.card.honesty;
-      const justiceScore = averageJustice * assignment.card.justice;
-      const responsibilityScore =
-        averageResponsibility * assignment.card.responsibility;
+      const averageHonesty =
+        assignment.card.honesty > 0
+          ? rawHonesty / assignment.card.honesty
+          : 0;
+      const averageJustice =
+        assignment.card.justice > 0
+          ? rawJustice / assignment.card.justice
+          : 0;
+      const averageResponsibility =
+        assignment.card.responsibility > 0
+          ? rawResponsibility / assignment.card.responsibility
+          : 0;
+
+      const honestyScore = rawHonesty;
+      const justiceScore = rawJustice;
+      const responsibilityScore = rawResponsibility;
       const totalPoints = honestyScore + justiceScore + responsibilityScore;
 
       scoreByPlayer.set(assignment.playerId, {

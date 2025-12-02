@@ -50,7 +50,9 @@
     "cards": "Карталар",
     "logoAlt": "FairPathAdam — логотипі",
     "localeToggle": "{{locale}} тіліне ауыстыру",
-    "localeCurrent": "Ағымдағы тіл: {{locale}}"
+    "localeCurrent": "Ағымдағы тіл: {{locale}}",
+    "menuOpen": "Мәзірді ашу",
+    "menuClose": "Мәзірді жабу"
   },
   "layout": {
     "footer": "FairPathAdam © {{year}}. Барлық құқықтар қорғалған."

@@ -23,6 +23,8 @@
     - Ответ можно отправить нажатием Enter (Shift+Enter добавляет перенос строки)
     - Готово: убраны метки тона в `AppealStage`, обновлены локализации ру/кз (02.12, GitHub Copilot)
 
+  - [DONE] Верификация раундовых очков после бекенд-фикса: `finalizeRound` повторно обновляет скорборд после смены фазы, `gameManager.test.ts` пополнился регрессионным сценарием на сырые значения добродетелей, `pnpm --filter backend build` пересобрал `dist/`, `pnpm exec jest apps/backend/src/server/__tests__/gameManager.test.ts --runInBand` проходит (03.12, GitHub Copilot)
+
   - `pnpm --filter frontend lint` ✅
   - `pnpm --filter frontend build` ✅
   - Ручной прогон `pnpm dev:frontend` — не запускался (рекомендуется визуальная проверка на экранах ≥1440px и ≤768px)
@@ -36,6 +38,8 @@
     - [DONE] Устранено удвоение очков при повторной отправке оценки — scoreboard теперь переcчитывает раунды с дедупликацией записей (03.12, GitHub Copilot)
   - [DONE] Модальное окно для QR-приглашения: «Показать QR» открывает полноэкранный оверлей с крупным кодом, ссылкой и кнопкой закрытия; добавлены Escape/overlay-close хендлеры и синхронизированы ru/kz локализации (03.12, GitHub Copilot)
   - [DONE] Режим зрителя в GameFlow: зрители видят таблицу очков и стадии, могут раскрывать карточку и ответ любого игрока в превью, но не отправляют ответы и оценки; добавлены подсказки RU/KZ и управляемый оверлей по клику по скорборду (03.12, GitHub Copilot)
+  - [DONE] Повторная отправка оценки больше не суммирует очки: кнопка «Оценка сохранена» недоступна без изменений значений, фронтенд блокирует дублирующие запросы (03.12, GitHub Copilot)
+  - [DONE] Mobile navigation drawer + layout centering tweaks; аудит round scoring/appeal recalculation: `Nav` получил мобильный шторку, `Layout` центрирует контент на 0–md, добавлены ru/kz ключи `nav.menuOpen/menuClose`; подтверждено, что `RoundEngine.resolveAppeal` и `GameManager.updateScoreboard` корректируют только текущий раунд, UI показывает per-round `totalPoints` (03.12, GitHub Copilot)
 
   - [ ] Implement appeal persistence once backend API lands
   - [ ] Enhance final titles with dynamic assets and shareable summary export

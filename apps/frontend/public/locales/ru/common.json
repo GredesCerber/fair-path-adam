@@ -50,7 +50,9 @@
     "cards": "Карточки",
     "logoAlt": "Логотип FairPathAdam",
     "localeToggle": "Сменить язык на {{locale}}",
-    "localeCurrent": "Текущий язык: {{locale}}"
+    "localeCurrent": "Текущий язык: {{locale}}",
+    "menuOpen": "Открыть меню",
+    "menuClose": "Закрыть меню"
   },
   "layout": {
     "footer": "FairPathAdam © {{year}}. Все права защищены."

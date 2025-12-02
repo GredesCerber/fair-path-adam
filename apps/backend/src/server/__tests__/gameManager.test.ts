@@ -308,6 +308,100 @@ describe('GameManager submissions', () => {
     expect(botRatings.length).toBeGreaterThanOrEqual(1);
   });
 
+  it('calculates round scores using raw rating values', async () => {
+    manager.removeAllListeners();
+    manager.destroy(room.id);
+
+    manager = new GameManager({
+      now,
+      cardProvider: async ({ playerCount }) =>
+        Array.from({ length: playerCount }, (_, index) => ({
+          id: `card-${index + 1}`,
+          title: `Card ${index + 1}`,
+          description: 'Scenario',
+          honesty: 4,
+          justice: 2,
+          responsibility: 3,
+          category: 'ethics',
+          locale: 'ru',
+        })),
+    });
+
+    await manager.startRound(room);
+
+    manager.submitAnswer(room.id, 'player-1', 'Answer one');
+    manager.submitAnswer(room.id, 'player-2', 'Answer two');
+
+    fixedNow += ANSWER_FAST_FORWARD_MS;
+    await jest.advanceTimersByTimeAsync(ANSWER_FAST_FORWARD_MS);
+
+    const reviewState = manager.getState(room.id);
+    const round = reviewState?.currentRound;
+    if (!round) {
+      throw new Error('Expected active round during review');
+    }
+
+    const answerOne = round.answers.find((item) => item.playerId === 'player-1');
+    const answerTwo = round.answers.find((item) => item.playerId === 'player-2');
+    if (!answerOne || !answerTwo) {
+      throw new Error('Expected answers for both players');
+    }
+
+    const assignmentForAnswerOne = round.reviewAssignments.find(
+      (item) => item.answerId === answerOne.id,
+    );
+    const assignmentForAnswerTwo = round.reviewAssignments.find(
+      (item) => item.answerId === answerTwo.id,
+    );
+    if (!assignmentForAnswerOne || !assignmentForAnswerTwo) {
+      throw new Error('Expected review assignments for both answers');
+    }
+
+    manager.submitRating(room.id, {
+      reviewerId: assignmentForAnswerOne.reviewerId,
+      answerId: assignmentForAnswerOne.answerId,
+      honesty: 4,
+      justice: 2,
+      responsibility: 3,
+    });
+
+    manager.submitRating(room.id, {
+      reviewerId: assignmentForAnswerTwo.reviewerId,
+      answerId: assignmentForAnswerTwo.answerId,
+      honesty: 1.5,
+      justice: 0.5,
+      responsibility: 2,
+    });
+
+    const finalized = manager.endRound(room.id);
+    expect(finalized.phase).toBe('results');
+
+    const scores = finalized.scores;
+    const playerOneScore = scores.find((score) => score.playerId === 'player-1');
+    const playerTwoScore = scores.find((score) => score.playerId === 'player-2');
+
+    expect(playerOneScore).toBeDefined();
+    expect(playerTwoScore).toBeDefined();
+
+    expect(playerOneScore?.honestyScore).toBeCloseTo(4);
+    expect(playerOneScore?.justiceScore).toBeCloseTo(2);
+    expect(playerOneScore?.responsibilityScore).toBeCloseTo(3);
+    expect(playerOneScore?.totalPoints).toBeCloseTo(9);
+
+    expect(playerTwoScore?.honestyScore).toBeCloseTo(1.5);
+    expect(playerTwoScore?.justiceScore).toBeCloseTo(0.5);
+    expect(playerTwoScore?.responsibilityScore).toBeCloseTo(2);
+    expect(playerTwoScore?.totalPoints).toBeCloseTo(4);
+
+    const scoreboard = manager.getState(room.id)?.scoreboard ?? [];
+    const scoreboardEntry = scoreboard.find(
+      (entry) => entry.playerId === 'player-1',
+    );
+    expect(scoreboardEntry).toBeDefined();
+    expect(scoreboardEntry?.totalPoints).toBeCloseTo(9);
+    expect(scoreboardEntry?.rounds.at(-1)?.totalPoints).toBeCloseTo(9);
+  });
+
   it('normalizes pending appeal queue positions', async () => {
     await manager.startRound(room);
     const snapshot = manager.getState(room.id)?.currentRound;

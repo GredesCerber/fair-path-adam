@@ -7,10 +7,12 @@ export const Layout = ({ children }: PropsWithChildren) => {
   const year = new Date().getFullYear();
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-800 text-white">
+    <div className="flex min-h-screen flex-col bg-gradient-to-b from-slate-950 via-slate-900 to-slate-800 text-white">
       <Nav />
-      <div className="mx-auto max-w-5xl p-4">{children}</div>
-      <footer className="mt-8 border-t border-white/5 p-4 text-center text-sm text-slate-400">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-10 pt-6 sm:px-6 lg:px-8">
+        {children}
+      </main>
+      <footer className="mx-auto w-full max-w-5xl border-t border-white/5 px-4 py-6 text-center text-sm text-slate-400 sm:px-6 lg:px-8">
         {t('layout.footer', { year })}
       </footer>
     </div>

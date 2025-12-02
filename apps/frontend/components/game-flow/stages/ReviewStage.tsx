@@ -34,6 +34,7 @@ export interface ReviewStageProps {
   noAssignmentLabel: string;
   readOnly?: boolean;
   readOnlyHint?: string | null;
+  submitDisabled?: boolean;
   t: TranslateFn;
 }
 
@@ -62,6 +63,7 @@ export function ReviewStage({
   noAssignmentLabel,
   readOnly,
   readOnlyHint,
+  submitDisabled,
   t,
 }: ReviewStageProps) {
   const accent = getStageAccent('review');
@@ -217,7 +219,7 @@ export function ReviewStage({
                     {t('gameFlow.ratingSaved')}
                   </span>
                 ) : null}
-                <Button onClick={onSubmit} disabled={controlsDisabled}>
+                <Button onClick={onSubmit} disabled={controlsDisabled || Boolean(submitDisabled)}>
                   {existingRating
                     ? t('gameFlow.ratingSaved')
                     : t('gameFlow.ratingSubmit')}

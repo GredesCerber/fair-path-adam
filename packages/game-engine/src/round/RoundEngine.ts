@@ -637,6 +637,17 @@ export class RoundEngine {
             return score;
           }
           touched = true;
+
+          // Debug logging: Track appeal score changes
+          if (process.env.NODE_ENV !== 'production') {
+            console.log(`[RoundEngine] Appeal score change in round ${this.state.roundNumber}:`, {
+              appealId: updated.id,
+              answerId: existing.answerId,
+              before: score.totalScore,
+              after: command.finalScore,
+            });
+          }
+
           return {
             ...score,
             totalScore: this.roundTo(command.finalScore as number),
@@ -649,6 +660,19 @@ export class RoundEngine {
             answerScores,
             scores: this.calculateScoreboard(answerScores),
           };
+
+          // Debug logging: Track scoreboard recalculation
+          if (process.env.NODE_ENV !== 'production') {
+            console.log(`[RoundEngine] Scoreboard recalculated after appeal:`, {
+              scoreboard: summaryUpdate.scores.map((s) => ({
+                playerId: s.playerId,
+                honesty: s.honesty,
+                fairness: s.fairness,
+                responsibility: s.responsibility,
+                total: s.total,
+              })),
+            });
+          }
         }
       }
     }
@@ -978,6 +1002,37 @@ export class RoundEngine {
 
     const topAnswerId = this.resolveTopAnswerId(answerScores);
     const scores = this.calculateScoreboard(answerScores);
+
+    // Debug logging: Capture raw data immediately after finalization
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`[RoundEngine] Round ${this.state.roundNumber} finalized:`, {
+        roundId: this.state.roundId,
+        roundNumber: this.state.roundNumber,
+        answersCount: this.state.answers.length,
+        votesCount: this.state.votes.length,
+        rawData: {
+          votes: this.state.votes.map((v) => ({
+            voterId: v.voterId,
+            answerId: v.answerId,
+            value: v.value,
+            weight: v.weight,
+          })),
+          answerScores: answerScores.map((s) => ({
+            answerId: s.answerId,
+            authorId: s.authorId,
+            breakdown: s.breakdown,
+            totalScore: s.totalScore,
+          })),
+          scoreboard: scores.map((s) => ({
+            playerId: s.playerId,
+            honesty: s.honesty,
+            fairness: s.fairness,
+            responsibility: s.responsibility,
+            total: s.total,
+          })),
+        },
+      });
+    }
 
     const summary: RoundSummary = {
       roundId: this.state.roundId,

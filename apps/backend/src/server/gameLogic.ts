@@ -619,6 +619,26 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     const maxJustice = targetCard?.justice ?? 1;
     const maxResponsibility = targetCard?.responsibility ?? 1;
 
+    // Debug logging: Track appeal changes
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`[GameManager] Appeal applied in round ${payload.roundNumber}:`, {
+        ratingId: payload.ratingId,
+        answerId: rating.answerId,
+        before: {
+          honesty: rating.honesty,
+          justice: rating.justice,
+          responsibility: rating.responsibility,
+        },
+        after: {
+          honesty: clampRating(payload.honesty, maxHonesty),
+          justice: clampRating(payload.justice, maxJustice),
+          responsibility: clampRating(payload.responsibility, maxResponsibility),
+        },
+        appealedBy: payload.updatedBy,
+        reason: payload.reason,
+      });
+    }
+
     const now = this.now();
     rating.honesty = clampRating(payload.honesty, maxHonesty);
     rating.justice = clampRating(payload.justice, maxJustice);
@@ -940,6 +960,35 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
 
     this.recalculateRoundScores(session, round);
 
+    // Debug logging: Capture raw data immediately after score calculation
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`[GameManager] Round ${round.roundNumber} finalized:`, {
+        roundNumber: round.roundNumber,
+        answersCount: round.answers.length,
+        ratingsCount: round.ratings.length,
+        scoresCount: round.scores.length,
+        rawData: {
+          answers: round.answers.map((a) => ({ id: a.id, playerId: a.playerId })),
+          ratings: round.ratings.map((r) => ({
+            id: r.id,
+            answerId: r.answerId,
+            reviewerId: r.reviewerId,
+            honesty: r.honesty,
+            justice: r.justice,
+            responsibility: r.responsibility,
+          })),
+          scores: round.scores.map((s) => ({
+            playerId: s.playerId,
+            honestyScore: s.honestyScore,
+            justiceScore: s.justiceScore,
+            responsibilityScore: s.responsibilityScore,
+            totalPoints: s.totalPoints,
+            ratingsCount: s.ratingsCount,
+          })),
+        },
+      });
+    }
+
     round.phase = 'results';
     round.completedAt = this.now();
     session.phase = 'resultsPhase';
@@ -969,6 +1018,15 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     const answersByPlayer = new Map(
       round.answers.map((answer) => [answer.playerId, answer] as const),
     );
+
+    // Debug logging: Track calculation inputs
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`[GameManager] Recalculating scores for round ${round.roundNumber}:`, {
+        assignmentsCount: round.assignments.length,
+        answersCount: round.answers.length,
+        ratingsCount: round.ratings.length,
+      });
+    }
 
     for (const assignment of round.assignments) {
       const answer = answersByPlayer.get(assignment.playerId);
@@ -1005,6 +1063,32 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       const justiceScore = rawJustice;
       const responsibilityScore = rawResponsibility;
       const totalPoints = honestyScore + justiceScore + responsibilityScore;
+
+      // Debug logging: Track each player's score calculation
+      if (process.env.NODE_ENV !== 'production') {
+        console.log(`[GameManager] Score for ${assignment.playerId}:`, {
+          cardId: assignment.card.id,
+          cardMaxValues: {
+            honesty: assignment.card.honesty,
+            justice: assignment.card.justice,
+            responsibility: assignment.card.responsibility,
+          },
+          ratingsReceived: ratings.length,
+          ratingValues: ratings.map((r) => ({
+            reviewerId: r.reviewerId,
+            honesty: r.honesty,
+            justice: r.justice,
+            responsibility: r.responsibility,
+          })),
+          averages: { rawHonesty, rawJustice, rawResponsibility },
+          normalizedAverages: {
+            averageHonesty,
+            averageJustice,
+            averageResponsibility,
+          },
+          finalScores: { honestyScore, justiceScore, responsibilityScore, totalPoints },
+        });
+      }
 
       scoreByPlayer.set(assignment.playerId, {
         roundNumber: round.roundNumber,

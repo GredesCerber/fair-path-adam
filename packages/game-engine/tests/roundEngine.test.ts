@@ -967,7 +967,10 @@ describe('RoundEngine - Scoring and Appeals', () => {
 
   describe('Multi-Round Appeal Scenarios', () => {
     it('does not affect other rounds when resolving appeal in one round', () => {
-      // This test simulates multiple rounds to ensure appeals only affect the target round
+      // NOTE: This test creates independent RoundEngine instances to verify round isolation.
+      // In the real system (gameLogic.ts), a single GameManager handles multiple rounds,
+      // but round data is still isolated via Maps indexed by roundNumber.
+      // This test verifies the RoundEngine contract: each instance manages only its own data.
       const round1 = createRoundEngine(1);
       const round2 = createRoundEngine(2);
 

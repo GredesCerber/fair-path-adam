@@ -660,19 +660,19 @@ export class RoundEngine {
             answerScores,
             scores: this.calculateScoreboard(answerScores),
           };
+        }
 
-          // Debug logging: Track scoreboard recalculation
-          if (process.env.NODE_ENV !== 'production') {
-            console.log(`[RoundEngine] Scoreboard recalculated after appeal:`, {
-              scoreboard: summaryUpdate.scores.map((s) => ({
-                playerId: s.playerId,
-                honesty: s.honesty,
-                fairness: s.fairness,
-                responsibility: s.responsibility,
-                total: s.total,
-              })),
-            });
-          }
+        // Debug logging: Track scoreboard recalculation
+        if (process.env.NODE_ENV !== 'production' && touched && summaryUpdate) {
+          console.log(`[RoundEngine] Scoreboard recalculated after appeal:`, {
+            scoreboard: summaryUpdate.scores.map((s) => ({
+              playerId: s.playerId,
+              honesty: s.honesty,
+              fairness: s.fairness,
+              responsibility: s.responsibility,
+              total: s.total,
+            })),
+          });
         }
       }
     }

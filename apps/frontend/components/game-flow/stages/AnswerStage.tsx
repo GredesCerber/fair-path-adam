@@ -23,6 +23,8 @@ export interface AnswerStageProps {
   submitDisabled: boolean;
   existingAnswer: GameRoundAnswer | null;
   placeholder: string;
+  readOnly?: boolean;
+  readOnlyHint?: string | null;
   t: TranslateFn;
 }
 
@@ -40,12 +42,21 @@ export function AnswerStage({
   submitDisabled,
   existingAnswer,
   placeholder,
+  readOnly,
+  readOnlyHint,
   t,
 }: AnswerStageProps) {
   const accent = getStageAccent('answer');
+  const isReadOnly = Boolean(readOnly);
 
   const handleKeyDown: KeyboardEventHandler<HTMLTextAreaElement> = (event) => {
-    if (event.key === 'Enter' && !event.shiftKey && !status.isPending && !existingAnswer) {
+    if (
+      event.key === 'Enter' &&
+      !event.shiftKey &&
+      !status.isPending &&
+      !existingAnswer &&
+      !isReadOnly
+    ) {
       event.preventDefault();
       onSubmit();
     }
@@ -169,18 +180,20 @@ export function AnswerStage({
               onChange={onAnswerDraftChange}
               onKeyDown={handleKeyDown}
               placeholder={placeholder}
-              disabled={status.isPending || Boolean(existingAnswer)}
+              disabled={status.isPending || Boolean(existingAnswer) || isReadOnly}
             />
           </label>
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
-            {status.error ? (
+            {readOnlyHint ? (
+              <span className="text-slate-400">{readOnlyHint}</span>
+            ) : status.error ? (
               <span className="text-rose-300">{status.error}</span>
             ) : existingAnswer ? (
               <span className="text-emerald-300">
                 {t('gameFlow.answerSubmitted')}
               </span>
             ) : null}
-            <Button onClick={onSubmit} disabled={submitDisabled}>
+            <Button onClick={onSubmit} disabled={submitDisabled || isReadOnly}>
               {existingAnswer
                 ? t('gameFlow.answerSubmitted')
                 : t('gameFlow.answerSubmit')}

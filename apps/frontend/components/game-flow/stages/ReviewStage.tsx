@@ -32,6 +32,8 @@ export interface ReviewStageProps {
   hasAssignment: boolean;
   pendingAssignmentLabel: string;
   noAssignmentLabel: string;
+  readOnly?: boolean;
+  readOnlyHint?: string | null;
   t: TranslateFn;
 }
 
@@ -58,9 +60,13 @@ export function ReviewStage({
   hasAssignment,
   pendingAssignmentLabel,
   noAssignmentLabel,
+  readOnly,
+  readOnlyHint,
   t,
 }: ReviewStageProps) {
   const accent = getStageAccent('review');
+  const isReadOnly = Boolean(readOnly);
+  const controlsDisabled = status.isPending || isReadOnly;
 
   return (
     <div className="space-y-4">
@@ -156,7 +162,7 @@ export function ReviewStage({
                     step={0.1}
                     value={honestyValue}
                     onChange={onHonestyChange}
-                    disabled={status.isPending}
+                    disabled={controlsDisabled}
                     className={clsx('h-2 w-full rounded-lg bg-slate-800/60', VIRTUE_COLORS.honesty.accent)}
                   />
                   <span className={clsx('text-xs font-semibold', VIRTUE_COLORS.honesty.text)}>
@@ -174,7 +180,7 @@ export function ReviewStage({
                     step={0.1}
                     value={justiceValue}
                     onChange={onJusticeChange}
-                    disabled={status.isPending}
+                    disabled={controlsDisabled}
                     className={clsx('h-2 w-full rounded-lg bg-slate-800/60', VIRTUE_COLORS.justice.accent)}
                   />
                   <span className={clsx('text-xs font-semibold', VIRTUE_COLORS.justice.text)}>
@@ -192,7 +198,7 @@ export function ReviewStage({
                     step={0.1}
                     value={responsibilityValue}
                     onChange={onResponsibilityChange}
-                    disabled={status.isPending}
+                    disabled={controlsDisabled}
                     className={clsx('h-2 w-full rounded-lg bg-slate-800/60', VIRTUE_COLORS.responsibility.accent)}
                   />
                   <span className={clsx('text-xs font-semibold', VIRTUE_COLORS.responsibility.text)}>
@@ -202,14 +208,16 @@ export function ReviewStage({
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
-                {status.error ? (
+                {readOnlyHint ? (
+                  <span className="text-slate-400">{readOnlyHint}</span>
+                ) : status.error ? (
                   <span className="text-rose-300">{status.error}</span>
                 ) : existingRating ? (
                   <span className="text-emerald-300">
                     {t('gameFlow.ratingSaved')}
                   </span>
                 ) : null}
-                <Button onClick={onSubmit} disabled={status.isPending}>
+                <Button onClick={onSubmit} disabled={controlsDisabled}>
                   {existingRating
                     ? t('gameFlow.ratingSaved')
                     : t('gameFlow.ratingSubmit')}

@@ -288,6 +288,15 @@
     "appealButton": "Апелляция жіберу",
     "appealPending": "Жіберілуде...",
     "appealSubmitted": "Апелляция жіберілді. Шешімді күтеміз.",
+    "spectator": {
+      "readOnly": "Сіз көрерменсіз — әрекеттер қолжетімсіз.",
+      "previewTitle": "Ойыншыны қарау",
+      "previewCardHeading": "Тапсырма карточкасы",
+      "previewAnswerHeading": "Ойыншы жауабы",
+      "previewNoCard": "Бұл ойыншыға карточка әлі тағайындалмады.",
+      "previewNoAnswer": "Жауап әлі жіберілген жоқ.",
+      "previewClose": "Жабу"
+    },
     "appealForm": {
       "reasonLabel": "Комментарий (міндетті емес)",
       "reasonPlaceholder": "Бағаны неге қайта қарау керек екенін жазыңыз...",

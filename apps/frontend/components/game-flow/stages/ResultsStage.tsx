@@ -344,7 +344,11 @@ export function ResultsStage({
 
                 return (
                   <span className="inline-flex items-center gap-2 text-xs text-amber-200">
-                    <Button variant="secondary" size="xs" disabled>
+                    <Button
+                      variant="secondary"
+                      className="px-3 py-1 text-xs font-semibold"
+                      disabled
+                    >
                       {t('gameFlow.resultsAppeals.playerSubmitted')}
                     </Button>
                     <span>{queuedLabel}</span>

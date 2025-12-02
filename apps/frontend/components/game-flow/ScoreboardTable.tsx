@@ -1,3 +1,5 @@
+import type { KeyboardEvent } from 'react';
+import clsx from 'clsx';
 import type { GameScoreboardEntry } from '@fairpath/shared';
 import { Card } from '@fairpath/ui';
 
@@ -7,6 +9,8 @@ export interface ScoreboardTableProps {
   scoreboard: GameScoreboardEntry[];
   title: string;
   labels: ScoreboardLabels;
+  onSelectPlayer?: (playerId: string) => void;
+  selectedPlayerId?: string | null;
 }
 
 const formatScore = (value: number | null | undefined) => {
@@ -14,10 +18,30 @@ const formatScore = (value: number | null | undefined) => {
   return resolved.toFixed(1);
 };
 
-export function ScoreboardTable({ scoreboard, title, labels }: ScoreboardTableProps) {
+export function ScoreboardTable({
+  scoreboard,
+  title,
+  labels,
+  onSelectPlayer,
+  selectedPlayerId,
+}: ScoreboardTableProps) {
   if (!scoreboard || scoreboard.length === 0) {
     return null;
   }
+
+  const isInteractive = typeof onSelectPlayer === 'function';
+
+  const handleRowKeyDown = (playerId: string) => (
+    event: KeyboardEvent<HTMLTableRowElement>,
+  ) => {
+    if (!isInteractive) {
+      return;
+    }
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      onSelectPlayer?.(playerId);
+    }
+  };
 
   return (
     <Card className="bg-slate-900/60 border border-slate-700/60 text-slate-200">
@@ -38,27 +62,44 @@ export function ScoreboardTable({ scoreboard, title, labels }: ScoreboardTablePr
             </tr>
           </thead>
           <tbody>
-            {scoreboard.map((entry) => (
-              <tr key={entry.playerId} className="border-t border-slate-800/70">
-                <td className="px-3 py-2">
-                  <div className="font-medium text-slate-100">
-                    {entry.displayName ?? entry.playerId}
-                  </div>
-                </td>
-                <td className="px-3 py-2 text-right font-semibold text-emerald-300">
-                  {formatScore(entry.totalPoints)}
-                </td>
-                <td className="px-3 py-2 text-right text-emerald-200">
-                  {formatScore(entry.honestyTotal)}
-                </td>
-                <td className="px-3 py-2 text-right text-sky-300">
-                  {formatScore(entry.justiceTotal)}
-                </td>
-                <td className="px-3 py-2 text-right text-amber-300">
-                  {formatScore(entry.responsibilityTotal)}
-                </td>
-              </tr>
-            ))}
+            {scoreboard.map((entry) => {
+              const isSelected = selectedPlayerId === entry.playerId;
+
+              return (
+                <tr
+                  key={entry.playerId}
+                  className={clsx(
+                    'border-t border-slate-800/70 transition-colors',
+                    isInteractive &&
+                      'cursor-pointer hover:bg-slate-800/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/60 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900',
+                    isSelected && 'bg-slate-800/70',
+                  )}
+                  onClick={isInteractive ? () => onSelectPlayer?.(entry.playerId) : undefined}
+                  onKeyDown={handleRowKeyDown(entry.playerId)}
+                  role={isInteractive ? 'button' : undefined}
+                  tabIndex={isInteractive ? 0 : undefined}
+                  aria-pressed={isInteractive ? isSelected : undefined}
+                >
+                  <td className="px-3 py-2">
+                    <div className="font-medium text-slate-100">
+                      {entry.displayName ?? entry.playerId}
+                    </div>
+                  </td>
+                  <td className="px-3 py-2 text-right font-semibold text-emerald-300">
+                    {formatScore(entry.totalPoints)}
+                  </td>
+                  <td className="px-3 py-2 text-right text-emerald-200">
+                    {formatScore(entry.honestyTotal)}
+                  </td>
+                  <td className="px-3 py-2 text-right text-sky-300">
+                    {formatScore(entry.justiceTotal)}
+                  </td>
+                  <td className="px-3 py-2 text-right text-amber-300">
+                    {formatScore(entry.responsibilityTotal)}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

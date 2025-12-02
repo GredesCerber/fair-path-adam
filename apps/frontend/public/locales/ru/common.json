@@ -791,6 +791,15 @@
     "appealButton": "Подать апелляцию",
     "appealPending": "Отправляем...",
     "appealSubmitted": "Апелляция отправлена. Ожидаем решения.",
+    "spectator": {
+      "readOnly": "Вы наблюдаете за игрой — действия недоступны.",
+      "previewTitle": "Просмотр игрока",
+      "previewCardHeading": "Карточка задания",
+      "previewAnswerHeading": "Ответ игрока",
+      "previewNoCard": "Карточка пока недоступна.",
+      "previewNoAnswer": "Ответ ещё не отправлен.",
+      "previewClose": "Закрыть"
+    },
     "appealForm": {
       "reasonLabel": "Комментарий (необязательно)",
       "reasonPlaceholder": "Объясните, почему оценку стоит пересмотреть...",

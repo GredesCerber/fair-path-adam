@@ -201,6 +201,11 @@ function clampRatingToCard(value: number | null | undefined, max: number): numbe
   return Math.min(cap, Math.max(0, value));
 }
 
+function formatScoreValue(value: number | null | undefined): string {
+  const resolved = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  return resolved.toFixed(1);
+}
+
 export function GameFlowView({
   room,
   state,
@@ -238,6 +243,8 @@ export function GameFlowView({
   const { t, i18n } = useTranslation('common');
   const translate = t as TranslateFn;
   const canRenderRoomExperience = useMemo(() => isRoomUiV2Enabled(), []);
+  const isSpectator = self?.role === 'SPECTATOR';
+  const currentLanguage = i18n.language ?? 'ru';
 
   const currentRound = state?.currentRound ?? null;
   const currentRoundPhase = currentRound?.phase ?? null;
@@ -246,8 +253,8 @@ export function GameFlowView({
     () => currentRound?.assignments ?? [],
     [currentRound?.assignments],
   );
-  const answers = currentRound?.answers ?? [];
-  const ratings = currentRound?.ratings ?? [];
+  const answers = useMemo(() => currentRound?.answers ?? [], [currentRound?.answers]);
+  const ratings = useMemo(() => currentRound?.ratings ?? [], [currentRound?.ratings]);
   const reviewAssignments = useMemo(
     () => currentRound?.reviewAssignments ?? [],
     [currentRound?.reviewAssignments],
@@ -258,11 +265,68 @@ export function GameFlowView({
     () => (selfId ? roundScores.find((score) => score.playerId === selfId) ?? null : null),
     [roundScores, selfId],
   );
+  const [previewPlayerId, setPreviewPlayerId] = useState<string | null>(null);
   const scoreboardSource = state?.scoreboard;
   const scoreboard = useMemo(() => scoreboardSource ?? [], [scoreboardSource]);
+  const previewPlayer = useMemo(() => {
+    if (!previewPlayerId) {
+      return null;
+    }
+    return players.find((player) => player.id === previewPlayerId) ?? null;
+  }, [players, previewPlayerId]);
+  const previewAssignment = useMemo(() => {
+    if (!previewPlayerId) {
+      return null;
+    }
+    const assignment = assignments.find((item) => item.playerId === previewPlayerId);
+    return assignment?.card ?? null;
+  }, [assignments, previewPlayerId]);
+  const localizedPreviewCard = useMemo(
+    () => localizeCard(previewAssignment, currentLanguage),
+    [currentLanguage, previewAssignment],
+  );
+  const previewAnswer = useMemo(() => {
+    if (!previewPlayerId) {
+      return null;
+    }
+    return answers.find((answer) => answer.playerId === previewPlayerId) ?? null;
+  }, [answers, previewPlayerId]);
+  const previewScore = useMemo(() => {
+    if (!previewPlayerId) {
+      return null;
+    }
+    return scoreboard.find((entry) => entry.playerId === previewPlayerId) ?? null;
+  }, [previewPlayerId, scoreboard]);
+  const handleScoreboardPlayerSelect = useCallback(
+    (playerId: string) => {
+      if (!isSpectator) {
+        return;
+      }
+      setPreviewPlayerId(playerId);
+    },
+    [isSpectator],
+  );
+  const handleClosePreview = useCallback(() => {
+    setPreviewPlayerId(null);
+  }, []);
   const finalResults = state?.finalResults ?? null;
   const totalRounds = state?.config.totalRounds ?? room.roundLimit ?? 0;
-  const currentLanguage = i18n.language ?? 'ru';
+  const spectatorReadOnlyHint = useMemo(
+    () => (isSpectator ? t('gameFlow.spectator.readOnly') : null),
+    [isSpectator, t],
+  );
+  const spectatorPreviewLabels = useMemo(
+    () => ({
+      title: t('gameFlow.spectator.previewTitle'),
+      cardHeading: t('gameFlow.spectator.previewCardHeading'),
+      answerHeading: t('gameFlow.spectator.previewAnswerHeading'),
+      noCard: t('gameFlow.spectator.previewNoCard'),
+      noAnswer: t('gameFlow.spectator.previewNoAnswer'),
+      close: t('gameFlow.spectator.previewClose'),
+    }),
+    [t],
+  );
+  const spectatorPreviewTitleId = 'spectator-preview-title';
 
   const answersSubmitted = answers.length;
   const totalAssignments = assignments.length;
@@ -375,6 +439,35 @@ export function GameFlowView({
   useEffect(() => {
     setAnswerDraft(existingAnswer?.text ?? '');
   }, [existingAnswer?.text]);
+
+  useEffect(() => {
+    if (!previewPlayerId) {
+      return;
+    }
+    if (!isSpectator) {
+      setPreviewPlayerId(null);
+      return;
+    }
+    const hasEntry = scoreboard.some((entry) => entry.playerId === previewPlayerId);
+    if (!hasEntry) {
+      setPreviewPlayerId(null);
+    }
+  }, [isSpectator, previewPlayerId, scoreboard]);
+
+  useEffect(() => {
+    if (!previewPlayerId) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setPreviewPlayerId(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [previewPlayerId]);
 
   useEffect(() => {
     const assignmentChanged = reviewAssignmentId !== assignmentIdRef.current;
@@ -826,6 +919,7 @@ export function GameFlowView({
   const trimmedAnswerDraft = useMemo(() => answerDraft.trim(), [answerDraft]);
 
   const answerSubmitDisabled =
+    isSpectator ||
     answerStatus.isPending ||
     !selfAssignment ||
     trimmedAnswerDraft.length < 5 ||
@@ -858,11 +952,11 @@ export function GameFlowView({
   );
 
   const handleAnswerSubmit = useCallback(() => {
-    if (trimmedAnswerDraft.length < 5) {
+    if (isSpectator || trimmedAnswerDraft.length < 5) {
       return;
     }
     void onSubmitAnswer(trimmedAnswerDraft);
-  }, [onSubmitAnswer, trimmedAnswerDraft]);
+  }, [isSpectator, onSubmitAnswer, trimmedAnswerDraft]);
 
   const reviewProgressLabel = useMemo(
     () =>
@@ -913,7 +1007,7 @@ export function GameFlowView({
   );
 
   const handleSubmitRating = useCallback(() => {
-    if (!reviewAssignment) {
+    if (!reviewAssignment || isSpectator) {
       return;
     }
     void onSubmitRating({
@@ -922,7 +1016,7 @@ export function GameFlowView({
       justice: justiceValue,
       responsibility: responsibilityValue,
     });
-  }, [honestyValue, justiceValue, onSubmitRating, responsibilityValue, reviewAssignment]);
+  }, [honestyValue, isSpectator, justiceValue, onSubmitRating, responsibilityValue, reviewAssignment]);
 
   const resultsDescription = useMemo(() => t('gameFlow.resultsDescription'), [t]);
   const resultsEmptyLabel = useMemo(() => t('gameFlow.noRoundScores'), [t]);
@@ -963,6 +1057,8 @@ export function GameFlowView({
       submitDisabled: answerSubmitDisabled,
       existingAnswer,
       placeholder: answerPlaceholder,
+      readOnly: isSpectator,
+      readOnlyHint: spectatorReadOnlyHint,
       showGuidance: isHost,
       t: translate,
     }),
@@ -979,7 +1075,9 @@ export function GameFlowView({
       handleAnswerDraftChange,
       handleAnswerSubmit,
       isHost,
+      isSpectator,
       progressCard,
+      spectatorReadOnlyHint,
       totalAssignments,
       translate,
     ],
@@ -1009,6 +1107,8 @@ export function GameFlowView({
       hasAssignment: reviewHasAssignment,
       pendingAssignmentLabel: reviewPendingLabel,
       noAssignmentLabel: reviewNoAssignmentLabel,
+      readOnly: isSpectator,
+      readOnlyHint: spectatorReadOnlyHint,
       t: translate,
     }),
     [
@@ -1034,6 +1134,8 @@ export function GameFlowView({
       reviewNoAssignmentLabel,
       reviewPendingLabel,
       reviewProgressLabel,
+      isSpectator,
+      spectatorReadOnlyHint,
       translate,
     ],
   );
@@ -1223,9 +1325,127 @@ export function GameFlowView({
         scoreboard={scoreboard}
         title={t('gameFlow.scoreboardTitle')}
         labels={scoreboardLabels}
+        onSelectPlayer={isSpectator ? handleScoreboardPlayerSelect : undefined}
+        selectedPlayerId={isSpectator ? previewPlayerId : null}
       />
     );
-  }, [scoreboard, scoreboardLabels, t]);
+  }, [handleScoreboardPlayerSelect, isSpectator, previewPlayerId, scoreboard, scoreboardLabels, t]);
+
+  const spectatorPreview = isSpectator && previewPlayerId
+    ? (
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/80 px-4 py-8"
+          onClick={handleClosePreview}
+          role="presentation"
+        >
+          <div
+            className="w-full max-w-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <Card
+              className="border border-slate-700/60 bg-slate-900/90 text-slate-100 shadow-2xl"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby={spectatorPreviewTitleId}
+            >
+              <div className="flex flex-col gap-5 p-6">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="space-y-1">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                      {spectatorPreviewLabels.title}
+                    </p>
+                    <h3
+                      id={spectatorPreviewTitleId}
+                      className="text-lg font-semibold text-slate-100"
+                    >
+                      {previewPlayer?.displayName ?? previewPlayer?.nickname ?? previewScore?.displayName ?? previewPlayerId}
+                    </h3>
+                    {previewScore ? (
+                      <div className="text-sm text-slate-300">
+                        {t('gameFlow.columns.points')}: {formatScoreValue(previewScore.totalPoints)}
+                      </div>
+                    ) : null}
+                  </div>
+                  <Button
+                    variant="ghost"
+                    onClick={handleClosePreview}
+                    className="h-9 px-3 text-sm text-slate-300 hover:text-slate-100"
+                  >
+                    {spectatorPreviewLabels.close}
+                  </Button>
+                </div>
+
+                {previewScore ? (
+                  <div className="grid gap-3 text-xs text-slate-200 sm:grid-cols-3">
+                    <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-200">
+                        {t('gameFlow.columns.honesty')}
+                      </span>
+                      <span className="mt-1 block text-sm font-semibold text-emerald-100">
+                        {formatScoreValue(previewScore.honestyTotal)}
+                      </span>
+                    </div>
+                    <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 p-3">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-sky-200">
+                        {t('gameFlow.columns.justice')}
+                      </span>
+                      <span className="mt-1 block text-sm font-semibold text-sky-100">
+                        {formatScoreValue(previewScore.justiceTotal)}
+                      </span>
+                    </div>
+                    <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-amber-200">
+                        {t('gameFlow.columns.responsibility')}
+                      </span>
+                      <span className="mt-1 block text-sm font-semibold text-amber-100">
+                        {formatScoreValue(previewScore.responsibilityTotal)}
+                      </span>
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                    {spectatorPreviewLabels.cardHeading}
+                  </p>
+                  {localizedPreviewCard ? (
+                    <div className="space-y-2 rounded-lg border border-slate-800/70 bg-slate-950/70 p-4">
+                      <h4 className="text-base font-semibold text-slate-100">
+                        {localizedPreviewCard.title}
+                      </h4>
+                      {localizedPreviewCard.description ? (
+                        <p className="whitespace-pre-wrap text-sm text-slate-200">
+                          {localizedPreviewCard.description}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-slate-400">
+                      {spectatorPreviewLabels.noCard}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                    {spectatorPreviewLabels.answerHeading}
+                  </p>
+                  {previewAnswer?.text?.trim() ? (
+                    <p className="whitespace-pre-wrap rounded-lg border border-slate-800/70 bg-slate-950/70 p-4 text-sm text-slate-100">
+                      {previewAnswer.text}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-slate-400">
+                      {spectatorPreviewLabels.noAnswer}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </Card>
+          </div>
+        </div>
+      )
+    : null;
 
   const timelineContent = (
     <div className="space-y-4">
@@ -1296,97 +1516,105 @@ export function GameFlowView({
 
   if (canRenderRoomExperience) {
     return (
-      <RoomExperience
-        room={room}
-        state={state}
-        phase={phase}
-        deadline={deadline}
-        remainingSeconds={remainingSeconds}
-        players={players}
-        self={self}
-        actions={topBarActions}
-        stage={stageContent}
-        mainExtras={scoreboardNode}
-        timeline={timelineContent}
-        alerts={alerts}
-      />
+      <>
+        <RoomExperience
+          room={room}
+          state={state}
+          phase={phase}
+          deadline={deadline}
+          remainingSeconds={remainingSeconds}
+          players={players}
+          self={self}
+          actions={topBarActions}
+          stage={stageContent}
+          mainExtras={scoreboardNode}
+          timeline={timelineContent}
+          alerts={alerts}
+        />
+        {spectatorPreview}
+      </>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-        <div>
-          <h2 className="text-xl font-semibold text-slate-100">
-            {room.name ?? t('gameFlow.title')} В· {room.code ?? room.id}
-          </h2>
-          <p className="text-sm text-slate-400">
-            {t('gameFlow.phaseLabel', { phase: t(`gameFlow.phase.${phase}`) })}
-          </p>
-        </div>
-        <div className="flex flex-col items-stretch gap-3 md:items-end">
-          <div
-            className={`min-w-[160px] rounded-md border px-4 py-3 text-right text-xs shadow-sm ${timerState.container}`}
-          >
-            <p className="text-[11px] uppercase tracking-wide text-slate-400">
-              {t('gameFlow.deadlineLabel')}
-            </p>
-            <p className={`text-lg font-semibold ${timerState.value}`}>
-              {timerState.label}
+    <>
+      <div className="space-y-6">
+        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+          <div>
+            <h2 className="text-xl font-semibold text-slate-100">
+              {room.name ?? t('gameFlow.title')}
+              {' · '}
+              {room.code ?? room.id}
+            </h2>
+            <p className="text-sm text-slate-400">
+              {t('gameFlow.phaseLabel', { phase: t(`gameFlow.phase.${phase}`) })}
             </p>
           </div>
-          {topBarActions}
-        </div>
-      </div>
-
-      <div className="rounded-md border border-slate-800/70 bg-slate-950/60 p-3">
-        <p className="mb-2 text-xs uppercase tracking-wide text-slate-500">
-          {t('gameFlow.sequenceTitle')}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {steps.map((step, index) => {
-            const isActive = index === stepIndex;
-            const isComplete = stepIndex > index;
-            const baseClasses =
-              'flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium';
-            let stateClasses = 'border border-slate-800 text-slate-400 bg-slate-900/60';
-            if (isComplete) {
-              stateClasses =
-                'border border-emerald-500/40 bg-emerald-500/10 text-emerald-200';
-            } else if (isActive) {
-              stateClasses = 'border border-sky-500/40 bg-sky-500/10 text-sky-200';
-            }
-            return (
-              <span key={step.key} className={`${baseClasses} ${stateClasses}`}>
-                <span className="h-2 w-2 rounded-full bg-current" />
-                {step.label}
-              </span>
-            );
-          })}
-        </div>
-      </div>
-
-      {alerts}
-
-      {loading && !state ? (
-        <Card className="border border-slate-700/60 bg-slate-900/60 text-slate-300">
-          <p>{t('gameFlow.loadingState')}</p>
-        </Card>
-      ) : null}
-
-      <div className={`grid gap-4 ${gridColumnsClass}`}>
-        <div className={primaryColumnClass}>
-          {scoreboardNode ? (
-            <div className="space-y-4">
-              {scoreboardNode}
-              {stageContent}
+          <div className="flex flex-col items-stretch gap-3 md:items-end">
+            <div
+              className={`min-w-[160px] rounded-md border px-4 py-3 text-right text-xs shadow-sm ${timerState.container}`}
+            >
+              <p className="text-[11px] uppercase tracking-wide text-slate-400">
+                {t('gameFlow.deadlineLabel')}
+              </p>
+              <p className={`text-lg font-semibold ${timerState.value}`}>
+                {timerState.label}
+              </p>
             </div>
-          ) : (
-            stageContent
-          )}
+            {topBarActions}
+          </div>
         </div>
-        <div className="space-y-4">{timelineContent}</div>
+
+        <div className="rounded-md border border-slate-800/70 bg-slate-950/60 p-3">
+          <p className="mb-2 text-xs uppercase tracking-wide text-slate-500">
+            {t('gameFlow.sequenceTitle')}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {steps.map((step, index) => {
+              const isActive = index === stepIndex;
+              const isComplete = stepIndex > index;
+              const baseClasses =
+                'flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium';
+              let stateClasses = 'border border-slate-800 text-slate-400 bg-slate-900/60';
+              if (isComplete) {
+                stateClasses =
+                  'border border-emerald-500/40 bg-emerald-500/10 text-emerald-200';
+              } else if (isActive) {
+                stateClasses = 'border border-sky-500/40 bg-sky-500/10 text-sky-200';
+              }
+              return (
+                <span key={step.key} className={`${baseClasses} ${stateClasses}`}>
+                  <span className="h-2 w-2 rounded-full bg-current" />
+                  {step.label}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+
+        {alerts}
+
+        {loading && !state ? (
+          <Card className="border border-slate-700/60 bg-slate-900/60 text-slate-300">
+            <p>{t('gameFlow.loadingState')}</p>
+          </Card>
+        ) : null}
+
+        <div className={`grid gap-4 ${gridColumnsClass}`}>
+          <div className={primaryColumnClass}>
+            {scoreboardNode ? (
+              <div className="space-y-4">
+                {scoreboardNode}
+                {stageContent}
+              </div>
+            ) : (
+              stageContent
+            )}
+          </div>
+          <div className="space-y-4">{timelineContent}</div>
+        </div>
       </div>
-    </div>
+      {spectatorPreview}
+    </>
   );
 }

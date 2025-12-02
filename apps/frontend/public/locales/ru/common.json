@@ -977,10 +977,14 @@
     "mobileNav": {
       "players": "Игроки",
       "timeline": "История",
-      "info": "Инфо"
+      "info": "Инфо",
+      "closeDrawer": "Закрыть",
+      "openPlayersDrawer": "Показать игроков",
+      "openTimelineDrawer": "Показать историю"
     },
     "mobileInfo": {
-      "statusTitle": "Текущее состояние"
+      "statusTitle": "Текущее состояние",
+      "swipeHint": "Смахните для закрытия"
     },
     "cleanupAlert": {
       "title": "Комната скоро будет очищена",

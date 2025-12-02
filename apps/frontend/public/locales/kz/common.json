@@ -479,10 +479,14 @@
     "mobileNav": {
       "players": "Ойыншылар",
       "timeline": "Тарих",
-      "info": "Ақпарат"
+      "info": "Ақпарат",
+      "closeDrawer": "Жабу",
+      "openPlayersDrawer": "Ойыншыларды көрсету",
+      "openTimelineDrawer": "Тарихты көрсету"
     },
     "mobileInfo": {
-      "statusTitle": "Ағымдағы күй"
+      "statusTitle": "Ағымдағы күй",
+      "swipeHint": "Жабу үшін сырғытыңыз"
     },
     "cleanupAlert": {
       "title": "Бөлме жақында өшіріледі",

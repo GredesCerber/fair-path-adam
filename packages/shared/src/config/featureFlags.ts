@@ -18,7 +18,7 @@ export const featureFlags: FeatureFlag[] = [
   {
     key: 'ui.roomUiV2',
     description: 'Enables the redesigned room layout and player experience.',
-    enabled: false,
+    enabled: true,
   },
 ];
 

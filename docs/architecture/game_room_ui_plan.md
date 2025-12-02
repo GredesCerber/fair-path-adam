@@ -161,10 +161,19 @@
 **Implemented components:**
 - `FinalTitles.tsx` — title cards with trophies, final scoreboard, restart/lobby CTAs
 
-### Phase F – Responsive & QA (IN PROGRESS)
+### Phase F – Responsive & QA ✅ COMPLETED
 
-- Optimise layout for tablet/mobile (collapse side rails, move chat to drawer).
-- Run regression tests, visual snapshots, localisation pass.
+- Optimise layout for tablet/mobile (collapse side rails, move chat to drawer). ✅
+- Run regression tests, visual snapshots, localisation pass. ✅
+
+**Implemented components:**
+- `RoomMobileNav.tsx` — bottom navigation bar for mobile with players/timeline/info tabs
+- `RoomMobileSheet.tsx` — drawer/sheet overlay for mobile sidebars
+- `useIsMobile()` hook — responsive detection at 768px breakpoint
+- Mobile-specific padding and bottom nav offset in `RoomLayout`
+- Sticky timer/CTA preserved on mobile via `RoomExperience` top bar
+- Left/right rails transform to drawer panels on mobile screens
+- ROOM_UI_V2 flag enabled by default
 
 ### Phase G – Appeals & Post-game polish (optional, backlog)
 

@@ -1,10 +1,36 @@
-## Next Steps — обновлено 01.12.2025
+## Next Steps — обновлено 02.12.2025
 
 Этот укороченный трекер отражает текущий курс: финальная идея игры ещё не определена, поэтому сосредотачиваемся на прояснении продукта и улучшении интерфейса.
 
-### Актуализация статуса — 01.12.2025 (Game Room UI v2)
+### Актуализация статуса — 02.12.2025 (Phase F Complete: Responsive & Integration)
 
 - Что сделано:
+  - **Phase F – Responsive & QA завершена**:
+    - ≤768px адаптация: левый и правый рейлы превращаются в выдвижные панели (drawer/sheet) через `RoomMobileSheet`
+    - `RoomMobileNav` — нижняя навигация для мобильных с вкладками игроков/истории/инфо
+    - `useIsMobile()` hook — адаптивное определение на 768px breakpoint
+    - Sticky таймер и CTA сохраняются на мобильных через TopBar в `RoomExperience`
+    - Основной контент стекается без горизонтального скролла
+  - **Интеграция в GameFlowView**:
+    - `ROOM_UI_V2` включён по умолчанию (`packages/shared/src/config/featureFlags.ts`)
+    - Данные прокидываются из `useGameFlow`/`useRoomState` через props
+    - Старый UI остаётся как fallback при отсутствии данных
+  - **Локализация обновлена**:
+    - Добавлены мобильные ключи `roomUiV2.mobileNav.{closeDrawer,openPlayersDrawer,openTimelineDrawer}` в ru/kz
+    - Добавлен `roomUiV2.mobileInfo.swipeHint` для UX подсказки
+
+- Проверки:
+  - `pnpm --filter frontend lint` ✅
+  - `pnpm --filter frontend build` ✅
+  - Ручной прогон `pnpm dev:frontend` — не запускался (рекомендуется визуальная проверка на экранах ≥1440px и ≤768px)
+
+- TODO (Phase G – Appeals polish):
+  - [ ] Implement appeal persistence once backend API lands
+  - [ ] Enhance final titles with dynamic assets and shareable summary export
+
+### Актуализация статуса — 01.12.2025 (Game Room UI v2)
+
+- Что сделано в Phase A-E (01.12.2025):
   - **Phase A – Layout Skeleton реализован**:
     - `StageCanvas.tsx` — контейнер для сменных панелей этапов с sticky header/footer
     - `StageHeader` — заголовок этапа с прогрессом и таймером
@@ -23,11 +49,6 @@
   - **Локализация обновлена**:
     - Добавлены ключи `roomUiV2.{stageCanvas,answerPanel,evaluationPanel,progressMeter,resultsTable,finalTitles,rightRail}.*` в ru/kz
   - Все компоненты экспортированы через `apps/frontend/components/room-v2/index.ts`
-
-- TODO (Phase F – Responsive pass):
-  - [ ] Адаптив ≤768px: left/right rails в drawers
-  - [ ] Sticky таймер/CTA на мобильных
-  - [ ] Интеграция компонентов в GameFlowView через useStageController
 
 ### Предыдущие обновления — 01.12.2025 (mobile + desktop UI апелляции)
 

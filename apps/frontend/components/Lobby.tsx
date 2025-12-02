@@ -11,7 +11,7 @@ import {
   QuestionMarkCircleIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
-import { Card } from '@fairpath/ui';
+import { Card, Modal } from '@fairpath/ui';
 import { QRCodeSVG } from 'qrcode.react';
 
 export interface LobbyProps {
@@ -137,6 +137,23 @@ export const Lobby = ({
       setCopyStatus('idle');
     }
   }, [shareUrl]);
+
+  const handleCloseQr = useCallback(() => {
+    setShowQr(false);
+  }, []);
+
+  useEffect(() => {
+    if (!showQr) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        handleCloseQr();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showQr, handleCloseQr]);
 
   const handleCopyShareUrl = useCallback(async () => {
     if (!shareUrl) return;
@@ -537,21 +554,6 @@ export const Lobby = ({
                   {t('lobby.share.privateNotice')}
                 </p>
               ) : null}
-              {showQr && shareUrl ? (
-                <div className="flex justify-center pt-2">
-                  <div className="rounded-lg border border-slate-800/60 bg-slate-950/80 p-4">
-                    <QRCodeSVG
-                      value={shareUrl}
-                      size={160}
-                      bgColor="transparent"
-                      fgColor="#f8fafc"
-                    />
-                    <p className="mt-2 text-center text-[11px] text-slate-500">
-                      {t('lobby.share.qrHelp')}
-                    </p>
-                  </div>
-                </div>
-              ) : null}
               <div className="flex items-center gap-2 pt-2 text-xs text-slate-400">
                 <QuestionMarkCircleIcon className="h-5 w-5" aria-hidden="true" />
                 <span>{t('lobby.quickActions.walkthrough')}</span>
@@ -560,6 +562,54 @@ export const Lobby = ({
           </Card>
         </div>
       </div>
+      {showQr && shareUrl ? (
+        <Modal open>
+          <div
+            className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/80 px-4 py-6"
+            onClick={handleCloseQr}
+          >
+            <div
+              className="relative w-full max-w-sm rounded-xl border border-white/10 bg-slate-900/95 p-6 text-slate-100 shadow-2xl"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <header className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-slate-500">
+                    {t('lobby.share.title')}
+                  </p>
+                  <h2 id="lobby-share-qr-title" className="text-lg font-semibold text-slate-50">
+                    {t('lobby.share.modalTitle')}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCloseQr}
+                  className="rounded-md bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+                  aria-label={t('rooms.actions.close')}
+                >
+                  {t('rooms.actions.close')}
+                </button>
+              </header>
+              <div className="mt-6 flex flex-col items-center gap-4">
+                <div className="rounded-xl border border-slate-800/60 bg-slate-950/80 p-5">
+                  <QRCodeSVG
+                    value={shareUrl}
+                    size={200}
+                    bgColor="transparent"
+                    fgColor="#f8fafc"
+                  />
+                </div>
+                <p className="text-center text-xs text-slate-400">
+                  {t('lobby.share.qrHelp')}
+                </p>
+                <span className="break-all rounded bg-slate-800/70 px-2 py-1 text-[11px] text-slate-300">
+                  {shareUrl}
+                </span>
+              </div>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
     </div>
   );
 };

@@ -4,7 +4,6 @@
 
 ### Актуализация статуса — 02.12.2025 (Phase F Complete: Responsive & Integration)
 
-- Что сделано:
   - **Phase F – Responsive & QA завершена**:
     - ≤768px адаптация: левый и правый рейлы превращаются в выдвижные панели (drawer/sheet) через `RoomMobileSheet`
     - `RoomMobileNav` — нижняя навигация для мобильных с вкладками игроков/истории/инфо
@@ -18,15 +17,27 @@
   - **Локализация обновлена**:
     - Добавлены мобильные ключи `roomUiV2.mobileNav.{closeDrawer,openPlayersDrawer,openTimelineDrawer}` в ru/kz
     - Добавлен `roomUiV2.mobileInfo.swipeHint` для UX подсказки
+  - **Gameplay focus tweaks**:
+    - Пре-раунд, основные игровые и апелляционные стадии показывают только фазу и карточку/ответ (скрыт скорборд и боковые панели до завершения раунда)
+    - Форма апелляции больше не требует выбора тона — остаётся только текстовое поле причины
+    - Ответ можно отправить нажатием Enter (Shift+Enter добавляет перенос строки)
+    - Готово: убраны метки тона в `AppealStage`, обновлены локализации ру/кз (02.12, GitHub Copilot)
 
-- Проверки:
   - `pnpm --filter frontend lint` ✅
   - `pnpm --filter frontend build` ✅
   - Ручной прогон `pnpm dev:frontend` — не запускался (рекомендуется визуальная проверка на экранах ≥1440px и ≤768px)
+  - [WIP] Унификация визуального стиля Room UI V2 за пределами апелляций: аудит ключевых компонентов (`GameFlowView`, `RoomExperience`, `components/room-v2/*`), выравнивание палитр/шрифтов на примере `AppealStage`; StageCanvas и ResultsTable перенесены на общие токены поверхностей/хрома, лобби очищено от карточки `RoomOverview` в пользу компактного стека `Lobby + Timeline`, карточка апелляции теперь раскрывается полностью с ответом блоком ниже (02.12, GitHub Copilot)
+    - 03.12: Добавлены акцентные палитры для стадий (`components/game-flow/theme.ts`), обновлён `StageProgressBar` и ключевые панели фаз (`AnswerStage`, `ReviewStage`, `ResultsStage`) — полосы прогресса, карточки, бейджи добродетелей и слайдеры оценок теперь используют единый «appeal-style» визуал; добродетели в ответах/оценке окрашены через те же `VIRTUE_COLORS`, что и апелляция (GitHub Copilot)
+    - 03.12: Исправлены «убегающие» ползунки после отправки оценки — вместо нормализации до 0–1 клиент `game/[roomId]` теперь отправляет фактические значения карточки, UI сохраняет заданные уровни добродетелей (GitHub Copilot)
+    - 03.12: Устранено предупреждение React про ключи — основная колонка `RoomExperience` теперь рендерит секции с уникальными ключами (GitHub Copilot)
+    - 03.12: Экраны итогов обновлены — таблица убрала колонку «Карточка», скролл убран на десктопе, блок «Ваш ответ» показывает набранные очки по добродетелям и суммарно (GitHub Copilot)
+    - 03.12: Таблица итогов отмечает поданные апелляции (кнопка состояния для игроков, CTA остаётся только у хоста), подписи оценок локализованы (GitHub Copilot)
+    - 03.12: Хост запускает обсуждение апелляций вручную; блок «Ваш ответ» использует fallback локализаций без ключей (GitHub Copilot)
+    - [DONE] Устранено удвоение очков при повторной отправке оценки — scoreboard теперь переcчитывает раунды с дедупликацией записей (03.12, GitHub Copilot)
 
-- TODO (Phase G – Appeals polish):
   - [ ] Implement appeal persistence once backend API lands
   - [ ] Enhance final titles with dynamic assets and shareable summary export
+  - [ ] Simplify pre-round lobby layout (focus phase panel, hide participant rail until round start, reposition scoreboard under stage)
 
 ### Актуализация статуса — 01.12.2025 (Game Room UI v2)
 

@@ -1,6 +1,9 @@
 import { useState, useCallback, useMemo } from 'react';
+import clsx from 'clsx';
 import { Card } from '@fairpath/ui';
 import type { PlayerState } from '@fairpath/shared';
+
+import { roomMutedText, roomSubtleText, roomSurfaces } from './styles';
 
 export interface ResultScore {
   playerId: string;
@@ -182,7 +185,7 @@ export function ResultsTable({
           </span>
         );
       default:
-        return <span className="text-xs text-slate-500">{noneStatus}</span>;
+        return <span className={clsx('text-xs', roomSubtleText)}>{noneStatus}</span>;
     }
   };
 
@@ -193,7 +196,7 @@ export function ResultsTable({
           ? sortDirection === 'desc'
             ? 'rotate-180 text-emerald-400'
             : 'text-emerald-400'
-          : 'text-slate-500'
+          : roomSubtleText
       }`}
       fill="none"
       viewBox="0 0 24 24"
@@ -205,23 +208,23 @@ export function ResultsTable({
 
   if (scores.length === 0) {
     return (
-      <Card className="border border-slate-800/60 bg-slate-900/70">
-        <div className="p-6 text-center">
-          <svg className="w-10 h-10 mx-auto text-slate-700 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <Card className={clsx(roomSurfaces.primary, 'text-center')}>
+        <div className="space-y-3 p-6">
+          <svg className="mx-auto h-10 w-10 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
           </svg>
-          <p className="text-sm text-slate-500">{emptyLabel}</p>
+          <p className={clsx('text-sm', roomSubtleText)}>{emptyLabel}</p>
         </div>
       </Card>
     );
   }
 
   return (
-    <Card className="border border-slate-800/60 bg-slate-900/70 overflow-hidden">
+    <Card className={clsx(roomSurfaces.primary, 'overflow-hidden')}>
       {/* Header */}
-      <div className="px-4 py-3 border-b border-slate-800/60 bg-slate-900/50">
+      <div className="border-b border-slate-800/60 bg-slate-950/60 px-6 py-4">
         <div className="flex items-center gap-2">
-          <svg className="w-5 h-5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="h-5 w-5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
           </svg>
           <span className="text-sm font-semibold text-slate-200">
@@ -233,13 +236,13 @@ export function ResultsTable({
       {/* Table */}
       <div className="overflow-x-auto">
         <table className="min-w-full text-sm">
-          <thead className="text-xs uppercase text-slate-500 bg-slate-900/50">
+          <thead className={clsx('bg-slate-950/50 text-xs uppercase', roomSubtleText)}>
             <tr>
               <th className="px-4 py-2.5 text-left">
                 <button
                   type="button"
                   onClick={() => handleSort('player')}
-                  className="flex items-center gap-1.5 hover:text-slate-300 transition-colors"
+                  className="flex items-center gap-1.5 transition-colors hover:text-slate-200"
                 >
                   <span>{playerLabel}</span>
                   <SortIcon field="player" />
@@ -250,7 +253,7 @@ export function ResultsTable({
                 <button
                   type="button"
                   onClick={() => handleSort('honesty')}
-                  className="flex items-center gap-1.5 ml-auto hover:text-slate-300 transition-colors"
+                  className="ml-auto flex items-center gap-1.5 transition-colors hover:text-slate-200"
                 >
                   <span>{honestyLabel}</span>
                   <SortIcon field="honesty" />
@@ -260,7 +263,7 @@ export function ResultsTable({
                 <button
                   type="button"
                   onClick={() => handleSort('justice')}
-                  className="flex items-center gap-1.5 ml-auto hover:text-slate-300 transition-colors"
+                  className="ml-auto flex items-center gap-1.5 transition-colors hover:text-slate-200"
                 >
                   <span>{justiceLabel}</span>
                   <SortIcon field="justice" />
@@ -270,7 +273,7 @@ export function ResultsTable({
                 <button
                   type="button"
                   onClick={() => handleSort('responsibility')}
-                  className="flex items-center gap-1.5 ml-auto hover:text-slate-300 transition-colors"
+                  className="ml-auto flex items-center gap-1.5 transition-colors hover:text-slate-200"
                 >
                   <span>{responsibilityLabel}</span>
                   <SortIcon field="responsibility" />
@@ -280,7 +283,7 @@ export function ResultsTable({
                 <button
                   type="button"
                   onClick={() => handleSort('total')}
-                  className="flex items-center gap-1.5 ml-auto hover:text-slate-300 transition-colors"
+                  className="ml-auto flex items-center gap-1.5 transition-colors hover:text-slate-200"
                 >
                   <span>{totalLabel}</span>
                   <SortIcon field="total" />
@@ -301,12 +304,12 @@ export function ResultsTable({
                   className={`transition-colors ${
                     isSelf
                       ? 'bg-emerald-500/5 hover:bg-emerald-500/10'
-                      : 'hover:bg-slate-800/30'
+                      : 'hover:bg-slate-900/40'
                   }`}
                 >
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-slate-500 w-4">{index + 1}.</span>
+                      <span className={clsx('w-4 text-xs', roomSubtleText)}>{index + 1}.</span>
                       <span className={`font-medium ${isSelf ? 'text-emerald-300' : 'text-slate-100'}`}>
                         {playerName}
                       </span>
@@ -317,8 +320,8 @@ export function ResultsTable({
                       )}
                     </div>
                   </td>
-                  <td className="px-4 py-3 hidden md:table-cell">
-                    <span className="text-xs text-slate-400 line-clamp-1">
+                  <td className="hidden px-4 py-3 md:table-cell">
+                    <span className={clsx('line-clamp-1 text-xs', roomMutedText)}>
                       {score.cardTitle ?? '—'}
                     </span>
                   </td>

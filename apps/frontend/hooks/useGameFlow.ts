@@ -75,6 +75,24 @@ function resolveDeadline(round: GameRoundSnapshot | null | undefined, phase: Gam
   return null;
 }
 
+function normalizePhase(
+  phase: GameFlowPhase,
+  round: GameRoundSnapshot | null | undefined,
+): GameFlowPhase {
+  const appealStage = round?.activeAppeal?.stage ?? null;
+  const appealActive = appealStage === 'DISCUSSION' || appealStage === 'VOTING';
+
+  if (appealActive) {
+    return 'appealPhase';
+  }
+
+  if (!appealStage || appealStage === 'PENDING' || appealStage === 'RESOLVED') {
+    return phase === 'appealPhase' ? 'resultsPhase' : phase;
+  }
+
+  return phase;
+}
+
 export function useGameFlow(roomId?: string | null) {
   const [state, setState] = useState<GameFlowState | null>(null);
   const [deadline, setDeadline] = useState<string | null>(null);
@@ -113,8 +131,10 @@ export function useGameFlow(roomId?: string | null) {
           updatedAt: new Date().toISOString(),
         };
         const next = producer(base);
+        const normalizedPhase = normalizePhase(next.phase, next.currentRound);
         return {
           ...next,
+          phase: normalizedPhase,
           roomId: next.roomId ?? room,
           updatedAt: new Date().toISOString(),
         };
@@ -154,7 +174,15 @@ export function useGameFlow(roomId?: string | null) {
       if (payload.roomId !== roomRef.current) {
         return;
       }
-      const nextState = payload.state;
+      const receivedState = payload.state;
+      const normalizedPhase = normalizePhase(
+        receivedState.phase,
+        receivedState.currentRound,
+      );
+      const nextState =
+        normalizedPhase === receivedState.phase
+          ? receivedState
+          : { ...receivedState, phase: normalizedPhase };
       roundsRef.current.clear();
       payload.state.completedRounds.forEach((round) =>
         roundsRef.current.set(round.roundNumber, round),
@@ -328,11 +356,14 @@ export function useGameFlow(roomId?: string | null) {
           round.roundNumber === roundNumber ? applyReducer(round) : round,
         );
 
-        const hasActiveAppeal = Boolean(currentRound?.activeAppeal);
+        const activeAppealStage = currentRound?.activeAppeal?.stage ?? null;
+        const shouldEnterAppealPhase =
+          activeAppealStage === 'DISCUSSION' || activeAppealStage === 'VOTING';
+
         let nextPhase = draft.phase;
-        if (hasActiveAppeal && draft.phase !== 'finalPhase') {
+        if (shouldEnterAppealPhase && draft.phase !== 'finalPhase') {
           nextPhase = 'appealPhase';
-        } else if (!hasActiveAppeal && draft.phase === 'appealPhase') {
+        } else if (!shouldEnterAppealPhase && draft.phase === 'appealPhase') {
           nextPhase = 'resultsPhase';
         }
 
@@ -684,10 +715,18 @@ export function useGameFlow(roomId?: string | null) {
         if (ack && ack.ok) {
           const payload = ack.data;
           if (payload.roomId === roomRef.current) {
-            stateRef.current = payload.state;
-            setState(payload.state);
+            const normalizedPhase = normalizePhase(
+              payload.state.phase,
+              payload.state.currentRound,
+            );
+            const nextState =
+              normalizedPhase === payload.state.phase
+                ? payload.state
+                : { ...payload.state, phase: normalizedPhase };
+            stateRef.current = nextState;
+            setState(nextState);
             setDeadline(
-              resolveDeadline(payload.state.currentRound, payload.state.phase),
+              resolveDeadline(nextState.currentRound, nextState.phase),
             );
           }
         } else if (ack?.error) {

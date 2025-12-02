@@ -1,17 +1,13 @@
 import type { ComponentPropsWithoutRef } from 'react';
+import clsx from 'clsx';
 
-const stageAccentClass = {
-  answer: 'bg-sky-400',
-  review: 'bg-amber-400',
-  results: 'bg-emerald-400',
-  appeal: 'bg-pink-400',
-} as const;
+import { getStageAccent, type StageAccentKey } from './theme';
 
 export type StageProgressBarProps = {
   label: string;
   completed: number;
   total: number;
-  accent?: keyof typeof stageAccentClass;
+  accent?: StageAccentKey;
 } & Omit<ComponentPropsWithoutRef<'div'>, 'children'>;
 
 export function StageProgressBar({
@@ -26,19 +22,26 @@ export function StageProgressBar({
   const safeCompleted = Number.isFinite(completed) && completed > 0 ? completed : 0;
   const ratio = safeTotal > 0 ? Math.min(1, safeCompleted / safeTotal) : 0;
   const width = `${Math.max(0, Math.min(100, Math.round(ratio * 100)))}%`;
-  const progressClass = stageAccentClass[accent] ?? stageAccentClass.answer;
+  const accentTheme = getStageAccent(accent);
 
   return (
     <div
-      className={`rounded-xl border border-slate-800/70 bg-slate-950/40 p-4 shadow-inner shadow-slate-950/40 ${className}`.trim()}
+      className={clsx(
+        'rounded-2xl p-4 shadow-inner shadow-slate-950/40',
+        accentTheme.progressSurface,
+        className,
+      )}
       {...rest}
     >
       <div className="flex items-center justify-between text-xs uppercase tracking-wide text-slate-400">
         <span>{label}</span>
         <span>{safeTotal > 0 ? `${safeCompleted}/${safeTotal}` : '—'}</span>
       </div>
-      <div className="mt-3 h-2 w-full rounded-full bg-slate-800/60">
-        <div className={`h-full rounded-full ${progressClass}`} style={{ width }} />
+      <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-900/50">
+        <div
+          className={clsx('h-full rounded-full transition-all duration-500 ease-out', accentTheme.progressFill)}
+          style={{ width }}
+        />
       </div>
     </div>
   );

@@ -1,5 +1,8 @@
 import { useState, useCallback, type ChangeEvent } from 'react';
+import clsx from 'clsx';
 import { Button, Card } from '@fairpath/ui';
+
+import { roomMutedText, roomSubtleText, roomSurfaces } from './styles';
 
 export interface EvaluationPanelProps {
   /** Answer text being evaluated */
@@ -100,14 +103,14 @@ function VirtueSlider({
           type="button"
           onClick={handleDecrease}
           disabled={disabled || value <= 0}
-          className="w-8 h-8 rounded-lg border border-slate-700/60 bg-slate-800/60 text-slate-300 hover:bg-slate-700 hover:text-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+          className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-800/60 bg-slate-900/70 text-slate-300 transition-colors hover:bg-slate-800 hover:text-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
           </svg>
         </button>
 
-        <div className="flex-1 relative">
+        <div className="relative flex-1">
           <input
             type="range"
             min={0}
@@ -120,7 +123,7 @@ function VirtueSlider({
           />
           {/* Progress indicator */}
           <div
-            className={`absolute top-0 left-0 h-2 rounded-l-lg pointer-events-none opacity-40 ${colorClass.replace('text-', 'bg-')}`}
+            className={`pointer-events-none absolute top-0 left-0 h-2 rounded-l-lg opacity-40 ${colorClass.replace('text-', 'bg-')}`}
             style={{ width: `${percentage}%` }}
           />
         </div>
@@ -129,7 +132,7 @@ function VirtueSlider({
           type="button"
           onClick={handleIncrease}
           disabled={disabled || value >= max}
-          className="w-8 h-8 rounded-lg border border-slate-700/60 bg-slate-800/60 text-slate-300 hover:bg-slate-700 hover:text-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+          className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-800/60 bg-slate-900/70 text-slate-300 transition-colors hover:bg-slate-800 hover:text-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -177,19 +180,19 @@ export function EvaluationPanel({
   const maxTotal = maxHonesty + maxJustice + maxResponsibility;
 
   return (
-    <Card className="border border-slate-800/60 bg-slate-900/70 overflow-hidden">
-      <div className="p-4 space-y-4">
+    <Card className={clsx(roomSurfaces.primary, 'overflow-hidden')}>
+      <div className="space-y-4 p-5">
         {/* Answer preview */}
         <div className="space-y-2">
           {showAuthor && authorName && (
-            <div className="flex items-center gap-2 text-xs text-slate-400">
+            <div className={clsx('flex items-center gap-2 text-xs', roomMutedText)}>
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
               </svg>
               <span>{authorName}</span>
             </div>
           )}
-          <div className="rounded-lg border border-slate-700/60 bg-slate-800/40 p-3">
+          <div className="rounded-xl border border-slate-800/60 bg-slate-900/70 p-4">
             <p className="text-sm text-slate-200 whitespace-pre-wrap">{answerText}</p>
           </div>
         </div>
@@ -205,7 +208,7 @@ export function EvaluationPanel({
         ) : (
           <>
             {/* Hint */}
-            <p className="text-xs text-slate-400">{hintLabel}</p>
+            <p className={clsx('text-xs', roomSubtleText)}>{hintLabel}</p>
 
             {/* Sliders */}
             <div className="space-y-4">
@@ -239,8 +242,8 @@ export function EvaluationPanel({
             </div>
 
             {/* Total score */}
-            <div className="flex items-center justify-between py-2 border-t border-slate-800/60">
-              <span className="text-sm text-slate-400">Общий балл</span>
+            <div className="flex items-center justify-between border-t border-slate-800/60 py-2">
+              <span className={clsx('text-sm', roomMutedText)}>Общий балл</span>
               <span className="text-lg font-semibold text-slate-100">
                 {totalScore.toFixed(1)} / {maxTotal.toFixed(1)}
               </span>
@@ -305,15 +308,15 @@ export function ProgressMeter({
   const isComplete = completed >= total;
 
   return (
-    <Card className="border border-slate-800/60 bg-slate-900/70">
-      <div className="p-4 space-y-3">
+    <Card className={clsx(roomSurfaces.primary, 'p-4')}>
+      <div className="space-y-3">
         <div className="flex items-center justify-between text-sm">
-          <span className="text-slate-300">{label}</span>
-          <span className={isComplete ? 'text-emerald-400 font-medium' : 'text-slate-400'}>
+          <span className={roomMutedText}>{label}</span>
+          <span className={isComplete ? 'font-medium text-emerald-400' : roomMutedText}>
             {isComplete ? completedLabel : `${completed} / ${total}`}
           </span>
         </div>
-        <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+        <div className="h-2 overflow-hidden rounded-full bg-slate-800">
           <div
             className={`h-full rounded-full transition-all duration-300 ${
               isComplete ? 'bg-emerald-500' : 'bg-sky-500'

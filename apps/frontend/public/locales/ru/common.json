@@ -777,6 +777,10 @@
     "noRoundScores": "Очки ещё не начислены.",
     "resultsDescription": "Обсуждаем итоги раунда и сравниваем ответы.",
     "yourAnswerLabel": "Ваш ответ",
+    "yourAnswerScoreTitle": "Полученные баллы",
+    "yourAnswerScoreTotal": "Итого",
+    "yourAnswerScoreFormat": "{{value}} из {{max}}",
+    "yourAnswerScoreRatings": "Оценок: {{count}}",
     "resultsTopTitle": "Лидеры раунда",
     "resultsTopEmpty": "Пока никто не опережает остальных — ждём первых очков.",
     "resultsTopPosition": "#{{position}} место",
@@ -787,15 +791,9 @@
     "appealPending": "Отправляем...",
     "appealSubmitted": "Апелляция отправлена. Ожидаем решения.",
     "appealForm": {
-      "toneLabel": "Выберите тон обращения",
-      "tones": {
-        "calm": "Спокойный",
-        "diplomatic": "Дипломатичный",
-        "firm": "Напористый"
-      },
       "reasonLabel": "Комментарий (необязательно)",
       "reasonPlaceholder": "Объясните, почему оценку стоит пересмотреть...",
-      "reasonHint": "Тон помогает хосту понять настроение. Краткий комментарий сделает апелляцию убедительнее, но он необязателен.",
+      "reasonHint": "Краткий комментарий сделает апелляцию убедительнее, но он необязателен.",
       "cancel": "Отменить",
       "submitting": "Отправляем..."
     },
@@ -807,12 +805,6 @@
       "timerExpired": "Время этапа истекло",
       "unknownPlayer": "неизвестный участник",
       "appellant": "Инициатор: {{name}}",
-      "toneLabel": "Тон: {{tone}}",
-      "tones": {
-        "calm": "спокойный",
-        "diplomatic": "дипломатичный",
-        "firm": "уверенный"
-      },
       "reasonLabel": "Причина",
       "reasonEmpty": "Причина не указана",
       "submittedScore": "Исходная оценка: {{value}}",
@@ -913,6 +905,9 @@
       "none": "Апелляции нет",
       "queued": "В очереди",
       "queuedWithPosition": "#{{position}} в очереди",
+      "pending": "Ожидает запуска",
+      "pendingWithPosition": "Ожидает запуска · #{{position}}",
+      "playerSubmitted": "Апелляция подана",
       "inDiscussion": "Обсуждение идёт",
       "inVoting": "Голосование",
       "resolved": "Решена",

@@ -334,7 +334,6 @@ function AppealDesktopLayout({
   const currentStageIndex = APPEAL_STAGE_ORDER.indexOf(appeal.stage);
   const stageLabel = t(`gameFlow.appealPanel.stage.${appeal.stage}`);
   const statusLabel = t(`gameFlow.appealPanel.status.${appeal.status}`);
-  const toneLabel = t(`gameFlow.appealPanel.tones.${appeal.tone}`);
   const reasonText = appeal.reason?.trim().length
     ? appeal.reason.trim()
     : t('gameFlow.appealPanel.reasonEmpty');
@@ -510,7 +509,7 @@ function AppealDesktopLayout({
         {/* Main Canvas */}
         <div className="col-span-7 space-y-6">
           {/* Virtue Card + Disputed Answer */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-4">
             {/* Virtue Card */}
             {card ? (
               <Card className="rounded-2xl border border-slate-800/70 bg-slate-950/70 p-5">
@@ -518,7 +517,7 @@ function AppealDesktopLayout({
                   {t('gameFlow.appealPanel.cardHeading')}
                 </p>
                 <h4 className="text-lg font-semibold text-emerald-200">{card.title}</h4>
-                <p className="mt-3 text-sm text-slate-200 whitespace-pre-wrap line-clamp-4">
+                <p className="mt-3 text-sm text-slate-200 whitespace-pre-wrap">
                   {card.description}
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2 text-xs">
@@ -559,14 +558,9 @@ function AppealDesktopLayout({
 
           {/* Reason section */}
           <Card className="rounded-2xl border border-emerald-400/20 bg-slate-950/60 p-5">
-            <div className="flex items-center justify-between mb-3">
-              <p className="text-xs uppercase tracking-wide text-slate-400">
-                {t('gameFlow.appealPanel.reasonLabel')}
-              </p>
-              <span className="px-2 py-0.5 rounded-full text-xs bg-slate-800/50 text-slate-300 border border-slate-700/50">
-                {toneLabel}
-              </span>
-            </div>
+            <p className="mb-3 text-xs uppercase tracking-wide text-slate-400">
+              {t('gameFlow.appealPanel.reasonLabel')}
+            </p>
             <p className="text-sm text-slate-100 whitespace-pre-wrap">{reasonText}</p>
             {scoreBadges.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-2">
@@ -881,7 +875,6 @@ export function AppealPanel({
 
   const stageLabel = t(`gameFlow.appealPanel.stage.${appeal.stage}`);
   const statusLabel = t(`gameFlow.appealPanel.status.${appeal.status}`);
-  const toneLabel = t(`gameFlow.appealPanel.tones.${appeal.tone}`);
   const reasonText = appeal.reason?.trim().length
     ? appeal.reason.trim()
     : t('gameFlow.appealPanel.reasonEmpty');
@@ -1080,16 +1073,15 @@ export function AppealPanel({
           </div>
 
           {/* Badges row */}
-          <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] md:text-xs text-slate-200">
-            <span className="rounded-full border border-emerald-400/30 bg-slate-900/70 px-2.5 py-1">
-              {t('gameFlow.appealPanel.toneLabel', { tone: toneLabel })}
-            </span>
-            {scoreBadges.map((badge) => (
-              <span key={badge} className="rounded-full border border-slate-800/60 bg-slate-900/70 px-2.5 py-1">
-                {badge}
-              </span>
-            ))}
-          </div>
+          {scoreBadges.length > 0 ? (
+            <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] md:text-xs text-slate-200">
+              {scoreBadges.map((badge) => (
+                <span key={badge} className="rounded-full border border-slate-800/60 bg-slate-900/70 px-2.5 py-1">
+                  {badge}
+                </span>
+              ))}
+            </div>
+          ) : null}
 
           {/* Stage timeline - horizontal scroll on mobile */}
           <div className="mt-4 -mx-4 px-4 overflow-x-auto md:mx-0 md:px-0 md:overflow-visible">
@@ -1140,14 +1132,14 @@ export function AppealPanel({
         {/* Left column: Card, Answer, Discussion, Voting */}
         <div className="space-y-4 min-w-0">
           {/* Card and Answer - stack on mobile, side by side on md */}
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-4">
             {card ? (
               <Card className="rounded-xl border border-slate-800/70 bg-slate-950/70 p-4">
                 <p className="text-[10px] md:text-xs uppercase tracking-wide text-emerald-300">
                   {t('gameFlow.appealPanel.cardHeading')}
                 </p>
                 <h4 className="mt-2 text-base md:text-lg font-semibold text-emerald-200">{card.title}</h4>
-                <p className="mt-2 text-sm text-slate-200 whitespace-pre-wrap line-clamp-4 md:line-clamp-none">{card.description}</p>
+                <p className="mt-2 text-sm text-slate-200 whitespace-pre-wrap">{card.description}</p>
                 <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-slate-400">
                   <span className="rounded-full bg-slate-800/50 px-2 py-0.5">
                     🪞 {card.honesty.toFixed(1)}

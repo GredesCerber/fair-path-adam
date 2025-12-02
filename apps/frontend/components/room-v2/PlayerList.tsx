@@ -1,6 +1,13 @@
 import type { PlayerState } from '@fairpath/shared';
 import clsx from 'clsx';
 
+import {
+  roomListItem,
+  roomMutedText,
+  roomSectionTitle,
+  roomSubtleText,
+} from './styles';
+
 export interface RoomPlayerListLabels {
   host: string;
   ready: string;
@@ -65,18 +72,15 @@ function PlayerRow({
 
   return (
     <li
-      className={clsx(
-        'flex items-center justify-between rounded-lg border border-slate-800/70 bg-slate-950/40 px-3 py-2 text-sm shadow-sm shadow-slate-950/30',
-        {
-          'border-emerald-500/40 bg-emerald-500/10 text-emerald-100': isHighlight,
-          'opacity-70': !isActive,
-        },
-      )}
+      className={clsx(roomListItem, 'flex items-center justify-between px-3 py-3 text-sm transition-colors', {
+        'border-emerald-400/50 bg-emerald-500/15 text-emerald-100': isHighlight,
+        'opacity-70': !isActive,
+      })}
     >
       <div className="flex flex-col">
         <span className="font-medium text-slate-100">{player.displayName}</span>
         {player.role === 'SPECTATOR' ? (
-          <span className="text-[11px] uppercase tracking-wide text-slate-500">
+          <span className={clsx('text-[11px] uppercase tracking-wide', roomMutedText)}>
             {labels.spectator}
           </span>
         ) : null}
@@ -117,10 +121,10 @@ export function RoomPlayerList({
     <div className="space-y-4">
       <section className="space-y-2">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-300">
+          <h2 className={roomSectionTitle}>
             {title}
           </h2>
-          <span className="text-xs text-slate-500">
+          <span className={clsx('text-xs font-medium', roomSubtleText)}>
             {activePlayers.length}/{players.length}
           </span>
         </div>
@@ -141,13 +145,13 @@ export function RoomPlayerList({
             ))}
           </ul>
         ) : (
-          <p className="text-xs text-slate-500">{emptyMessage}</p>
+          <p className={clsx('text-xs', roomSubtleText)}>{emptyMessage}</p>
         )}
       </section>
 
       {Array.isArray(spectators) && spectators.length > 0 ? (
         <section className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+          <h3 className={clsx('text-xs font-semibold uppercase tracking-wide', roomMutedText)}>
             {spectatorsTitle ?? 'Spectators'}
           </h3>
           <ul className="space-y-2">

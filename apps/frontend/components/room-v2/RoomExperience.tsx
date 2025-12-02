@@ -1,4 +1,5 @@
-import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import clsx from 'clsx';
 import { useTranslation } from 'next-i18next';
 import type { GameFlowPhase, GameFlowState, PlayerState, Room } from '@fairpath/shared';
 import { Card } from '@fairpath/ui';
@@ -8,6 +9,12 @@ import { RoomTopBar, type RoomTopBarTone } from './TopBar';
 import { RoomPlayerList } from './PlayerList';
 import { RoomMobileNav } from './MobileNav';
 import { RoomMobileSheet } from './MobileSheet';
+import {
+  roomMutedText,
+  roomSectionTitle,
+  roomSubtleText,
+  roomSurfaces,
+} from './styles';
 import { useIsMobile } from '../../lib/useIsMobile';
 
 type PhaseToneMap = Partial<Record<GameFlowPhase, RoomTopBarTone>>;
@@ -63,6 +70,13 @@ export function RoomExperience({
 }: RoomExperienceProps) {
   const { t } = useTranslation('common');
   const isMobile = useIsMobile();
+  const isPreRound = phase === 'idle';
+  const isAppealPhase = phase === 'appealPhase';
+  const isFocusedPlayPhase =
+    phase === 'answerPhase' || phase === 'reviewPhase' || phase === 'resultsPhase';
+  const hideSidebar = isPreRound || isFocusedPlayPhase || isAppealPhase;
+  const hideTimeline = isPreRound || isFocusedPlayPhase || isAppealPhase;
+  const hideMainExtras = isFocusedPlayPhase || isAppealPhase;
   const [activeSheet, setActiveSheet] = useState<'players' | 'timeline' | 'info' | null>(null);
 
   useEffect(() => {
@@ -70,6 +84,12 @@ export function RoomExperience({
       setActiveSheet(null);
     }
   }, [activeSheet, isMobile]);
+
+  useEffect(() => {
+    if ((hideSidebar && activeSheet === 'players') || (hideTimeline && activeSheet === 'timeline')) {
+      setActiveSheet(null);
+    }
+  }, [activeSheet, hideSidebar, hideTimeline]);
 
   const statusTone = phaseToneMap[phase] ?? 'neutral';
   const statusLabel = t(`roomUiV2.topBar.phase.${phase}`);
@@ -162,34 +182,57 @@ export function RoomExperience({
     ],
   );
 
+  const visibleSidebar = hideSidebar ? null : sidebar;
+
   const meta = (
-    <div className="flex flex-col gap-1 text-xs text-slate-300">
-      <span>{roundLabel}</span>
-      <span>{timerLabel}</span>
+    <div className="flex flex-col gap-1 text-xs">
+      <span className={roomMutedText}>{roundLabel}</span>
+      <span className={roomMutedText}>{timerLabel}</span>
     </div>
   );
 
   const fallbackStage = (
-    <Card className="border border-slate-800/60 bg-slate-900/70 text-slate-200">
-      <div className="space-y-3">
+    <Card className={clsx(roomSurfaces.primary, 'text-slate-200')}>
+      <div className="space-y-4 p-5">
         <h2 className="text-lg font-semibold text-slate-100">
           {t('roomUiV2.placeholder.title')}
         </h2>
-        <p className="text-sm text-slate-300">
+        <p className={clsx('text-sm', roomMutedText)}>
           {t('roomUiV2.placeholder.description')}
         </p>
-        <p className="text-xs text-slate-500">
+        <p className={clsx('text-xs', roomSubtleText)}>
           {t('roomUiV2.placeholder.helper')}
         </p>
       </div>
     </Card>
   );
 
+  const stageNode = stage ?? fallbackStage;
+  const mainSections: Array<{ key: string; node: ReactNode }> = [];
+
+  if (!isMobile && alerts) {
+    mainSections.push({ key: 'alerts', node: alerts });
+  }
+
+  if (isPreRound) {
+    mainSections.push({ key: 'stage', node: stageNode });
+    if (mainExtras && !hideMainExtras) {
+      mainSections.push({ key: 'extras', node: mainExtras });
+    }
+  } else if (isFocusedPlayPhase || isAppealPhase) {
+    mainSections.push({ key: 'stage', node: stageNode });
+  } else {
+    if (mainExtras && !hideMainExtras) {
+      mainSections.push({ key: 'extras', node: mainExtras });
+    }
+    mainSections.push({ key: 'stage', node: stageNode });
+  }
+
   const main = (
-    <div className="space-y-4">
-      {mainExtras}
-      {!isMobile ? alerts : null}
-      {stage ?? fallbackStage}
+    <div className="space-y-5">
+      {mainSections.map(({ key, node }) => (
+        <Fragment key={key}>{node}</Fragment>
+      ))}
     </div>
   );
 
@@ -199,16 +242,16 @@ export function RoomExperience({
     }
     return (
       <div className="space-y-4 text-sm text-slate-200">
-        <Card className="border border-slate-800/70 bg-slate-900/60 p-4">
+        <Card className={clsx(roomSurfaces.primary, 'p-5')}>
           <div className="space-y-2">
-            <span className="text-xs uppercase tracking-wide text-slate-400">
+            <span className={roomSectionTitle}>
               {t('roomUiV2.mobileInfo.statusTitle')}
             </span>
             <div className="text-sm text-slate-100">
               {statusLabel}
             </div>
-            <div className="text-xs text-slate-400">{subtitle}</div>
-            <div className="text-xs text-slate-400">
+            <div className={clsx('text-xs', roomMutedText)}>{subtitle}</div>
+            <div className={clsx('text-xs', roomMutedText)}>
               {roundLabel} · {timerLabel}
             </div>
           </div>
@@ -239,7 +282,7 @@ export function RoomExperience({
       disabled?: boolean;
     }> = [];
 
-    if (sidebar) {
+    if (visibleSidebar) {
       items.push({
         id: 'players',
         label: playersLabel,
@@ -248,7 +291,7 @@ export function RoomExperience({
       });
     }
 
-    if (timeline) {
+    if (!hideTimeline && timeline) {
       items.push({
         id: 'timeline',
         label: timelineLabel,
@@ -271,10 +314,10 @@ export function RoomExperience({
     }
 
     return <RoomMobileNav items={items} />;
-  }, [activeSheet, infoLabel, infoPanel, isMobile, playersLabel, sidebar, timeline, timelineLabel]);
+  }, [activeSheet, hideTimeline, infoLabel, infoPanel, isMobile, playersLabel, timeline, timelineLabel, visibleSidebar]);
 
-  const layoutSidebar = isMobile ? null : sidebar;
-  const layoutTimeline = isMobile ? null : timeline;
+  const layoutSidebar = isMobile ? null : visibleSidebar;
+  const layoutTimeline = isMobile || hideTimeline ? null : timeline;
   const layoutFooter = isMobile ? null : footer;
 
   const sheet = (() => {
@@ -282,15 +325,15 @@ export function RoomExperience({
       return null;
     }
 
-    if (activeSheet === 'players' && sidebar) {
+    if (activeSheet === 'players' && visibleSidebar) {
       return (
         <RoomMobileSheet title={playersLabel} onClose={closeSheet}>
-          {sidebar}
+          {visibleSidebar}
         </RoomMobileSheet>
       );
     }
 
-    if (activeSheet === 'timeline' && timeline) {
+    if (activeSheet === 'timeline' && !hideTimeline && timeline) {
       return (
         <RoomMobileSheet title={timelineLabel} onClose={closeSheet}>
           {timeline}

@@ -194,7 +194,7 @@ export function HostConsole({
               />
             </label>
             <Button
-              className="w-full h-11"
+              className="w-full min-h-[44px]"
               onClick={() => void handleAdvance('DISCUSSION')}
               disabled={advanceStatus.isPending}
             >
@@ -237,7 +237,7 @@ export function HostConsole({
               />
             </label>
             <Button
-              className="w-full h-11"
+              className="w-full min-h-[44px]"
               onClick={() => void handleAdvance('VOTING')}
               disabled={advanceStatus.isPending}
             >
@@ -313,7 +313,7 @@ export function HostConsole({
             {/* Action buttons */}
             <div className="grid grid-cols-2 gap-3">
               <Button
-                className="h-11 bg-emerald-600 hover:bg-emerald-700"
+                className="min-h-[44px] bg-emerald-600 hover:bg-emerald-700"
                 onClick={() => void handleResolve('RESOLVED')}
                 disabled={resolveStatus.isPending || !canResolve}
               >
@@ -326,7 +326,7 @@ export function HostConsole({
               </Button>
               <Button
                 variant="secondary"
-                className="h-11"
+                className="min-h-[44px]"
                 onClick={() => void handleResolve('REJECTED')}
                 disabled={resolveStatus.isPending}
               >

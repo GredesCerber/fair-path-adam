@@ -1,5 +1,8 @@
 import { useState, useEffect, useCallback, useRef, type ChangeEvent } from 'react';
+import clsx from 'clsx';
 import { Button, Card } from '@fairpath/ui';
+
+import { roomSubtleText, roomSurfaces } from './styles';
 
 const AUTOSAVE_KEY_PREFIX = 'fairpath.answerDraft.';
 const AUTOSAVE_DEBOUNCE_MS = 1000;
@@ -158,18 +161,18 @@ export function AnswerPanel({
     .replace('{{max}}', String(maxLength));
 
   return (
-    <Card className="border border-slate-800/60 bg-slate-900/70 overflow-hidden">
-      <div className="p-4 space-y-3">
+    <Card className={clsx(roomSurfaces.primary, 'overflow-hidden')}>
+      <div className="space-y-4 p-5">
         {/* Locked state */}
         {isLocked ? (
           <div className="space-y-3">
-            <div className="flex items-center gap-2 text-emerald-400">
+            <div className="flex items-center gap-2 text-emerald-300">
               <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                 <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
               </svg>
               <span className="text-sm font-medium">{lockedLabel}</span>
             </div>
-            <div className="rounded-lg border border-slate-700/60 bg-slate-800/40 p-3">
+            <div className="rounded-xl border border-slate-800/60 bg-slate-900/70 p-4">
               <p className="text-sm text-slate-200 whitespace-pre-wrap">{existingAnswer}</p>
             </div>
           </div>
@@ -177,11 +180,12 @@ export function AnswerPanel({
           <>
             {/* Text area */}
             <textarea
-              className={`w-full rounded-xl border bg-slate-900/80 p-4 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-1 resize-none min-h-[150px] ${
+              className={clsx(
+                'w-full min-h-[150px] resize-none rounded-2xl border bg-slate-950/80 p-4 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-1',
                 isOverLimit
                   ? 'border-rose-500/50 focus:border-rose-500 focus:ring-rose-500/30'
-                  : 'border-slate-700/60 focus:border-emerald-500 focus:ring-emerald-500/30'
-              }`}
+                  : 'border-slate-800/60 focus:border-emerald-500 focus:ring-emerald-500/30',
+              )}
               value={localValue}
               onChange={handleChange}
               onKeyDown={handleKeyDown}
@@ -193,7 +197,7 @@ export function AnswerPanel({
             {/* Character count and hints */}
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center gap-2">
-                <span className={isOverLimit ? 'text-rose-400' : 'text-slate-500'}>
+                <span className={isOverLimit ? 'text-rose-400' : roomSubtleText}>
                   {charCountText}
                 </span>
                 {isTooShort && localValue.length > 0 && (
@@ -202,7 +206,7 @@ export function AnswerPanel({
                   </span>
                 )}
               </div>
-              <span className="text-slate-500">Ctrl+Enter для отправки</span>
+              <span className={roomSubtleText}>Ctrl+Enter для отправки</span>
             </div>
 
             {/* Error */}

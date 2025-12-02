@@ -1,5 +1,8 @@
 import { ReactNode, useState, useCallback } from 'react';
+import clsx from 'clsx';
 import { Card } from '@fairpath/ui';
+
+import { roomChrome, roomSurfaces } from './styles';
 
 export type RightRailTab = 'chat' | 'appeals' | 'tips';
 
@@ -59,7 +62,7 @@ export function RightRail({
   if (singleMode || tabs.length <= 1) {
     const content = tabs.find(t => t.id === activeTab)?.content ?? tabs[0]?.content;
     return (
-      <div className={`flex flex-col h-full ${className}`}>
+      <div className={clsx('flex h-full flex-col', className)}>
         {content}
       </div>
     );
@@ -68,9 +71,9 @@ export function RightRail({
   const activeContent = tabs.find(t => t.id === activeTab)?.content;
 
   return (
-    <div className={`flex flex-col h-full ${className}`}>
+    <div className={clsx('flex h-full flex-col', className)}>
       {/* Tab bar */}
-      <div className="flex border-b border-slate-800/60 bg-slate-950/80 backdrop-blur-sm">
+      <div className={clsx(roomChrome.sticky, 'flex overflow-hidden rounded-2xl px-1 py-1') }>
         {tabs.map(tab => (
           <button
             key={tab.id}
@@ -88,8 +91,8 @@ export function RightRail({
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-hidden">
-        {activeContent}
+      <div className="mt-3 flex-1 overflow-hidden">
+        <div className={clsx(roomSurfaces.primary, 'h-full overflow-hidden')}>{activeContent}</div>
       </div>
     </div>
   );

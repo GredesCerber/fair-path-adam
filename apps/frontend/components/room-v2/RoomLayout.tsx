@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import clsx from 'clsx';
 
+import { roomChrome, roomSurfaces } from './styles';
+
 export interface RoomLayoutProps {
   topBar?: ReactNode;
   sidebar?: ReactNode;
@@ -23,7 +25,7 @@ export function RoomLayout({
   return (
     <div className={clsx('relative flex min-h-screen flex-col bg-slate-950 text-slate-100', className)}>
       {topBar ? (
-        <header className="border-b border-slate-800/80 bg-slate-900/80 px-6 py-4 shadow-sm shadow-slate-900/40 backdrop-blur">
+        <header className={clsx(roomChrome.topBar, 'px-6 py-5 shadow-lg shadow-slate-950/50')}>
           {topBar}
         </header>
       ) : null}
@@ -36,17 +38,21 @@ export function RoomLayout({
       >
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 lg:flex-row lg:flex-wrap xl:flex-nowrap">
           {sidebar ? (
-            <aside className="order-last w-full min-w-0 space-y-4 rounded-xl border border-slate-800/70 bg-slate-900/60 p-4 shadow-inner shadow-slate-900/40 lg:order-first lg:w-72 xl:w-80">
+            <aside className={clsx(
+              roomSurfaces.secondary,
+              'order-last w-full min-w-0 space-y-4 p-5 lg:order-first lg:w-72 xl:w-80',
+            )}
+            >
               {sidebar}
             </aside>
           ) : null}
 
-          <main className="min-w-0 flex-1 space-y-4 rounded-xl border border-slate-800/70 bg-slate-900/40 p-4 shadow-inner shadow-slate-900/40 lg:p-6">
+          <main className={clsx(roomSurfaces.primary, 'min-w-0 flex-1 space-y-5 p-5 lg:p-6')}>
             {main}
           </main>
 
           {timeline ? (
-            <aside className="w-full min-w-0 rounded-xl border border-slate-800/70 bg-slate-900/60 p-4 shadow-inner shadow-slate-900/40 lg:w-72 xl:w-80">
+            <aside className={clsx(roomSurfaces.secondary, 'w-full min-w-0 p-5 lg:w-72 xl:w-80')}>
               {timeline}
             </aside>
           ) : null}
@@ -55,14 +61,14 @@ export function RoomLayout({
 
       {mobileNav ? (
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto max-w-2xl px-4 pb-4 lg:hidden">
-          <div className="pointer-events-auto rounded-2xl border border-slate-800/70 bg-slate-900/95 p-2 shadow-xl shadow-slate-950/60 backdrop-blur">
+          <div className={clsx('pointer-events-auto rounded-2xl p-2', roomChrome.mobileNav)}>
             {mobileNav}
           </div>
         </div>
       ) : null}
 
       {footer ? (
-        <footer className="border-t border-slate-800/80 bg-slate-900/80 px-6 py-4 text-sm text-slate-300 backdrop-blur">
+        <footer className={clsx(roomChrome.footer, 'px-6 py-4 text-sm text-slate-300')}>
           {footer}
         </footer>
       ) : null}

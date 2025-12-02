@@ -10,9 +10,9 @@ import type {
   GameRoundAnswer,
   GameRoundScore,
   PlayerState,
-  RoundAppealTone,
   RoundAppeal,
 } from '@fairpath/shared';
+import clsx from 'clsx';
 import { Button, Card } from '@fairpath/ui';
 
 import type {
@@ -21,8 +21,9 @@ import type {
   RoundScoreboardLabels,
   TranslateFn,
 } from '../types';
-
-const APPEAL_TONES: RoundAppealTone[] = ['calm', 'diplomatic', 'firm'];
+import { getStageAccent } from '../theme';
+import { roomBadgeBase, roomMutedText, roomSurfaces } from '../../room-v2/styles';
+import { VIRTUE_COLORS } from '../appeals/constants';
 
 export interface ResultsStageProps {
   progressCard: ReactNode;
@@ -39,9 +40,10 @@ export interface ResultsStageProps {
   appealError: string | null;
   appealButtonDisabled: boolean;
   onAppealSubmit: (
-    input: { tone: RoundAppealTone; reason?: string | null },
+    input: { reason?: string | null },
   ) => Promise<boolean> | boolean;
   existingAnswer: GameRoundAnswer | null;
+  selfRoundScore: GameRoundScore | null;
   isHost: boolean;
   activeAppeal: RoundAppeal | null;
   appealQueue: RoundAppeal[];
@@ -66,6 +68,7 @@ export function ResultsStage({
   appealButtonDisabled,
   onAppealSubmit,
   existingAnswer,
+  selfRoundScore,
   isHost,
   activeAppeal,
   appealQueue,
@@ -74,8 +77,18 @@ export function ResultsStage({
   t,
 }: ResultsStageProps) {
   const [formOpen, setFormOpen] = useState(false);
-  const [tone, setTone] = useState<RoundAppealTone>('calm');
   const [reason, setReason] = useState('');
+
+  const accent = getStageAccent('results');
+
+  const translateWithFallback = useCallback(
+    (key: string, fallback?: string) => {
+      const options = fallback ? { defaultValue: fallback } : undefined;
+      const result = t(key, options);
+      return result === key ? fallback ?? key : result;
+    },
+    [t],
+  );
 
   const advanceStatus = useMemo<ActionStatus>(
     () => appealAdvanceStatus ?? { isPending: false, error: null },
@@ -87,6 +100,89 @@ export function ResultsStage({
   }, [roundScores]);
 
   const topScores = useMemo(() => sortedScores.slice(0, 3), [sortedScores]);
+
+  const scoreSummary = useMemo(() => {
+    if (!selfRoundScore) {
+      return null;
+    }
+    const totalMax = Math.max(
+      selfRoundScore.cardHonesty +
+        selfRoundScore.cardJustice +
+        selfRoundScore.cardResponsibility,
+      0,
+    );
+
+    const honestyLabel = translateWithFallback(
+      'gameFlow.honestyLabel',
+      labels.honesty,
+    );
+    const justiceLabel = translateWithFallback(
+      'gameFlow.justiceLabel',
+      labels.justice,
+    );
+    const responsibilityLabel = translateWithFallback(
+      'gameFlow.responsibilityLabel',
+      labels.responsibility,
+    );
+    const totalLabel = translateWithFallback(
+      'gameFlow.yourAnswerScoreTotal',
+      labels.points,
+    );
+
+    return {
+      entries: [
+        {
+          key: 'honesty' as const,
+          label: honestyLabel,
+          value: selfRoundScore.honestyScore,
+          max: selfRoundScore.cardHonesty,
+          icon: VIRTUE_COLORS.honesty.icon,
+          textClass: VIRTUE_COLORS.honesty.text,
+        },
+        {
+          key: 'justice' as const,
+          label: justiceLabel,
+          value: selfRoundScore.justiceScore,
+          max: selfRoundScore.cardJustice,
+          icon: VIRTUE_COLORS.justice.icon,
+          textClass: VIRTUE_COLORS.justice.text,
+        },
+        {
+          key: 'responsibility' as const,
+          label: responsibilityLabel,
+          value: selfRoundScore.responsibilityScore,
+          max: selfRoundScore.cardResponsibility,
+          icon: VIRTUE_COLORS.responsibility.icon,
+          textClass: VIRTUE_COLORS.responsibility.text,
+        },
+      ],
+      total: {
+        label: totalLabel,
+        value: selfRoundScore.totalPoints,
+        max: totalMax,
+      },
+      ratings: selfRoundScore.ratingsCount,
+    };
+  }, [labels, selfRoundScore, translateWithFallback]);
+
+  const formatScore = useCallback(
+    (value: number, max: number) => {
+      if (max > 0 && Number.isFinite(max)) {
+        const valueText = value.toFixed(1);
+        const maxText = max.toFixed(1);
+        const formatted = t('gameFlow.yourAnswerScoreFormat', {
+          value: valueText,
+          max: maxText,
+          defaultValue: `${valueText} / ${maxText}`,
+        });
+        return formatted === 'gameFlow.yourAnswerScoreFormat'
+          ? `${valueText} / ${maxText}`
+          : formatted;
+      }
+      return value.toFixed(1);
+    },
+    [t],
+  );
 
   const appealLookup = useMemo(
     () => {
@@ -132,7 +228,6 @@ export function ResultsStage({
 
   useEffect(() => {
     setFormOpen(false);
-    setTone('calm');
     setReason('');
   }, [existingAnswer?.id, roundNumber]);
 
@@ -141,7 +236,6 @@ export function ResultsStage({
       return;
     }
     setFormOpen(true);
-    setTone('calm');
     setReason('');
   };
 
@@ -153,13 +247,6 @@ export function ResultsStage({
     setReason('');
   };
 
-  const handleToneChange = (value: RoundAppealTone) => {
-    if (appealStatus.isPending) {
-      return;
-    }
-    setTone(value);
-  };
-
   const handleReasonChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
     setReason(event.target.value);
   };
@@ -169,7 +256,6 @@ export function ResultsStage({
       return;
     }
     const payload = {
-      tone,
       reason: reason.trim().length ? reason.trim() : undefined,
     };
     const result = await onAppealSubmit(payload);
@@ -194,12 +280,11 @@ export function ResultsStage({
   );
 
   const renderScoreboardTable = () => (
-    <div className="overflow-x-auto">
-      <table className="min-w-full text-sm">
-        <thead className="text-xs uppercase text-slate-400">
+    <div className="overflow-x-auto md:overflow-visible">
+      <table className="w-full text-sm">
+        <thead className={clsx('text-xs uppercase', roomMutedText)}>
           <tr>
             <th className="px-3 py-2 text-left">{labels.player}</th>
-            <th className="px-3 py-2 text-left">{labels.card}</th>
             <th className="px-3 py-2 text-right">{labels.honesty}</th>
             <th className="px-3 py-2 text-right">{labels.justice}</th>
             <th className="px-3 py-2 text-right">{labels.responsibility}</th>
@@ -252,12 +337,19 @@ export function ResultsStage({
                 }
 
                 const queuedLabel = position
-                  ? t('gameFlow.resultsAppeals.queuedWithPosition', {
+                  ? t('gameFlow.resultsAppeals.pendingWithPosition', {
                       position,
                     })
-                  : t('gameFlow.resultsAppeals.queued');
+                  : t('gameFlow.resultsAppeals.pending');
 
-                return <span className="text-xs text-amber-300">{queuedLabel}</span>;
+                return (
+                  <span className="inline-flex items-center gap-2 text-xs text-amber-200">
+                    <Button variant="secondary" size="xs" disabled>
+                      {t('gameFlow.resultsAppeals.playerSubmitted')}
+                    </Button>
+                    <span>{queuedLabel}</span>
+                  </span>
+                );
               }
 
               if (appeal.stage === 'DISCUSSION') {
@@ -286,22 +378,24 @@ export function ResultsStage({
             return (
               <tr
                 key={score.playerId}
-                className={`border-t border-slate-800/70 ${highlightActive ? 'bg-slate-900/60' : ''}`}
+                className={clsx(
+                  'border-t border-slate-800/70 transition-colors',
+                  highlightActive && 'bg-phase-results/5',
+                )}
               >
                 <td className="px-3 py-2">
                   <div className="font-medium text-slate-100">
                     {player?.displayName ?? player?.nickname ?? score.playerId}
                   </div>
                 </td>
-                <td className="px-3 py-2 text-sm text-slate-300">{score.cardId}</td>
                 <td className="px-3 py-2 text-right text-emerald-200">
                   {score.honestyScore.toFixed(1)}
                 </td>
                 <td className="px-3 py-2 text-right text-sky-300">
-                  {(score.averageJustice * score.cardJustice).toFixed(1)}
+                  {score.justiceScore.toFixed(1)}
                 </td>
                 <td className="px-3 py-2 text-right text-amber-300">
-                  {(score.averageResponsibility * score.cardResponsibility).toFixed(1)}
+                  {score.responsibilityScore.toFixed(1)}
                 </td>
                 <td className="px-3 py-2 text-right font-semibold text-emerald-300">
                   {score.totalPoints.toFixed(1)}
@@ -318,21 +412,21 @@ export function ResultsStage({
   return (
     <div className="space-y-4">
       {progressCard}
-      <Card className="border border-slate-800/70 bg-slate-900/70 p-6 text-slate-100">
-        <h3 className="text-lg font-semibold text-emerald-200">
+      <Card className={clsx(roomSurfaces.primary, accent.surface, 'p-6 text-slate-100 space-y-4')}>
+        <h3 className={clsx('text-lg font-semibold', accent.highlightText)}>
           {t('gameFlow.roundScoreboardTitle', { round: roundNumber })}
         </h3>
-        <p className="mt-2 text-sm text-slate-300">{description}</p>
+        <p className="text-sm text-slate-200">{description}</p>
         {roundScores.length === 0 ? (
-          <p className="mt-4 text-sm text-slate-400">{emptyLabel}</p>
+          <p className={clsx('mt-4 text-sm', roomMutedText)}>{emptyLabel}</p>
         ) : (
           <div className="mt-4 space-y-4">
-            <div className="space-y-2 rounded-xl border border-slate-800/60 bg-slate-950/50 p-4 md:hidden">
-              <h4 className="text-sm font-semibold text-emerald-200">
+            <div className={clsx('space-y-2 rounded-xl p-4 md:hidden', accent.secondarySurface)}>
+              <h4 className={clsx('text-sm font-semibold', accent.highlightText)}>
                 {t('gameFlow.resultsTopTitle')}
               </h4>
               {topScores.length === 0 ? (
-                <p className="text-xs text-slate-400">
+                <p className={clsx('text-xs', roomMutedText)}>
                   {t('gameFlow.resultsTopEmpty')}
                 </p>
               ) : (
@@ -342,10 +436,14 @@ export function ResultsStage({
                     return (
                       <li
                         key={score.playerId}
-                        className="flex items-center justify-between rounded-lg border border-slate-800/70 bg-slate-900/70 px-3 py-2 text-xs"
+                        className={clsx(
+                          'flex items-center justify-between rounded-lg px-3 py-2 text-xs shadow-inner shadow-slate-950/40',
+                          'border border-slate-800/70 bg-slate-950/70',
+                          index === 0 && 'border-phase-results/40 bg-phase-results/10 text-phase-results',
+                        )}
                       >
                         <div className="flex flex-col">
-                          <span className="text-slate-300">
+                          <span className={clsx(roomBadgeBase, accent.badge, 'px-2 py-1 text-[11px] font-semibold')}>
                             {t('gameFlow.resultsTopPosition', { position: index + 1 })}
                           </span>
                           <span className="text-sm font-medium text-slate-100">
@@ -362,7 +460,7 @@ export function ResultsStage({
               )}
             </div>
             <div className="md:hidden">
-              <details className="rounded-xl border border-slate-800/60 bg-slate-950/40 p-4">
+              <details className={clsx('rounded-xl p-4', accent.secondarySurface)}>
                 <summary className="cursor-pointer text-sm font-semibold text-slate-200">
                   {t('gameFlow.resultsTableToggle')}
                 </summary>
@@ -373,34 +471,49 @@ export function ResultsStage({
           </div>
         )}
         {existingAnswer ? (
-          <div className="mt-6 space-y-3 rounded-lg border border-slate-800/70 bg-slate-950/70 p-4">
-            <h4 className="text-sm font-semibold text-slate-200">{yourAnswerLabel}</h4>
+          <div className={clsx('mt-6 space-y-3 rounded-xl p-4', accent.secondarySurface)}>
+            <h4 className={clsx('text-sm font-semibold', accent.highlightText)}>{yourAnswerLabel}</h4>
             <p className="text-sm text-slate-100 whitespace-pre-wrap">{existingAnswer.text}</p>
+            {scoreSummary ? (
+              <div className="rounded-xl border border-slate-800/70 bg-slate-950/60 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-slate-200">
+                    {t('gameFlow.yourAnswerScoreTitle')}
+                  </span>
+                  <span className="text-[11px] text-slate-400">
+                    {t('gameFlow.yourAnswerScoreRatings', {
+                      count: scoreSummary.ratings,
+                    })}
+                  </span>
+                </div>
+                <div className="mt-3 grid gap-3 text-xs text-slate-200 sm:grid-cols-2 lg:grid-cols-4">
+                  {scoreSummary.entries.map((entry) => (
+                    <div
+                      key={entry.key}
+                      className="flex flex-col gap-1 rounded-lg border border-slate-800/70 bg-slate-950/80 p-3"
+                    >
+                      <span className={clsx('text-[11px] font-semibold uppercase tracking-wide', entry.textClass)}>
+                        {entry.icon} {entry.label}
+                      </span>
+                      <span className="text-sm font-medium text-slate-100">
+                        {formatScore(entry.value, entry.max)}
+                      </span>
+                    </div>
+                  ))}
+                  <div className="flex flex-col gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 sm:col-span-2 lg:col-span-1">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-200">
+                      🏆 {scoreSummary.total.label}
+                    </span>
+                    <span className="text-sm font-semibold text-emerald-100">
+                      {formatScore(scoreSummary.total.value, scoreSummary.total.max)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ) : null}
             <div className="space-y-4 text-xs text-slate-400">
               {formOpen ? (
                 <>
-                  <div className="space-y-2">
-                    <span className="font-medium text-slate-300">
-                      {t('gameFlow.appealForm.toneLabel')}
-                    </span>
-                    <div className="flex flex-wrap gap-2">
-                      {APPEAL_TONES.map((option) => (
-                        <Button
-                          key={option}
-                          variant={tone === option ? 'secondary' : 'ghost'}
-                          className={`!px-3 !py-1 text-xs ${
-                            tone === option
-                              ? 'border border-emerald-400'
-                              : 'border border-slate-700/60'
-                          }`}
-                          onClick={() => handleToneChange(option)}
-                          disabled={appealStatus.isPending}
-                        >
-                          {t(`gameFlow.appealForm.tones.${option}`)}
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
                   <div className="space-y-2">
                     <label
                       className="font-medium text-slate-300"
@@ -410,7 +523,7 @@ export function ResultsStage({
                     </label>
                     <textarea
                       id="results-appeal-reason"
-                      className="min-h-[120px] w-full rounded-md border border-slate-700 bg-slate-950/80 p-3 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
+                      className="min-h-[120px] w-full rounded-md border border-slate-700 bg-slate-950/80 p-3 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-phase-results/40"
                       value={reason}
                       onChange={handleReasonChange}
                       placeholder={t('gameFlow.appealForm.reasonPlaceholder')}
@@ -444,7 +557,7 @@ export function ResultsStage({
                 </>
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span>{appealHint}</span>
+                  <span className="text-slate-300">{appealHint}</span>
                   <div className="flex items-center gap-2">
                     {appealError ? (
                       <span className="text-rose-300">{appealError}</span>

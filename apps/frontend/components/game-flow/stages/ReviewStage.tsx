@@ -1,9 +1,13 @@
 import type { ChangeEventHandler, ReactNode } from 'react';
 import type { GameRoundAnswer, GameRoundRating, GameVirtueCard } from '@fairpath/shared';
+import clsx from 'clsx';
 import { Button, Card } from '@fairpath/ui';
 
 import { StageProgressBar } from '../StageProgressBar';
 import type { ActionStatus, TranslateFn } from '../types';
+import { getStageAccent } from '../theme';
+import { roomBadgeBase, roomMutedText, roomSurfaces } from '../../room-v2/styles';
+import { VIRTUE_COLORS } from '../appeals/constants';
 
 export interface ReviewStageProps {
   progressCard: ReactNode;
@@ -56,6 +60,8 @@ export function ReviewStage({
   noAssignmentLabel,
   t,
 }: ReviewStageProps) {
+  const accent = getStageAccent('review');
+
   return (
     <div className="space-y-4">
       {progressCard}
@@ -65,16 +71,16 @@ export function ReviewStage({
         total={total}
         accent="review"
       />
-      <Card className="border border-slate-800/70 bg-slate-900/70 p-6 text-slate-100">
-        <div className="space-y-4">
+      <Card className={clsx(roomSurfaces.primary, accent.surface, 'p-6 text-slate-100')}>
+        <div className="space-y-5">
           <div>
-            <h3 className="text-lg font-semibold text-amber-200">
+            <h3 className={clsx('text-lg font-semibold', accent.highlightText)}>
               {t('gameFlow.reviewTitle')}
             </h3>
-            <p className="mt-1 text-sm text-slate-300">
+            <p className="mt-1 text-sm text-slate-200">
               {t('gameFlow.reviewPrompt')}
             </p>
-            <p className="mt-2 text-xs text-slate-400">{awaitingLabel}</p>
+            <p className={clsx('mt-2 text-xs', roomMutedText)}>{awaitingLabel}</p>
           </div>
 
           {!hasAssignment ? (
@@ -82,28 +88,55 @@ export function ReviewStage({
           ) : answer == null ? (
             <p className="text-sm text-slate-400">{pendingAssignmentLabel}</p>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-5">
               {card ? (
-                <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-4">
-                  <p className="text-xs uppercase tracking-wide text-amber-300">
+                <div className={clsx('space-y-3 rounded-xl p-4', accent.secondarySurface)}>
+                  <p className={clsx('text-xs font-semibold uppercase tracking-wide', accent.label)}>
                     {t('gameFlow.reviewCardLabel')}
                   </p>
-                  <h4 className="text-base font-semibold text-amber-100">
+                  <h4 className="text-base font-semibold text-slate-100">
                     {card.title}
                   </h4>
-                  <p className="text-sm text-slate-100 whitespace-pre-wrap">
+                  <p className="text-sm text-slate-200 whitespace-pre-wrap">
                     {card.description}
                   </p>
-                  <div className="flex flex-wrap gap-3 text-xs text-slate-300">
-                    <span>🪞 {card.honesty}</span>
-                    <span>⚖ {card.justice}</span>
-                    <span>🤝 {card.responsibility}</span>
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    <span
+                      className={clsx(
+                        roomBadgeBase,
+                        VIRTUE_COLORS.honesty.bg,
+                        VIRTUE_COLORS.honesty.border,
+                        VIRTUE_COLORS.honesty.text,
+                      )}
+                    >
+                      {VIRTUE_COLORS.honesty.icon} {card.honesty.toFixed(1)}
+                    </span>
+                    <span
+                      className={clsx(
+                        roomBadgeBase,
+                        VIRTUE_COLORS.justice.bg,
+                        VIRTUE_COLORS.justice.border,
+                        VIRTUE_COLORS.justice.text,
+                      )}
+                    >
+                      {VIRTUE_COLORS.justice.icon} {card.justice.toFixed(1)}
+                    </span>
+                    <span
+                      className={clsx(
+                        roomBadgeBase,
+                        VIRTUE_COLORS.responsibility.bg,
+                        VIRTUE_COLORS.responsibility.border,
+                        VIRTUE_COLORS.responsibility.text,
+                      )}
+                    >
+                      {VIRTUE_COLORS.responsibility.icon} {card.responsibility.toFixed(1)}
+                    </span>
                   </div>
                 </div>
               ) : null}
 
               <div className="space-y-2">
-                <p className="text-xs uppercase tracking-wide text-slate-400">
+                <p className={clsx('text-xs font-semibold uppercase tracking-wide', accent.label)}>
                   {t('gameFlow.reviewAnswerLabel')}
                 </p>
                 <p className="rounded-lg border border-slate-800/70 bg-slate-950/70 p-3 text-sm text-slate-100 whitespace-pre-wrap">
@@ -113,7 +146,9 @@ export function ReviewStage({
 
               <div className="grid gap-4 md:grid-cols-3">
                 <label className="flex flex-col gap-2 text-sm text-slate-200">
-                  <span>{t('gameFlow.honestyLabel')}</span>
+                  <span className={clsx('font-medium', VIRTUE_COLORS.honesty.text)}>
+                    {t('gameFlow.honestyLabel')}
+                  </span>
                   <input
                     type="range"
                     min={0}
@@ -122,13 +157,16 @@ export function ReviewStage({
                     value={honestyValue}
                     onChange={onHonestyChange}
                     disabled={status.isPending}
+                    className={clsx('h-2 w-full rounded-lg bg-slate-800/60', VIRTUE_COLORS.honesty.accent)}
                   />
-                  <span className="text-xs text-slate-400">
+                  <span className={clsx('text-xs font-semibold', VIRTUE_COLORS.honesty.text)}>
                     {honestyValue.toFixed(1)} / {honestyMax}
                   </span>
                 </label>
                 <label className="flex flex-col gap-2 text-sm text-slate-200">
-                  <span>{t('gameFlow.justiceLabel')}</span>
+                  <span className={clsx('font-medium', VIRTUE_COLORS.justice.text)}>
+                    {t('gameFlow.justiceLabel')}
+                  </span>
                   <input
                     type="range"
                     min={0}
@@ -137,13 +175,16 @@ export function ReviewStage({
                     value={justiceValue}
                     onChange={onJusticeChange}
                     disabled={status.isPending}
+                    className={clsx('h-2 w-full rounded-lg bg-slate-800/60', VIRTUE_COLORS.justice.accent)}
                   />
-                  <span className="text-xs text-slate-400">
+                  <span className={clsx('text-xs font-semibold', VIRTUE_COLORS.justice.text)}>
                     {justiceValue.toFixed(1)} / {justiceMax}
                   </span>
                 </label>
                 <label className="flex flex-col gap-2 text-sm text-slate-200">
-                  <span>{t('gameFlow.responsibilityLabel')}</span>
+                  <span className={clsx('font-medium', VIRTUE_COLORS.responsibility.text)}>
+                    {t('gameFlow.responsibilityLabel')}
+                  </span>
                   <input
                     type="range"
                     min={0}
@@ -152,8 +193,9 @@ export function ReviewStage({
                     value={responsibilityValue}
                     onChange={onResponsibilityChange}
                     disabled={status.isPending}
+                    className={clsx('h-2 w-full rounded-lg bg-slate-800/60', VIRTUE_COLORS.responsibility.accent)}
                   />
-                  <span className="text-xs text-slate-400">
+                  <span className={clsx('text-xs font-semibold', VIRTUE_COLORS.responsibility.text)}>
                     {responsibilityValue.toFixed(1)} / {responsibilityMax}
                   </span>
                 </label>

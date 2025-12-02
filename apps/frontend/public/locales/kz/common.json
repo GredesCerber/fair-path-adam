@@ -275,6 +275,10 @@
     "noRoundScores": "Ұпай әлі есептелген жоқ.",
     "resultsDescription": "Раунд нәтижесін талқылап, жауаптарды салыстырамыз.",
     "yourAnswerLabel": "Сіздің жауабыңыз",
+    "yourAnswerScoreTitle": "Жиналған ұпайлар",
+    "yourAnswerScoreTotal": "Барлығы",
+    "yourAnswerScoreFormat": "{{value}} / {{max}}",
+    "yourAnswerScoreRatings": "Бағалау саны: {{count}}",
     "resultsTopTitle": "Раунд көшбасшылары",
     "resultsTopEmpty": "Әзірге ешкім алда келе жатқан жоқ — алғашқы ұпайларды күтеміз.",
     "resultsTopPosition": "#{{position}} орын",
@@ -285,15 +289,9 @@
     "appealPending": "Жіберілуде...",
     "appealSubmitted": "Апелляция жіберілді. Шешімді күтеміз.",
     "appealForm": {
-      "toneLabel": "Өтініш тонын таңдаңыз",
-      "tones": {
-        "calm": "Сабырлы",
-        "diplomatic": "Дипломатиялық",
-        "firm": "Нақты"
-      },
       "reasonLabel": "Комментарий (міндетті емес)",
       "reasonPlaceholder": "Бағаны неге қайта қарау керек екенін жазыңыз...",
-      "reasonHint": "Тон хостқа көңіл күйді түсінуге көмектеседі. Қысқаша түсініктеме апелляцияны күшейтеді, бірақ міндетті емес.",
+      "reasonHint": "Қысқаша түсініктеме апелляцияны күшейтеді, бірақ міндетті емес.",
       "cancel": "Бас тарту",
       "submitting": "Жіберілуде..."
     },
@@ -305,12 +303,6 @@
       "timerExpired": "Кезең уақыты аяқталды",
       "unknownPlayer": "белгісіз ойыншы",
       "appellant": "Бастамашы: {{name}}",
-      "toneLabel": "Тон: {{tone}}",
-      "tones": {
-        "calm": "тыныш",
-        "diplomatic": "дипломатиялық",
-        "firm": "нақты"
-      },
       "reasonLabel": "Себебі",
       "reasonEmpty": "Себебі көрсетілмеген",
       "submittedScore": "Бастапқы баға: {{value}}",
@@ -415,6 +407,9 @@
       "none": "Апелляция жоқ",
       "queued": "Кезекте",
       "queuedWithPosition": "#{{position}} кезекте",
+      "pending": "Басталуды күтуде",
+      "pendingWithPosition": "Басталуды күтуде · #{{position}}",
+      "playerSubmitted": "Апелляция жіберілді",
       "inDiscussion": "Талқылау жүріп жатыр",
       "inVoting": "Дауыс беру жүріп жатыр",
       "resolved": "Шешілді",

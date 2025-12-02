@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react';
+import clsx from 'clsx';
 import { Card } from '@fairpath/ui';
+
+import { roomChrome, roomMutedText, roomSurfaces } from './styles';
 
 export interface StageCanvasProps {
   /** Stage content to render */
@@ -23,9 +26,14 @@ export function StageCanvas({
   className = '',
 }: StageCanvasProps) {
   return (
-    <div className={`flex flex-col gap-4 ${className}`}>
+    <div className={clsx('flex flex-col gap-4', className)}>
       {header && (
-        <div className="sticky top-0 z-10 backdrop-blur-sm bg-slate-950/80 -mx-4 px-4 py-3 border-b border-slate-800/60">
+        <div
+          className={clsx(
+            roomChrome.sticky,
+            '-mx-4 border-x-0 border-t-0 px-4 py-3',
+          )}
+        >
           {header}
         </div>
       )}
@@ -33,7 +41,12 @@ export function StageCanvas({
         {children}
       </div>
       {footer && (
-        <div className="sticky bottom-0 z-10 backdrop-blur-sm bg-slate-950/80 -mx-4 px-4 py-3 border-t border-slate-800/60">
+        <div
+          className={clsx(
+            roomChrome.sticky,
+            '-mx-4 border-b-0 border-x-0 px-4 py-3',
+          )}
+        >
           {footer}
         </div>
       )}
@@ -74,7 +87,7 @@ export function StageHeader({
           {stageLabel}
         </span>
         {progressLabel && (
-          <span className="text-sm text-slate-400">{progressLabel}</span>
+          <span className={clsx('text-sm', roomMutedText)}>{progressLabel}</span>
         )}
       </div>
       {timerLabel && (
@@ -168,8 +181,8 @@ export function CardSituation({
   };
 
   return (
-    <Card className="border border-slate-800/60 bg-slate-900/70 overflow-hidden">
-      <div className="p-4 space-y-4">
+    <Card className={clsx(roomSurfaces.primary, 'overflow-hidden')}>
+      <div className="space-y-4 p-5">
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
           <h3 className="text-lg font-semibold text-slate-100">{title}</h3>
@@ -181,7 +194,7 @@ export function CardSituation({
         </div>
 
         {/* Description */}
-        <p className="text-sm text-slate-300 leading-relaxed">{description}</p>
+        <p className={clsx('text-sm leading-relaxed', roomMutedText)}>{description}</p>
 
         {/* Virtue impacts */}
         {virtues && (Object.values(virtues).some(v => v !== undefined && v > 0)) && (
@@ -206,8 +219,8 @@ export function CardSituation({
 
         {/* Guidance */}
         {guidance && (
-          <div className="rounded-lg border border-slate-700/60 bg-slate-800/40 p-3">
-            <p className="text-xs text-slate-400 italic">{guidance}</p>
+          <div className="rounded-xl border border-slate-800/60 bg-slate-900/70 p-4">
+            <p className={clsx('text-xs italic', roomMutedText)}>{guidance}</p>
           </div>
         )}
       </div>

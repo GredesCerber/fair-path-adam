@@ -1014,14 +1014,16 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
   }
 
   private updateScoreboard(session: GameSession) {
-    const rounds: RoundInternal[] = [];
-    rounds.push(...session.completedRounds);
+    const roundsByNumber = new Map<number, RoundInternal>();
+    for (const round of session.completedRounds) {
+      roundsByNumber.set(round.roundNumber, round);
+    }
     if (
       session.currentRound &&
       (session.currentRound.phase === 'results' ||
         session.currentRound.phase === 'complete')
     ) {
-      rounds.push(session.currentRound);
+      roundsByNumber.set(session.currentRound.roundNumber, session.currentRound);
     }
 
     const accumulators = new Map<string, ScoreAccumulator>();
@@ -1039,23 +1041,49 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       });
     }
 
-    for (const round of rounds) {
+    const scoresByPlayer = new Map<string, Map<number, GameRoundScore>>();
+
+    for (const round of roundsByNumber.values()) {
       for (const score of round.scores) {
-        const accumulator = accumulators.get(score.playerId);
-        if (!accumulator) {
+        if (!accumulators.has(score.playerId)) {
           continue;
         }
-        accumulator.totalPoints += score.totalPoints;
-        accumulator.honestyTotal += score.honestyScore;
-        accumulator.justiceTotal += score.justiceScore;
-        accumulator.responsibilityTotal += score.responsibilityScore;
-        accumulator.rounds = [
-          ...accumulator.rounds.filter(
-            (item) => item.roundNumber !== score.roundNumber,
-          ),
-          score,
-        ];
+        let perRound = scoresByPlayer.get(score.playerId);
+        if (!perRound) {
+          perRound = new Map<number, GameRoundScore>();
+          scoresByPlayer.set(score.playerId, perRound);
+        }
+        perRound.set(round.roundNumber, score);
       }
+    }
+
+    for (const [playerId, accumulator] of accumulators) {
+      const perRound = scoresByPlayer.get(playerId);
+      if (!perRound || perRound.size === 0) {
+        continue;
+      }
+
+      const orderedScores = [...perRound.entries()]
+        .sort((a, b) => a[0] - b[0])
+        .map(([, score]) => score);
+
+      let totalPoints = 0;
+      let honestyTotal = 0;
+      let justiceTotal = 0;
+      let responsibilityTotal = 0;
+
+      for (const score of orderedScores) {
+        totalPoints += score.totalPoints;
+        honestyTotal += score.honestyScore;
+        justiceTotal += score.justiceScore;
+        responsibilityTotal += score.responsibilityScore;
+      }
+
+      accumulator.totalPoints = totalPoints;
+      accumulator.honestyTotal = honestyTotal;
+      accumulator.justiceTotal = justiceTotal;
+      accumulator.responsibilityTotal = responsibilityTotal;
+      accumulator.rounds = orderedScores;
     }
 
     session.scoreboard = accumulators;

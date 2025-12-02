@@ -29,7 +29,6 @@ import {
   RoundAppealTone,
 } from '@fairpath/shared';
 import { Lobby } from '../../components/Lobby';
-import { RoomOverview } from '../../components/RoomOverview';
 import { TimelinePanel } from '../../components/TimelinePanel';
 import { GameView } from '../../components/GameView';
 import {
@@ -780,6 +779,13 @@ export default function GameRoomPage() {
           return;
         }
 
+        const sanitizeRatingValue = (value: number) => {
+          if (!Number.isFinite(value)) {
+            return 0;
+          }
+          return Math.max(0, value);
+        };
+
         setFlowRatingStatus({ isPending: true, error: null });
         socketClient.emit(
           'game:submitRating',
@@ -787,9 +793,9 @@ export default function GameRoomPage() {
             roomId,
             reviewerId: self.id,
             answerId: input.answerId,
-            honesty: Math.max(0, Math.min(1, input.honesty)),
-            justice: Math.max(0, Math.min(1, input.justice)),
-            responsibility: Math.max(0, Math.min(1, input.responsibility)),
+            honesty: sanitizeRatingValue(input.honesty),
+            justice: sanitizeRatingValue(input.justice),
+            responsibility: sanitizeRatingValue(input.responsibility),
           },
           (
             ack: SocketAck<
@@ -1658,50 +1664,39 @@ export default function GameRoomPage() {
 
         {room ? (
           room.status === 'LOBBY' ? (
-            <section className="grid gap-6 lg:grid-cols-[2fr,1fr]">
-              <div className="space-y-6">
-                <Lobby
-                  players={players}
-                  spectators={spectators}
-                  roomCode={room.code}
-                  shareUrl={shareUrl ?? undefined}
-                  isPrivateRoom={Boolean(room.isPrivate)}
-                  self={self ?? undefined}
-                  isSpectator={isSpectator}
-                  onToggleReady={self ? handleToggleReady : undefined}
-                  readyDisabled={readyDisabled}
-                  hostActionsEnabled={hostLobbyActionsEnabled}
-                  onStart={hostLobbyActionsEnabled ? handleStart : undefined}
-                  startDisabled={startDisabled}
-                  onToggleBot={
-                    hostLobbyActionsEnabled ? handleToggleBot : undefined
-                  }
-                  botEnabled={Boolean(room.config?.botEnabled)}
-                  configUpdating={configUpdating}
-                  readyThreshold={readyThreshold}
-                  onDeleteRoom={isHost ? handleDeleteRoom : undefined}
-                  deleteDisabled={deletePending}
-                  deleting={deletePending}
-                  onEndRoom={canEndRoom ? handleEndRoom : undefined}
-                  endDisabled={endPending || deletePending}
-                  ending={endPending}
-                  onOpenSettings={
-                    isHost ? () => setSettingsOpen(true) : undefined
-                  }
-                  settingsDisabled={configUpdating}
-                />
-
-                <TimelinePanel events={timelineEvents} loading={loading} />
-              </div>
-
-              <RoomOverview
-                hostName={hostName}
-                status={room.status}
-                phase={room.phase}
-                timers={state?.timers ?? {}}
-                timeline={timelineEvents}
+            <section className="space-y-6">
+              <Lobby
+                players={players}
+                spectators={spectators}
+                roomCode={room.code}
+                shareUrl={shareUrl ?? undefined}
+                isPrivateRoom={Boolean(room.isPrivate)}
+                self={self ?? undefined}
+                isSpectator={isSpectator}
+                onToggleReady={self ? handleToggleReady : undefined}
+                readyDisabled={readyDisabled}
+                hostActionsEnabled={hostLobbyActionsEnabled}
+                onStart={hostLobbyActionsEnabled ? handleStart : undefined}
+                startDisabled={startDisabled}
+                onToggleBot={
+                  hostLobbyActionsEnabled ? handleToggleBot : undefined
+                }
                 botEnabled={Boolean(room.config?.botEnabled)}
+                configUpdating={configUpdating}
+                readyThreshold={readyThreshold}
+                onDeleteRoom={isHost ? handleDeleteRoom : undefined}
+                deleteDisabled={deletePending}
+                deleting={deletePending}
+                onEndRoom={canEndRoom ? handleEndRoom : undefined}
+                endDisabled={endPending || deletePending}
+                ending={endPending}
+                onOpenSettings={
+                  isHost ? () => setSettingsOpen(true) : undefined
+                }
+                settingsDisabled={configUpdating}
               />
+
+              <TimelinePanel events={timelineEvents} loading={loading} />
             </section>
           ) : (
             <section className="space-y-6">

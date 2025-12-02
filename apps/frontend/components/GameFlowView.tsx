@@ -252,13 +252,16 @@ export function GameFlowView({
     () => currentRound?.reviewAssignments ?? [],
     [currentRound?.reviewAssignments],
   );
+  const selfId = self?.id ?? self?.userId ?? null;
   const roundScores = useMemo(() => currentRound?.scores ?? [], [currentRound?.scores]);
+  const selfRoundScore = useMemo(
+    () => (selfId ? roundScores.find((score) => score.playerId === selfId) ?? null : null),
+    [roundScores, selfId],
+  );
   const scoreboardSource = state?.scoreboard;
   const scoreboard = useMemo(() => scoreboardSource ?? [], [scoreboardSource]);
   const finalResults = state?.finalResults ?? null;
   const totalRounds = state?.config.totalRounds ?? room.roundLimit ?? 0;
-
-  const selfId = self?.id ?? self?.userId ?? null;
   const currentLanguage = i18n.language ?? 'ru';
 
   const answersSubmitted = answers.length;
@@ -698,7 +701,7 @@ export function GameFlowView({
   }, [appealRating, currentRoundPhase]);
 
   const handleAppealSubmit = useCallback(
-    async (input: { tone: RoundAppealTone; reason?: string | null }) => {
+    async (input: { reason?: string | null }) => {
       if (
         !onSubmitAppeal ||
         !existingAnswer ||
@@ -719,7 +722,6 @@ export function GameFlowView({
           roundNumber: currentRound.roundNumber,
           justice: appealRating.justice,
           responsibility: appealRating.responsibility,
-          tone: input.tone,
           reason: input.reason ?? null,
         });
 
@@ -1053,6 +1055,7 @@ export function GameFlowView({
       appealButtonDisabled,
       onAppealSubmit: handleAppealSubmit,
       existingAnswer,
+      selfRoundScore,
       isHost,
       activeAppeal,
       appealQueue,
@@ -1066,6 +1069,7 @@ export function GameFlowView({
       handleAppealSubmit,
       currentRoundNumber,
       existingAnswer,
+      selfRoundScore,
       activeAppeal,
       appealQueue,
       handleAppealAdvance,

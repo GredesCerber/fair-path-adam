@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'crypto';
+import type { Prisma } from '@prisma/client';
 import type {
   GameScoreboardEntry,
   PlayerState,
@@ -1433,41 +1434,84 @@ export async function commitFinalScoreboard(
       await roomManager.deleteSnapshot(roomId);
       throw withStatus(new Error('room_not_found'), 404);
     }
+    // Build updates for both Player and User aggregates.
+    // First, resolve player -> user mapping for the provided player ids.
+    const playerIds = scoreboard.map((s) => s.playerId);
+    const players = await prisma.player.findMany({
+      where: { id: { in: playerIds } },
+      select: { id: true, userId: true },
+    });
+    const playerMap = new Map(players.map((p) => [p.id, p.userId]));
 
-    const updates = scoreboard
-      .map((entry) => {
-        const honestyDelta = normalizeScoreDelta(entry.honestyTotal);
-        const fairnessDelta = normalizeScoreDelta(entry.justiceTotal);
-        const responsibilityDelta = normalizeScoreDelta(
-          entry.responsibilityTotal,
+    const roundsToAdd = current.currentRound ?? current.roundLimit ?? 0;
+
+    // Determine max total to mark winners.
+    const maxTotal = scoreboard.reduce(
+      (acc, entry) => Math.max(acc, normalizeScoreDelta(entry.totalPoints)),
+      Number.NEGATIVE_INFINITY,
+    );
+
+    const txOps: Prisma.PrismaPromise<unknown>[] = [];
+
+    for (const entry of scoreboard) {
+      const honestyDelta = normalizeScoreDelta(entry.honestyTotal);
+      const fairnessDelta = normalizeScoreDelta(entry.justiceTotal);
+      const responsibilityDelta = normalizeScoreDelta(entry.responsibilityTotal);
+      const reputationDelta = normalizeScoreDelta(entry.totalPoints);
+
+      const playerUpdateNeeded =
+        honestyDelta !== 0 || fairnessDelta !== 0 || responsibilityDelta !== 0 || reputationDelta !== 0;
+
+      if (playerUpdateNeeded) {
+        txOps.push(
+          prisma.player.update({
+            where: { id: entry.playerId },
+            data: {
+              honesty: { increment: honestyDelta },
+              fairness: { increment: fairnessDelta },
+              responsibility: { increment: responsibilityDelta },
+              reputation: { increment: reputationDelta },
+            },
+          }),
         );
-        const reputationDelta = normalizeScoreDelta(entry.totalPoints);
+      }
 
-        if (
-          honestyDelta === 0 &&
-          fairnessDelta === 0 &&
-          responsibilityDelta === 0 &&
-          reputationDelta === 0
-        ) {
-          return null;
+      const userId = playerMap.get(entry.playerId) ?? null;
+      if (userId && userId !== BOT_USER_ID) {
+        const userData: Prisma.UserUpdateInput = {};
+        if (honestyDelta !== 0) {
+          userData.honestyPoints = { increment: honestyDelta };
+        }
+        if (fairnessDelta !== 0) {
+          userData.fairnessPoints = { increment: fairnessDelta };
+        }
+        if (responsibilityDelta !== 0) {
+          userData.responsibilityPoints = { increment: responsibilityDelta };
+        }
+        if (reputationDelta !== 0) {
+          userData.reputation = { increment: reputationDelta };
         }
 
-        return prisma.player.update({
-          where: { id: entry.playerId },
-          data: {
-            honesty: { increment: honestyDelta },
-            fairness: { increment: fairnessDelta },
-            responsibility: { increment: responsibilityDelta },
-            reputation: { increment: reputationDelta },
-          },
-        });
-      })
-      .filter((item): item is ReturnType<typeof prisma.player.update> =>
-        Boolean(item),
-      );
+        userData.gamesPlayed = { increment: 1 };
+        if (roundsToAdd > 0) {
+          userData.roundsPlayed = { increment: roundsToAdd };
+        }
 
-    if (updates.length > 0) {
-      await prisma.$transaction(updates);
+        if (reputationDelta === maxTotal) {
+          userData.gamesWon = { increment: 1 };
+        }
+
+        txOps.push(
+          prisma.user.update({
+            where: { id: userId },
+            data: userData,
+          }),
+        );
+      }
+    }
+
+    if (txOps.length > 0) {
+      await prisma.$transaction(txOps);
     }
 
     const refreshed = await fetchRoomWithRelations(roomId);

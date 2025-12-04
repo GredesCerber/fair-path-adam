@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import type { GetStaticPropsContext } from 'next';
@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/router';
 import type { AgeCategory, User } from '@fairpath/shared';
 import { clearStoredAdminFlag, setStoredAdminFlag } from '../../lib/admin';
+import { subscribeProfileRefresh } from '../../lib/profileSync';
 
 const backendUrl =
   process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4200';
@@ -87,35 +88,42 @@ export default function ProfilePage() {
   const [emailLoading, setEmailLoading] = useState(false);
   const [passwordLoading, setPasswordLoading] = useState(false);
 
-  useEffect(() => {
-    const token =
-      typeof window !== 'undefined'
-        ? localStorage.getItem('accessToken')
-        : null;
-    if (!token) {
-      setProfileError({ key: 'not_authenticated' });
-      setLoadingProfile(false);
-      router.replace('/auth/login');
-      clearStoredAdminFlag();
-      return;
-    }
+  const fetchProfile = useCallback(
+    async (options?: { silent?: boolean; signal?: AbortSignal }) => {
+      const silent = options?.silent ?? false;
+      const signal = options?.signal;
+      const token =
+        typeof window !== 'undefined'
+          ? localStorage.getItem('accessToken')
+          : null;
 
-    const abort = new AbortController();
+      if (!token) {
+        setProfileError({ key: 'not_authenticated' });
+        clearStoredAdminFlag();
+        if (!silent) {
+          setLoadingProfile(false);
+        }
+        router.replace('/auth/login');
+        return;
+      }
 
-    async function fetchProfile() {
+      if (!silent) {
+        setLoadingProfile(true);
+      }
+
       try {
         const res = await fetch(`${backendUrl}/api/profile`, {
           method: 'GET',
           headers: {
             Authorization: `Bearer ${token}`,
           },
-          signal: abort.signal,
+          signal,
         });
 
         if (res.status === 401) {
           setProfileError({ key: 'unauthorized' });
-          router.replace('/auth/login');
           clearStoredAdminFlag();
+          router.replace('/auth/login');
           return;
         }
 
@@ -141,21 +149,35 @@ export default function ProfilePage() {
           email: json.profile?.email ?? '',
           currentPassword: '',
         });
+        setProfileError(null);
       } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError')
+        if (error instanceof DOMException && error.name === 'AbortError') {
           return;
+        }
         const message = formatErrorMessage(error);
         console.error(error);
         setProfileError({ key: 'generic', message });
       } finally {
-        setLoadingProfile(false);
+        if (!silent) {
+          setLoadingProfile(false);
+        }
       }
-    }
+    },
+    [router],
+  );
 
-    fetchProfile();
-
+  useEffect(() => {
+    const abort = new AbortController();
+    void fetchProfile({ signal: abort.signal });
     return () => abort.abort();
-  }, [router]);
+  }, [fetchProfile]);
+
+  useEffect(() => {
+    const unsubscribe = subscribeProfileRefresh(() => {
+      void fetchProfile({ silent: true });
+    });
+    return unsubscribe;
+  }, [fetchProfile]);
 
   const stats = useMemo(() => {
     if (!profile) return null;

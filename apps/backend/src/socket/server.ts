@@ -469,9 +469,20 @@ export function registerSocketServer(server: http.Server) {
             code: 'config_unavailable',
           });
         }
+        const isPrivate = Boolean(
+          typeof state.room.isPrivate === 'boolean'
+            ? state.room.isPrivate
+            : state.room.config?.privacy === 'PRIVATE',
+        );
+        const passwordChanged = Boolean(
+          payload?.patch &&
+            Object.prototype.hasOwnProperty.call(payload.patch, 'password'),
+        );
         const configPayload: RoomConfigChangedPayload = {
           roomId: room.id,
           config: state.room.config as RoomConfigChangedPayload['config'],
+          isPrivate,
+          passwordChanged,
         };
         io.to(room.id).emit('room:config-changed', configPayload);
         sendAck(ack, configPayload);

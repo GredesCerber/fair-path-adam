@@ -25,6 +25,27 @@ import { getStageAccent } from '../theme';
 import { roomBadgeBase, roomMutedText, roomSurfaces } from '../../room-v2/styles';
 import { VIRTUE_COLORS } from '../appeals/constants';
 
+const EMPTY_ROUND_SCORE: Pick<
+  GameRoundScore,
+  | 'honestyScore'
+  | 'justiceScore'
+  | 'responsibilityScore'
+  | 'totalPoints'
+  | 'cardHonesty'
+  | 'cardJustice'
+  | 'cardResponsibility'
+  | 'ratingsCount'
+> = {
+  honestyScore: 0,
+  justiceScore: 0,
+  responsibilityScore: 0,
+  totalPoints: 0,
+  cardHonesty: 0,
+  cardJustice: 0,
+  cardResponsibility: 0,
+  ratingsCount: 0,
+};
+
 export interface ResultsStageProps {
   progressCard: ReactNode;
   roundScores: GameRoundScore[];
@@ -101,14 +122,22 @@ export function ResultsStage({
 
   const topScores = useMemo(() => sortedScores.slice(0, 3), [sortedScores]);
 
-  const scoreSummary = useMemo(() => {
-    if (!selfRoundScore) {
-      return null;
+  const formatSingleValue = useCallback((value: number) => {
+    if (!Number.isFinite(value)) {
+      return '0';
     }
+    const normalized = Math.round(value * 10) / 10;
+    const isWhole = Math.abs(normalized - Math.round(normalized)) < 1e-9;
+    return isWhole ? Math.round(normalized).toString() : normalized.toFixed(1);
+  }, []);
+
+  const scoreSummary = useMemo(() => {
+    const resolvedSelfScore = selfRoundScore ?? EMPTY_ROUND_SCORE;
+    const hasRecordedScores = Boolean(selfRoundScore);
     const totalMax = Math.max(
-      selfRoundScore.cardHonesty +
-        selfRoundScore.cardJustice +
-        selfRoundScore.cardResponsibility,
+      resolvedSelfScore.cardHonesty +
+        resolvedSelfScore.cardJustice +
+        resolvedSelfScore.cardResponsibility,
       0,
     );
 
@@ -134,42 +163,43 @@ export function ResultsStage({
         {
           key: 'honesty' as const,
           label: honestyLabel,
-          value: selfRoundScore.honestyScore,
-          max: selfRoundScore.cardHonesty,
+          value: resolvedSelfScore.honestyScore,
+          max: resolvedSelfScore.cardHonesty,
           icon: VIRTUE_COLORS.honesty.icon,
           textClass: VIRTUE_COLORS.honesty.text,
         },
         {
           key: 'justice' as const,
           label: justiceLabel,
-          value: selfRoundScore.justiceScore,
-          max: selfRoundScore.cardJustice,
+          value: resolvedSelfScore.justiceScore,
+          max: resolvedSelfScore.cardJustice,
           icon: VIRTUE_COLORS.justice.icon,
           textClass: VIRTUE_COLORS.justice.text,
         },
         {
           key: 'responsibility' as const,
           label: responsibilityLabel,
-          value: selfRoundScore.responsibilityScore,
-          max: selfRoundScore.cardResponsibility,
+          value: resolvedSelfScore.responsibilityScore,
+          max: resolvedSelfScore.cardResponsibility,
           icon: VIRTUE_COLORS.responsibility.icon,
           textClass: VIRTUE_COLORS.responsibility.text,
         },
       ],
       total: {
         label: totalLabel,
-        value: selfRoundScore.totalPoints,
+        value: resolvedSelfScore.totalPoints,
         max: totalMax,
       },
-      ratings: selfRoundScore.ratingsCount,
+      ratings: resolvedSelfScore.ratingsCount ?? 0,
+      hasRecordedScores,
     };
   }, [labels, selfRoundScore, translateWithFallback]);
 
   const formatScore = useCallback(
     (value: number, max: number) => {
       if (max > 0 && Number.isFinite(max)) {
-        const valueText = value.toFixed(1);
-        const maxText = max.toFixed(1);
+        const valueText = formatSingleValue(value);
+        const maxText = formatSingleValue(max);
         const formatted = t('gameFlow.yourAnswerScoreFormat', {
           value: valueText,
           max: maxText,
@@ -179,9 +209,9 @@ export function ResultsStage({
           ? `${valueText} / ${maxText}`
           : formatted;
       }
-      return value.toFixed(1);
+      return formatSingleValue(value);
     },
-    [t],
+    [formatSingleValue, t],
   );
 
   const appealLookup = useMemo(
@@ -474,6 +504,42 @@ export function ResultsStage({
             <div className="hidden md:block">{renderScoreboardTable()}</div>
           </div>
         )}
+        {(existingAnswer || selfRoundScore) && scoreSummary ? (
+          <div className="mt-6 rounded-xl border border-slate-800/60 bg-slate-950/60 p-4">
+            <div className="flex items-center justify-between text-xs text-slate-400">
+              <span className="font-semibold text-slate-200">
+                {t('gameFlow.resultsVirtueSummaryTitle', {
+                  defaultValue: t('gameFlow.yourAnswerScoreTitle'),
+                })}
+              </span>
+              <span>
+                {t('gameFlow.yourAnswerScoreRatings', {
+                  count: scoreSummary.ratings,
+                })}
+              </span>
+            </div>
+            <dl className="mt-3 grid gap-2 text-sm text-slate-200 sm:grid-cols-3">
+              {scoreSummary.entries.map((entry) => (
+                <div
+                  key={`virtue-summary-${entry.key}`}
+                  className="flex items-center justify-between rounded-lg border border-slate-800/60 bg-slate-900/60 px-3 py-2"
+                >
+                  <span className="text-[11px] uppercase tracking-wide text-slate-400">
+                    {entry.label}
+                  </span>
+                  <span className="font-semibold text-slate-100">
+                    {formatSingleValue(entry.value)}
+                  </span>
+                </div>
+              ))}
+            </dl>
+            {!scoreSummary.hasRecordedScores ? (
+              <p className="mt-2 text-xs text-slate-500">
+                {t('gameFlow.resultsVirtueSummaryHint')}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
         {existingAnswer ? (
           <div className={clsx('mt-6 space-y-3 rounded-xl p-4', accent.secondarySurface)}>
             <h4 className={clsx('text-sm font-semibold', accent.highlightText)}>{yourAnswerLabel}</h4>

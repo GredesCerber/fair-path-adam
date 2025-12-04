@@ -44,6 +44,7 @@ import {
 import { RoomExperience } from './room-v2';
 import { isRoomUiV2Enabled } from '../lib/featureFlags';
 import { socketClient } from '../lib/socket';
+import { emitProfileRefreshSignal } from '../lib/profileSync';
 
 export type SubmitAppealInput = {
   answerId: string;
@@ -428,6 +429,7 @@ export function GameFlowView({
         { roomId: room.id },
         (ack: FinalizeAck) => {
           if (ack && ack.ok) {
+            emitProfileRefreshSignal();
             setFinalizeStatus({ isPending: false, error: null });
             return;
           }
@@ -927,7 +929,6 @@ export function GameFlowView({
   const progressCard = useMemo(
     () => (
       <Card className="border border-slate-800/70 bg-slate-950/60 p-4 text-slate-200">
-      submitDisabled: ratingSubmitDisabled,
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <div>
             <p className="text-xs uppercase tracking-wide text-slate-500">
@@ -1423,7 +1424,7 @@ export function GameFlowView({
           role="presentation"
         >
           <div
-            className="w-full max-w-2xl"
+            className="w-full max-w-3xl"
             onClick={(event) => event.stopPropagation()}
           >
             <Card

@@ -1,5 +1,5 @@
 import type { GameFinalResults, GameScoreboardEntry, PlayerState } from '@fairpath/shared';
-import { Card } from '@fairpath/ui';
+import { Button, Card } from '@fairpath/ui';
 
 import { ScoreboardTable } from '../ScoreboardTable';
 import type {
@@ -47,6 +47,25 @@ export function FinalStage({
 }: FinalStageProps) {
   const entries = finalResults?.scoreboard ?? scoreboard;
   const titleEntries = finalResults?.titles ?? [];
+  const formattedCommittedAt = formatCommittedAt(statsCommittedAt);
+  const safeFinalizeStatus: ActionStatus = finalizeStatus ?? {
+    isPending: false,
+    error: null,
+  };
+  const statusLabel = statsCommittedAt
+    ? t('gameFlow.finalStage.committedMessage', {
+        time: formattedCommittedAt ?? '--:--',
+      })
+    : isHost
+      ? t('gameFlow.finalStage.hostPending')
+      : t('gameFlow.finalStage.audiencePending');
+  const hintLabel = statsCommittedAt
+    ? t('gameFlow.finalStage.committedHint')
+    : t('gameFlow.finalStage.pendingHint');
+  const canFinalize = Boolean(onFinalize) && !statsCommittedAt;
+  const buttonLabel = safeFinalizeStatus.isPending
+    ? t('gameFlow.finalStage.finalizing')
+    : t('gameFlow.finalStage.finalizeButton');
   return (
     <div className="space-y-4">
       <Card className="border border-slate-800/70 bg-slate-900/60 p-4 text-slate-200">
@@ -77,6 +96,28 @@ export function FinalStage({
           </ul>
         </Card>
       ) : null}
+
+      <Card className="border border-slate-800/60 bg-slate-900/70 p-4 text-slate-200">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-slate-100">{statusLabel}</p>
+            <p className="text-xs text-slate-400">{hintLabel}</p>
+          </div>
+          {canFinalize && onFinalize ? (
+            <Button
+              onClick={onFinalize}
+              disabled={safeFinalizeStatus.isPending}
+            >
+              {buttonLabel}
+            </Button>
+          ) : null}
+        </div>
+        {safeFinalizeStatus.error ? (
+          <p className="mt-2 text-sm text-rose-300">
+            {safeFinalizeStatus.error}
+          </p>
+        ) : null}
+      </Card>
     </div>
   );
 }

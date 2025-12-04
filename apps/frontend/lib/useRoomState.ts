@@ -130,21 +130,50 @@ export function useRoomState(roomId?: string | null) {
       if (payload.roomId !== activeRoomId.current) {
         return;
       }
+
+      let shouldResetJoinCredentials = Boolean(payload.passwordChanged);
+
       setState((prev) => {
         if (!prev) {
           return prev;
         }
+        const nextConfig = {
+          ...(prev.room.config ?? {}),
+          ...payload.config,
+        };
+        const nextPrivacy =
+          typeof nextConfig.privacy === 'string'
+            ? nextConfig.privacy
+            : prev.room.config?.privacy;
+        const prevPrivacy = prev.room.config?.privacy;
+        const privacyChanged =
+          typeof prevPrivacy === 'string' &&
+          typeof nextPrivacy === 'string' &&
+          prevPrivacy !== nextPrivacy;
+        const nextIsPrivate =
+          typeof payload.isPrivate === 'boolean'
+            ? payload.isPrivate
+            : nextPrivacy === 'PRIVATE';
+        const isPrivateChanged = Boolean(prev.room.isPrivate) !== nextIsPrivate;
+
+        if (privacyChanged || isPrivateChanged) {
+          shouldResetJoinCredentials = true;
+        }
+
         return {
           ...prev,
           room: {
             ...prev.room,
-            config: {
-              ...(prev.room.config ?? {}),
-              ...payload.config,
-            },
+            isPrivate: nextIsPrivate,
+            config: nextConfig,
           },
         };
       });
+
+      if (shouldResetJoinCredentials) {
+        joinCredentialsRef.current.password = null;
+        setPasswordPrompt({ required: false, error: null });
+      }
     };
 
     const handleDeleted = (payload: RoomDeletedPayload) => {

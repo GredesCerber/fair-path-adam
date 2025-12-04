@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import type {
   GameRoundAnswer,
   GameVirtueCard,
@@ -26,6 +26,7 @@ import {
   GAME_STAGES,
 } from '../appeals/constants';
 import { DiscussionFeed } from '../appeals/DiscussionFeed';
+import MobileChatOverlay from './MobileChatOverlay';
 import { HostConsole } from '../appeals/HostConsole';
 import { AppealQueueTable } from '../appeals/AppealQueueTable';
 import { AppealHistoryTable } from '../appeals/AppealHistoryTable';
@@ -833,6 +834,14 @@ export function AppealPanel({
     [appeal.discussion],
   );
 
+  const latestMessageId =
+    orderedMessages.length > 0 ? orderedMessages[orderedMessages.length - 1].id : null;
+  const [lastSeenMessageId, setLastSeenMessageId] = useState<string | null>(latestMessageId);
+  const [unreadMessages, setUnreadMessages] = useState(0);
+  const [isMobileChatOpen, setIsMobileChatOpen] = useState(false);
+  const hasDiscussionMessages = orderedMessages.length > 0;
+  const showChatTrigger = hasDiscussionMessages || appeal.stage !== 'PENDING';
+
   const [messageDraft, setMessageDraft] = useState('');
   const [discussionDuration, setDiscussionDuration] = useState('180');
   const [votingDuration, setVotingDuration] = useState('120');
@@ -863,6 +872,41 @@ export function AppealPanel({
     setFinalResponsibilityInput(toInput(appeal.finalResponsibility));
     setNotes(appeal.resolutionNotes ?? '');
   }, [appeal.finalHonesty, appeal.finalJustice, appeal.finalResponsibility, appeal.id, appeal.resolutionNotes]);
+
+  useEffect(() => {
+    if (!latestMessageId) {
+      setUnreadMessages(0);
+      return;
+    }
+    if (isMobileChatOpen) {
+      setUnreadMessages(0);
+      setLastSeenMessageId(latestMessageId);
+      return;
+    }
+    if (!lastSeenMessageId) {
+      setUnreadMessages(orderedMessages.length);
+      return;
+    }
+    if (latestMessageId !== lastSeenMessageId) {
+      const lastSeenIndex = orderedMessages.findIndex((msg) => msg.id === lastSeenMessageId);
+      const count =
+        lastSeenIndex === -1
+          ? orderedMessages.length
+          : Math.max(orderedMessages.length - lastSeenIndex - 1, 0);
+      setUnreadMessages(count);
+    }
+  }, [isMobileChatOpen, lastSeenMessageId, latestMessageId, orderedMessages]);
+
+  useEffect(() => {
+    if (!isMobileChatOpen || typeof document === 'undefined') {
+      return;
+    }
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [isMobileChatOpen]);
 
   // Get card max values for sliders
   const honestyMax = card?.honesty ?? 1;
@@ -1037,7 +1081,7 @@ export function AppealPanel({
   return (
     <section className="space-y-4">
       {/* Sticky Progress Header - mobile optimized */}
-      <div className="sticky top-0 z-10 -mx-4 px-4 py-3 backdrop-blur-md bg-slate-950/90 border-b border-slate-800/60 md:static md:mx-0 md:p-0 md:border-0 md:bg-transparent md:backdrop-blur-none">
+      <div className="-mx-4 px-4 py-3 border-b border-slate-800/60 bg-slate-950/90 md:mx-0 md:p-0 md:border-0 md:bg-transparent">
         <Card className="rounded-xl border border-emerald-400/25 bg-gradient-to-br from-slate-950 via-slate-950/80 to-slate-900 p-4 md:p-6 text-slate-100">
           {/* Header with phase, timer, initiator, status */}
           <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
@@ -1173,8 +1217,8 @@ export function AppealPanel({
             ) : null}
           </div>
 
-          {/* Discussion with sticky composer on mobile */}
-          <Card className="rounded-xl border border-slate-800/70 bg-slate-950/70 p-4">
+          {/* Discussion inline for tablet/desktop */}
+          <Card className="hidden md:flex md:flex-col rounded-xl border border-slate-800/70 bg-slate-950/70 p-4">
             <p className="text-[10px] md:text-xs uppercase tracking-wide text-emerald-300">
               {t('gameFlow.appealPanel.discussionHeading')}
             </p>
@@ -1553,6 +1597,32 @@ export function AppealPanel({
           </div>
         </div>
       </div>
+      <MobileChatOverlay
+        isOpen={isMobileChatOpen}
+        unreadCount={unreadMessages}
+        onOpen={() => {
+          setIsMobileChatOpen(true);
+          setUnreadMessages(0);
+          if (latestMessageId) {
+            setLastSeenMessageId(latestMessageId);
+          }
+        }}
+        onClose={() => {
+          setIsMobileChatOpen(false);
+          if (latestMessageId) {
+            setLastSeenMessageId(latestMessageId);
+          }
+        }}
+        appeal={appeal}
+        players={players}
+        selfId={selfId}
+        isHost={isHost}
+        t={t}
+        onSubmitAppealComment={onSubmitAppealComment}
+        commentStatus={commentStatus}
+        roundNumber={roundNumber}
+        visible={showChatTrigger}
+      />
     </section>
   );
 }

@@ -281,6 +281,8 @@
     "yourAnswerScoreTotal": "Барлығы",
     "yourAnswerScoreFormat": "{{value}} / {{max}}",
     "yourAnswerScoreRatings": "Бағалау саны: {{count}}",
+    "resultsVirtueSummaryTitle": "Ізгілік ұпайлары",
+    "resultsVirtueSummaryHint": "Белгілі бір ізгілікке ұпай берілмесе, мұнда 0 көрсетіледі.",
     "resultsTopTitle": "Раунд көшбасшылары",
     "resultsTopEmpty": "Әзірге ешкім алда келе жатқан жоқ — алғашқы ұпайларды күтеміз.",
     "resultsTopPosition": "#{{position}} орын",
@@ -626,7 +628,8 @@
       },
       "validation": {
         "requiredFields": "Сандар нөлден үлкен болуы қажет.",
-        "invalidLimits": "Мин. ойыншылар саны макс. мәннен аспауы тиіс."
+        "invalidLimits": "Мин. ойыншылар саны макс. мәннен аспауы тиіс.",
+        "minPlayersFloor": "Бастау үшін кемінде екі ойыншы керек."
       }
     },
     "actions": {
@@ -638,7 +641,7 @@
       "updatingReady": "Жаңартылуда...",
       "start": "Ойынды бастау",
       "starting": "Басталуда...",
-      "startDisabledTooltip": "Қосымша дайын ойыншылар керек",
+      "startDisabledTooltip": "Кем дегенде екі дайын ойыншы керек",
       "refresh": "Күйді жаңарту",
       "enableBot": "FairBot қосу",
       "disableBot": "FairBot өшіру",
@@ -782,6 +785,15 @@
       "modalTitle": "Бөлмеге қосылу QR-коды",
       "qrHelp": "Сілтемені ашу үшін QR кодты сканерлеңіз",
       "privateNotice": "Жеке бөлмелер жалпы тізімде көрінбейді — сілтемені немесе кодты тікелей жіберіңіз.",
+      "privateConfirm": {
+        "title": "Жеке бөлме",
+        "link": "Сілтемені немесе QR кодты тікелей жіберіңіз — бөлме жалпы тізімде көрсетілмейді.",
+        "password": "Пароль өзгерсе, қатысушылар жаңа мәнді қайта енгізуі керек."
+      },
+      "publicHint": {
+        "title": "Ашық бөлме",
+        "description": "Бөлме тізімде көрінеді, бірақ тікелей сілтеме қосылуды тездетеді."
+      },
       "badges": {
         "private": "Жеке",
         "public": "Ашық"

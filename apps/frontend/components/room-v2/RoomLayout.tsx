@@ -36,7 +36,7 @@ export function RoomLayout({
           mobileNav ? 'pb-24 sm:pb-6' : 'pb-6',
         )}
       >
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 lg:flex-row lg:flex-wrap xl:flex-nowrap">
+        <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6 lg:flex-row lg:flex-wrap xl:flex-nowrap">
           {sidebar ? (
             <aside className={clsx(
               roomSurfaces.secondary,
@@ -60,7 +60,7 @@ export function RoomLayout({
       </div>
 
       {mobileNav ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto max-w-2xl px-4 pb-4 lg:hidden">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto max-w-3xl px-4 pb-4 lg:hidden">
           <div className={clsx('pointer-events-auto rounded-2xl p-2', roomChrome.mobileNav)}>
             {mobileNav}
           </div>

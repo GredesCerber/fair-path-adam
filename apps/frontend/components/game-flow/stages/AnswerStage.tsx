@@ -117,46 +117,41 @@ export function AnswerStage({
                     {VIRTUE_COLORS.responsibility.icon} {assignment.responsibility.toFixed(1)}
                   </span>
                 </div>
-                <details className="block text-sm text-slate-200 md:hidden">
-                  <summary className="cursor-pointer text-slate-300">
-                    {t('gameFlow.assignmentDetails')}
-                  </summary>
-                  <div className="mt-2 space-y-2 text-slate-200">
-                    <p className="whitespace-pre-wrap">{assignment.description}</p>
-                    <div className="flex flex-wrap gap-2 text-xs">
-                      <span
-                        className={clsx(
-                          roomBadgeBase,
-                          VIRTUE_COLORS.honesty.bg,
-                          VIRTUE_COLORS.honesty.border,
-                          VIRTUE_COLORS.honesty.text,
-                        )}
-                      >
-                        {VIRTUE_COLORS.honesty.icon} {assignment.honesty.toFixed(1)}
-                      </span>
-                      <span
-                        className={clsx(
-                          roomBadgeBase,
-                          VIRTUE_COLORS.justice.bg,
-                          VIRTUE_COLORS.justice.border,
-                          VIRTUE_COLORS.justice.text,
-                        )}
-                      >
-                        {VIRTUE_COLORS.justice.icon} {assignment.justice.toFixed(1)}
-                      </span>
-                      <span
-                        className={clsx(
-                          roomBadgeBase,
-                          VIRTUE_COLORS.responsibility.bg,
-                          VIRTUE_COLORS.responsibility.border,
-                          VIRTUE_COLORS.responsibility.text,
-                        )}
-                      >
-                        {VIRTUE_COLORS.responsibility.icon} {assignment.responsibility.toFixed(1)}
-                      </span>
-                    </div>
+                <div className="space-y-2 text-sm text-slate-200 md:hidden">
+                  <p className="whitespace-pre-wrap">{assignment.description}</p>
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    <span
+                      className={clsx(
+                        roomBadgeBase,
+                        VIRTUE_COLORS.honesty.bg,
+                        VIRTUE_COLORS.honesty.border,
+                        VIRTUE_COLORS.honesty.text,
+                      )}
+                    >
+                      {VIRTUE_COLORS.honesty.icon} {assignment.honesty.toFixed(1)}
+                    </span>
+                    <span
+                      className={clsx(
+                        roomBadgeBase,
+                        VIRTUE_COLORS.justice.bg,
+                        VIRTUE_COLORS.justice.border,
+                        VIRTUE_COLORS.justice.text,
+                      )}
+                    >
+                      {VIRTUE_COLORS.justice.icon} {assignment.justice.toFixed(1)}
+                    </span>
+                    <span
+                      className={clsx(
+                        roomBadgeBase,
+                        VIRTUE_COLORS.responsibility.bg,
+                        VIRTUE_COLORS.responsibility.border,
+                        VIRTUE_COLORS.responsibility.text,
+                      )}
+                    >
+                      {VIRTUE_COLORS.responsibility.icon} {assignment.responsibility.toFixed(1)}
+                    </span>
                   </div>
-                </details>
+                </div>
               </>
             ) : (
               <p className="text-sm text-slate-400">

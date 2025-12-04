@@ -20,6 +20,7 @@ import type {
   RoundAppeal,
 } from '@fairpath/shared';
 import socketClient from '../lib/socket';
+import { emitProfileRefreshSignal } from '../lib/profileSync';
 
 type SocketAckSuccess<T> = { ok: true; data: T };
 type SocketAckError = { ok: false; error: { code: string; message?: string } };
@@ -304,6 +305,7 @@ export function useGameFlow(roomId?: string | null) {
         ...draft,
         statsCommittedAt: payload.committedAt,
       }));
+      emitProfileRefreshSignal();
     };
 
     const handleError = (payload: { code: string; message?: string }) => {

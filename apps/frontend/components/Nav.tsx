@@ -297,8 +297,12 @@ export const Nav = () => {
         },
       ];
 
+  const navClassName = menuOpen
+    ? 'border-b border-white/5 bg-slate-950'
+    : 'border-b border-white/5 bg-slate-950 backdrop-blur md:bg-slate-950/60';
+
   return (
-    <nav className="border-b border-white/5 bg-slate-950/60 backdrop-blur">
+    <nav className={navClassName}>
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
         <div className="flex items-center gap-5">
           <Link
@@ -406,15 +410,15 @@ export const Nav = () => {
       {menuOpen ? (
         // Mobile drawer replicates navigation/actions for small screens.
         <div className="md:hidden">
-          <div className="fixed inset-0 z-40">
+          <div className="fixed inset-0 z-40 flex justify-end px-4 py-6">
             <button
               type="button"
-              className="absolute inset-0 bg-slate-950/70"
+              className="absolute inset-0 bg-slate-950/70 backdrop-blur-sm"
               aria-hidden="true"
               onClick={closeMenu}
             />
             <div
-              className="absolute inset-y-0 right-0 flex w-full max-w-xs flex-col bg-slate-950 px-5 py-6 shadow-2xl"
+              className="relative ml-auto flex h-full w-full max-w-sm flex-col overflow-y-auto rounded-2xl border border-white/10 bg-slate-950/95 px-6 py-6 shadow-2xl shadow-black/40"
               role="dialog"
               aria-modal="true"
             >
@@ -443,12 +447,15 @@ export const Nav = () => {
                 </button>
               </div>
 
-              <nav className="mt-6 flex flex-col gap-4" aria-label={t('nav.menuOpen')}>
+              <nav
+                className="mt-6 flex flex-col gap-3 rounded-xl border border-white/10 bg-slate-900/90 p-4 shadow-inner shadow-black/30"
+                aria-label={t('nav.menuOpen')}
+              >
                 {primaryLinks.map((link) => (
                   <Link
                     key={`mobile-${link.key}`}
                     href={link.href}
-                    className="text-base text-slate-200 transition hover:text-white"
+                    className="text-base font-medium text-slate-100 transition hover:text-white"
                     onClick={closeMenu}
                   >
                     {link.label}

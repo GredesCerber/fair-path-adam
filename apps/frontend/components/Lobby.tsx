@@ -7,6 +7,7 @@ import {
   ClipboardDocumentCheckIcon,
   ClipboardDocumentIcon,
   LinkIcon,
+  LockClosedIcon,
   QrCodeIcon,
   QuestionMarkCircleIcon,
   UserGroupIcon,
@@ -550,10 +551,31 @@ export const Lobby = ({
                 </p>
               ) : null}
               {isPrivateRoom ? (
-                <p className="text-xs text-slate-400">
-                  {t('lobby.share.privateNotice')}
-                </p>
-              ) : null}
+                <div className="rounded-xl border border-rose-500/40 bg-rose-500/5 px-4 py-3 text-xs text-rose-100">
+                  <div className="flex items-start gap-3">
+                    <LockClosedIcon className="h-5 w-5 text-rose-200" aria-hidden="true" />
+                    <div className="space-y-2">
+                      <p className="text-sm font-semibold text-rose-50">
+                        {t('lobby.share.privateConfirm.title')}
+                      </p>
+                      <p>{t('lobby.share.privateNotice')}</p>
+                      <ul className="list-disc space-y-1 pl-4 text-rose-100/90">
+                        <li>{t('lobby.share.privateConfirm.link')}</li>
+                        <li>{t('lobby.share.privateConfirm.password')}</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-slate-800/60 bg-slate-950/40 px-4 py-3 text-xs text-slate-300">
+                  <p className="text-sm font-semibold text-slate-100">
+                    {t('lobby.share.publicHint.title')}
+                  </p>
+                  <p className="mt-1 text-slate-400">
+                    {t('lobby.share.publicHint.description')}
+                  </p>
+                </div>
+              )}
               <div className="flex items-center gap-2 pt-2 text-xs text-slate-400">
                 <QuestionMarkCircleIcon className="h-5 w-5" aria-hidden="true" />
                 <span>{t('lobby.quickActions.walkthrough')}</span>

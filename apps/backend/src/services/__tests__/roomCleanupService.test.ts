@@ -141,4 +141,76 @@ describe('purgeStaleRooms', () => {
     expect(result.deleted).toBe(0);
     expect(result.roomIds).toHaveLength(0);
   });
+
+  it('removes finished rooms even if humans never updated their status', async () => {
+    const now = new Date('2025-01-01T12:00:00.000Z');
+    jest.useFakeTimers().setSystemTime(now);
+
+    findManySpy.mockResolvedValue([
+      {
+        id: 'room-finished-stale',
+        status: 'FINISHED',
+        updatedAt: new Date(now.getTime() - 30 * 60_000),
+        players: [
+          {
+            id: 'human-1',
+            userId: 'user-1',
+            status: 'ACTIVE',
+            lastActiveAt: null,
+          },
+        ],
+      },
+    ] as any);
+
+    const deletionSpy = jest
+      .fn()
+      .mockResolvedValue(makeDeletionPayload('room-finished-stale'));
+    __setRoomDeletionExecutor(deletionSpy);
+
+    const result = await purgeStaleRooms({
+      olderThanMinutes: 5,
+      limit: 5,
+      statuses: ['FINISHED'],
+    });
+
+    expect(deletionSpy).toHaveBeenCalledTimes(1);
+    expect(result.deleted).toBe(1);
+    expect(result.roomIds).toEqual(['room-finished-stale']);
+  });
+
+  it('does not delete lobby rooms that still have active humans', async () => {
+    const now = new Date('2025-01-01T12:00:00.000Z');
+    jest.useFakeTimers().setSystemTime(now);
+
+    findManySpy.mockResolvedValue([
+      {
+        id: 'room-active-lobby',
+        status: 'LOBBY',
+        updatedAt: new Date(now.getTime() - 20 * 60_000),
+        players: [
+          {
+            id: 'human-1',
+            userId: 'user-1',
+            status: 'ACTIVE',
+            lastActiveAt: new Date(now.getTime() - 2 * 60_000),
+          },
+        ],
+      },
+    ] as any);
+
+    const deletionSpy = jest
+      .fn()
+      .mockResolvedValue(makeDeletionPayload('room-active-lobby'));
+    __setRoomDeletionExecutor(deletionSpy);
+
+    const result = await purgeStaleRooms({
+      olderThanMinutes: 5,
+      limit: 5,
+      statuses: ['LOBBY'],
+    });
+
+    expect(deletionSpy).not.toHaveBeenCalled();
+    expect(result.deleted).toBe(0);
+    expect(result.roomIds).toHaveLength(0);
+  });
 });

@@ -228,6 +228,8 @@ export interface RoomStatePayload {
 export interface RoomConfigChangedPayload {
   roomId: string;
   config: RoomConfig;
+  isPrivate: boolean;
+  passwordChanged?: boolean;
 }
 
 export interface RoomPhaseChangedPayload {

@@ -16,6 +16,7 @@ import type {
   GameRoundSnapshot,
   GameScoreboardEntry,
   GameRoundScore,
+  GameStatsCommittedPayload,
   RoundAppeal,
 } from '@fairpath/shared';
 import socketClient from '../lib/socket';
@@ -127,6 +128,7 @@ export function useGameFlow(roomId?: string | null) {
           completedRounds: [],
           scoreboard: [],
           finalResults: null,
+          statsCommittedAt: null,
           startedAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         };
@@ -289,8 +291,19 @@ export function useGameFlow(roomId?: string | null) {
         scoreboard: payload.results.scoreboard,
         completedRounds: payload.results.rounds,
         currentRound: null,
+        statsCommittedAt: null,
       }));
       setDeadline(null);
+    };
+
+    const handleStatsCommitted = (payload: GameStatsCommittedPayload) => {
+      if (payload.roomId !== roomRef.current) {
+        return;
+      }
+      ensureState(payload.roomId, (draft) => ({
+        ...draft,
+        statsCommittedAt: payload.committedAt,
+      }));
     };
 
     const handleError = (payload: { code: string; message?: string }) => {
@@ -661,6 +674,7 @@ export function useGameFlow(roomId?: string | null) {
     socketClient.on('round:review', handleRoundReview);
     socketClient.on('round:results', handleRoundResults);
     socketClient.on('game:finalResults', handleFinalResults);
+    socketClient.on('game:statsCommitted', handleStatsCommitted);
   socketClient.on('game:appeal-session', handleAppealSession);
   socketClient.on('game:appeal-commented', handleAppealDiscussion);
   socketClient.on('game:appeal-voted', handleAppealVote);
@@ -677,6 +691,7 @@ export function useGameFlow(roomId?: string | null) {
       socketClient.off('round:review', handleRoundReview);
       socketClient.off('round:results', handleRoundResults);
       socketClient.off('game:finalResults', handleFinalResults);
+      socketClient.off('game:statsCommitted', handleStatsCommitted);
   socketClient.off('game:appeal-session', handleAppealSession);
   socketClient.off('game:appeal-commented', handleAppealDiscussion);
   socketClient.off('game:appeal-voted', handleAppealVote);

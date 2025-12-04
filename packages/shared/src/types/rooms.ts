@@ -139,6 +139,7 @@ export type RoomTimelineEventType =
   | 'response_submitted'
   | 'vote_submitted'
   | 'score_applied'
+  | 'score_committed'
   | 'room_finished'
   | 'snapshot_restored'
   | 'round_finished'

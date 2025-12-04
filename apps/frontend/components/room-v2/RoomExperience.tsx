@@ -72,11 +72,13 @@ export function RoomExperience({
   const isMobile = useIsMobile();
   const isPreRound = phase === 'idle';
   const isAppealPhase = phase === 'appealPhase';
+  const isFinalPhase = phase === 'finalPhase';
   const isFocusedPlayPhase =
     phase === 'answerPhase' || phase === 'reviewPhase' || phase === 'resultsPhase';
-  const hideSidebar = isPreRound || isFocusedPlayPhase || isAppealPhase;
-  const hideTimeline = isPreRound || isFocusedPlayPhase || isAppealPhase;
-  const hideMainExtras = isFocusedPlayPhase || isAppealPhase;
+  // Hide sidebar and timeline during pre-round, focused play phases, appeal phase and final phase
+  const hideSidebar = isPreRound || isFocusedPlayPhase || isAppealPhase || isFinalPhase;
+  const hideTimeline = isPreRound || isFocusedPlayPhase || isAppealPhase || isFinalPhase;
+  const hideMainExtras = isFocusedPlayPhase || isAppealPhase || isFinalPhase;
   const [activeSheet, setActiveSheet] = useState<'players' | 'timeline' | 'info' | null>(null);
 
   useEffect(() => {

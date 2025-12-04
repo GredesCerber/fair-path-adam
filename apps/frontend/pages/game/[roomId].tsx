@@ -29,7 +29,6 @@ import {
   RoundAppealTone,
 } from '@fairpath/shared';
 import { Lobby } from '../../components/Lobby';
-import { TimelinePanel } from '../../components/TimelinePanel';
 import { GameView } from '../../components/GameView';
 import {
   RoomSettingsModal,
@@ -1470,9 +1469,6 @@ export default function GameRoomPage() {
   }, [router]);
 
   const hostName = hostPlayer?.displayName ?? null;
-  const timelineEvents = reversedTimeline ?? [];
-  const timelineLoading =
-    loading || roundLoading || gameLoading || gameFlow.loading;
   const isGameFlowReady = Boolean(gameFlow.state);
   const showGameFlowView =
     isGameFlowReady || (gameFlow.loading && !gameFlow.error);
@@ -1696,7 +1692,6 @@ export default function GameRoomPage() {
                 settingsDisabled={configUpdating}
               />
 
-              <TimelinePanel events={timelineEvents} loading={loading} />
             </section>
           ) : (
             <section className="space-y-6">
@@ -1746,8 +1741,6 @@ export default function GameRoomPage() {
                   players={players}
                   spectators={spectators}
                   self={self ?? null}
-                  timeline={timelineEvents}
-                  timelineLoading={timelineLoading}
                   answerStatus={answerStatus}
                   voteStatus={voteStatus}
                   appealStatus={appealStatus}

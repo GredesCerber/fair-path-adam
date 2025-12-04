@@ -22,6 +22,7 @@ import type {
   GameRoundReviewEventPayload,
   GameRoundScore,
   GameRoundSnapshot,
+  GameStatsCommittedPayload,
   GameVirtueCard,
   RoundAppeal,
   RoundAppealDiscussionMessage,
@@ -52,6 +53,7 @@ export type GameManagerEventMap = {
   'round:review': [GameRoundReviewEventPayload];
   'round:results': [GameRoundResultsEventPayload];
   'game:finalResults': [GameFinalResultsEventPayload];
+  'game:statsCommitted': [GameStatsCommittedPayload];
   'game:appeal-session': [GameAppealSessionPayload];
   'game:appeal-commented': [GameAppealDiscussionEventPayload];
   'game:appeal-voted': [GameAppealVoteEventPayload];
@@ -129,6 +131,7 @@ type GameSession = {
   startedAt: number;
   updatedAt: number;
   finalResults: GameFinalResultsEventPayload['results'] | null;
+  statsCommittedAt: number | null;
 };
 
 type CardProvider = (input: {
@@ -345,6 +348,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     session.startedAt = session.startedAt || startedAt;
     session.updatedAt = startedAt;
     session.finalResults = null;
+    session.statsCommittedAt = null;
 
     this.scheduleAnswerDeadline(session, round);
 
@@ -728,6 +732,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         startedAt: 0,
         updatedAt: this.now(),
         finalResults: null,
+        statsCommittedAt: null,
       };
       this.sessions.set(room.id, session);
     } else {
@@ -1614,11 +1619,46 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       titles,
       rounds: rounds.map((round) => this.toRoundSnapshot(round)),
     };
+    session.statsCommittedAt = null;
 
     this.emit('game:finalResults', {
       roomId: session.roomId,
       results: session.finalResults,
     });
+  }
+
+  commitFinalResults(roomId: string): GameStatsCommittedPayload {
+    const session = this.sessions.get(roomId);
+    if (!session) {
+      throw Object.assign(new Error('game_session_not_found'), {
+        code: 'game_session_not_found',
+        statusCode: 404,
+      });
+    }
+    if (session.phase !== 'finalPhase' || !session.finalResults) {
+      throw Object.assign(new Error('final_results_unavailable'), {
+        code: 'final_results_unavailable',
+        statusCode: 400,
+      });
+    }
+    if (session.statsCommittedAt) {
+      throw Object.assign(new Error('stats_already_committed'), {
+        code: 'stats_already_committed',
+        statusCode: 409,
+      });
+    }
+
+    const now = this.now();
+    session.statsCommittedAt = now;
+    session.updatedAt = now;
+
+    const payload: GameStatsCommittedPayload = {
+      roomId,
+      committedAt: toIso(now),
+    };
+
+    this.emit('game:statsCommitted', payload);
+    return payload;
   }
 
   private determineTitles(
@@ -2059,6 +2099,9 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       ),
       scoreboard: this.getScoreboardArray(session),
       finalResults: session.finalResults,
+      statsCommittedAt: session.statsCommittedAt
+        ? toIso(session.statsCommittedAt)
+        : null,
       startedAt: session.startedAt
         ? toIso(session.startedAt)
         : toIso(session.updatedAt),

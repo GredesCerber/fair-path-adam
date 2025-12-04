@@ -36,9 +36,15 @@
     - 03.12: Таблица итогов отмечает поданные апелляции (кнопка состояния для игроков, CTA остаётся только у хоста), подписи оценок локализованы (GitHub Copilot)
     - 03.12: Хост запускает обсуждение апелляций вручную; блок «Ваш ответ» использует fallback локализаций без ключей (GitHub Copilot)
     - [DONE] Устранено удвоение очков при повторной отправке оценки — scoreboard теперь переcчитывает раунды с дедупликацией записей (03.12, GitHub Copilot)
+  - [WIP] Финальная стадия и профильная статистика: готовим упрощённый финальный экран и перенос начисления добродетелей до явного завершения игры (04.12, GitHub Copilot)
+    - 04.12: Проведён аудит `FinalStage`, `GameFlowView`, `useGameFlow`, бэкенда (`gameLogic`, `roomService.applyRoundOutcome`) и сокетов, подтверждена текущая схема немедленного обновления статистики (GitHub Copilot)
+    - 04.12: Внедрена кнопка «Завершить игру» и обработка ack `game:finalize`/`GameStatsCommittedPayload`; статусы ошибок/успеха отображаются на финальном экране, тестируем поведение без запуска e2e (GitHub Copilot)
   - [DONE] Модальное окно для QR-приглашения: «Показать QR» открывает полноэкранный оверлей с крупным кодом, ссылкой и кнопкой закрытия; добавлены Escape/overlay-close хендлеры и синхронизированы ru/kz локализации (03.12, GitHub Copilot)
   - [DONE] Режим зрителя в GameFlow: зрители видят таблицу очков и стадии, могут раскрывать карточку и ответ любого игрока в превью, но не отправляют ответы и оценки; добавлены подсказки RU/KZ и управляемый оверлей по клику по скорборду (03.12, GitHub Copilot)
   - [DONE] Повторная отправка оценки больше не суммирует очки: кнопка «Оценка сохранена» недоступна без изменений значений, фронтенд блокирует дублирующие запросы (03.12, GitHub Copilot)
+  - [DONE] Лента событий на странице комнаты скрыта: `TimelinePanel` и связанные пропсы удалены из `GameFlowView`, `GameView` и `pages/game/[roomId].tsx`, здесь же очищены тесты `GameView.appeals.test.tsx` (04.12, GitHub Copilot)
+  - [DONE] Финальная стадия получает кнопку завершения игры и статус фиксации очков: `GameFlowView` отслеживает `game:finalize` и ack `GameStatsCommittedPayload`, `FinalStage` выводит сообщения/ошибки и блокирует повторные нажатия, локализации ru/kz дополнены ключами `gameFlow.finalStage.*` (04.12, GitHub Copilot)
+  - [DONE] Мобильная навигационная шторка стала непрозрачной (`components/Nav.tsx`), что устраняет проблемы с читаемостью и кликами на смартфонах (04.12, GitHub Copilot)
   - [DONE] Mobile navigation drawer + layout centering tweaks; аудит round scoring/appeal recalculation: `Nav` получил мобильный шторку, `Layout` центрирует контент на 0–md, добавлены ru/kz ключи `nav.menuOpen/menuClose`; подтверждено, что `RoundEngine.resolveAppeal` и `GameManager.updateScoreboard` корректируют только текущий раунд, UI показывает per-round `totalPoints` (03.12, GitHub Copilot)
 
   - [ ] Implement appeal persistence once backend API lands

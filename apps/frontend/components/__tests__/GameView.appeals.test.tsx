@@ -7,7 +7,6 @@ import type {
   GameState,
   PlayerState,
   Room,
-  RoomTimelineEvent,
   RoundAppeal,
   RoundAssignmentsPayload,
   RoundState,
@@ -37,10 +36,6 @@ jest.mock('@fairpath/ui', () => ({
   Card: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
     <div {...props}>{children}</div>
   ),
-}));
-
-jest.mock('../TimelinePanel', () => ({
-  TimelinePanel: () => null,
 }));
 
 function buildRound(overrides: Partial<RoundState> = {}): RoundState {
@@ -219,8 +214,6 @@ const baseRoom: Room = {
 
 const emptyAssignments: RoundAssignmentsPayload | null = null;
 const emptyGame: GameState | null = null;
-const emptyTimeline: RoomTimelineEvent[] = [];
-
 describe('GameView appeals workflow', () => {
   let originalPrompt: typeof window.prompt;
 
@@ -254,8 +247,6 @@ describe('GameView appeals workflow', () => {
           players={basePlayers}
           spectators={[]}
           self={self}
-          timeline={emptyTimeline}
-          timelineLoading={false}
           answerStatus={{ isPending: false, error: null }}
           voteStatus={{ isPending: false, error: null, answeringId: null }}
           appealStatus={{
@@ -323,8 +314,6 @@ describe('GameView appeals workflow', () => {
           players={basePlayers}
           spectators={[]}
           self={self}
-          timeline={emptyTimeline}
-          timelineLoading={false}
           answerStatus={{ isPending: false, error: null }}
           voteStatus={{ isPending: false, error: null, answeringId: null }}
           appealStatus={{

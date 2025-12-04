@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'crypto';
 import type {
+  GameScoreboardEntry,
   PlayerState,
   Room as SharedRoom,
   RoomConfig,
@@ -1400,27 +1401,6 @@ export async function applyRoundOutcome(
       throw withStatus(new Error('room_not_found'), 404);
     }
 
-    const updates = summary.scores.map((delta) => {
-      const honestyDelta = normalizeScoreDelta(delta.honesty);
-      const fairnessDelta = normalizeScoreDelta(delta.fairness);
-      const responsibilityDelta = normalizeScoreDelta(delta.responsibility);
-      const reputationDelta = normalizeScoreDelta(delta.total);
-
-      return prisma.player.update({
-        where: { id: delta.playerId },
-        data: {
-          honesty: { increment: honestyDelta },
-          fairness: { increment: fairnessDelta },
-          responsibility: { increment: responsibilityDelta },
-          reputation: { increment: reputationDelta },
-        },
-      });
-    });
-
-    if (updates.length > 0) {
-      await prisma.$transaction(updates);
-    }
-
     const refreshed = await fetchRoomWithRelations(roomId);
     if (!refreshed) {
       await roomManager.deleteSnapshot(roomId);
@@ -1435,6 +1415,78 @@ export async function applyRoundOutcome(
       topAnswerId: summary.topAnswerId ?? null,
       scores: summary.scores,
       answersCount: results?.answers?.length ?? 0,
+      committed: false,
+    });
+
+    return buildRoomState(refreshed);
+  });
+}
+
+export async function commitFinalScoreboard(
+  roomId: string,
+  scoreboard: GameScoreboardEntry[],
+  committedAt: string,
+): Promise<RoomStatePayload> {
+  return roomManager.withLock(roomId, async () => {
+    const current = await fetchRoomWithRelations(roomId);
+    if (!current) {
+      await roomManager.deleteSnapshot(roomId);
+      throw withStatus(new Error('room_not_found'), 404);
+    }
+
+    const updates = scoreboard
+      .map((entry) => {
+        const honestyDelta = normalizeScoreDelta(entry.honestyTotal);
+        const fairnessDelta = normalizeScoreDelta(entry.justiceTotal);
+        const responsibilityDelta = normalizeScoreDelta(
+          entry.responsibilityTotal,
+        );
+        const reputationDelta = normalizeScoreDelta(entry.totalPoints);
+
+        if (
+          honestyDelta === 0 &&
+          fairnessDelta === 0 &&
+          responsibilityDelta === 0 &&
+          reputationDelta === 0
+        ) {
+          return null;
+        }
+
+        return prisma.player.update({
+          where: { id: entry.playerId },
+          data: {
+            honesty: { increment: honestyDelta },
+            fairness: { increment: fairnessDelta },
+            responsibility: { increment: responsibilityDelta },
+            reputation: { increment: reputationDelta },
+          },
+        });
+      })
+      .filter((item): item is ReturnType<typeof prisma.player.update> =>
+        Boolean(item),
+      );
+
+    if (updates.length > 0) {
+      await prisma.$transaction(updates);
+    }
+
+    const refreshed = await fetchRoomWithRelations(roomId);
+    if (!refreshed) {
+      await roomManager.deleteSnapshot(roomId);
+      throw withStatus(new Error('room_not_found'), 404);
+    }
+
+    await persistRoomSnapshot(refreshed);
+
+    await recordRoomTimelineEvent(roomId, 'score_committed', {
+      committedAt,
+      scoreboard: scoreboard.map((entry) => ({
+        playerId: entry.playerId,
+        honesty: entry.honestyTotal,
+        fairness: entry.justiceTotal,
+        responsibility: entry.responsibilityTotal,
+        total: entry.totalPoints,
+      })),
     });
 
     return buildRoomState(refreshed);

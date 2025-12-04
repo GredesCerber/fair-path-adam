@@ -66,6 +66,7 @@ import type {
   GameAppealVoteCommand,
   GameAppealVoteEventPayload,
   GameEndRoundCommand,
+  GameFinalizeCommand,
   GameFinalResultsEventPayload,
   GameFlowStatePayload,
   GameNextRoundCommand,
@@ -77,6 +78,7 @@ import type {
   GameStartRoundCommand,
   GameSubmitAnswerCommand,
   GameSubmitRatingCommand,
+  GameStatsCommittedPayload,
 } from './game';
 
 export interface ClientToServerEvents {
@@ -182,6 +184,10 @@ export interface ClientToServerEvents {
       GameRoundLifecycleEventPayload | GameRoundResultsEventPayload
     >,
   ) => void;
+  'game:finalize': (
+    payload: GameFinalizeCommand,
+    ack?: SocketAck<GameStatsCommittedPayload>,
+  ) => void;
   'game:appeal': (
     payload: GameRatingAppealPayload,
     ack?: SocketAck<GameRoundResultsEventPayload>,
@@ -249,6 +255,7 @@ export interface ServerToClientEvents {
   'round:state': (payload: RoundState) => void;
   'game:state': (payload: GameStatePayload) => void;
   'game:finalResults': (payload: GameFinalResultsEventPayload) => void;
+  'game:statsCommitted': (payload: GameStatsCommittedPayload) => void;
   'game:appeal-session': (payload: GameAppealSessionPayload) => void;
   'game:appeal-commented': (payload: GameAppealDiscussionEventPayload) => void;
   'game:appeal-voted': (payload: GameAppealVoteEventPayload) => void;

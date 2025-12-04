@@ -217,6 +217,7 @@ export interface GameFlowState {
   completedRounds: GameRoundSnapshot[];
   scoreboard: GameScoreboardEntry[];
   finalResults?: GameFinalResults | null;
+  statsCommittedAt?: string | null;
   startedAt: string;
   updatedAt: string;
 }
@@ -377,4 +378,13 @@ export interface GameSubmitRatingCommand {
   honesty: number;
   justice: number;
   responsibility: number;
+}
+
+export interface GameFinalizeCommand {
+  roomId: string;
+}
+
+export interface GameStatsCommittedPayload {
+  roomId: string;
+  committedAt: string;
 }

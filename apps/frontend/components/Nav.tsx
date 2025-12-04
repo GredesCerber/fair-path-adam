@@ -414,7 +414,7 @@ export const Nav = () => {
               onClick={closeMenu}
             />
             <div
-              className="absolute inset-y-0 right-0 flex w-full max-w-xs flex-col bg-slate-900/95 px-5 py-6 shadow-2xl"
+              className="absolute inset-y-0 right-0 flex w-full max-w-xs flex-col bg-slate-950 px-5 py-6 shadow-2xl"
               role="dialog"
               aria-modal="true"
             >

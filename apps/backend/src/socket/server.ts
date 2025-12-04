@@ -24,6 +24,7 @@ import type {
   GameAppealVoteEventPayload,
   GameAppealStageEventPayload,
   GameAppealResolvedEventPayload,
+  GameStatsCommittedPayload,
 } from '@fairpath/shared';
 import {
   createRoom,
@@ -37,6 +38,7 @@ import {
   deleteRoom,
   syncRoomRoundPhase,
   applyRoundOutcome,
+  commitFinalScoreboard,
 } from '../services/roomService';
 import { prisma } from '../lib/prisma';
 import {
@@ -76,6 +78,7 @@ import {
   syncAppealStage,
   syncAppealVote,
   syncGameFlowState,
+  commitGameFlowFinalResults,
 } from '../services/gameFlowService';
 import type { AdvanceRoundPhaseResult } from '../services/roundSessionService';
 import { roomManager } from '../services/roomManager';
@@ -140,6 +143,10 @@ export function registerSocketServer(server: http.Server) {
 
   onGameFlowEvent('game:finalResults', (payload) => {
     io.to(payload.roomId).emit('game:finalResults', payload);
+  });
+
+  onGameFlowEvent('game:statsCommitted', (payload) => {
+    io.to(payload.roomId).emit('game:statsCommitted', payload);
   });
 
   onGameFlowEvent('game:appeal-session', (payload) => {
@@ -790,6 +797,36 @@ export function registerSocketServer(server: http.Server) {
         sendAck(ack, result);
       } catch (err) {
         handleSocketError(socket, ack, err, 'game_submit_rating_failed');
+      }
+    });
+
+    socket.on('game:finalize', async (payload, ack) => {
+      try {
+        const userId = requireUserId(socket);
+        await assertHostUser(payload.roomId, userId);
+
+        const commitPayload = commitGameFlowFinalResults(payload.roomId);
+        const { state } = await syncGameFlowState(payload.roomId);
+        const finalResults = state.finalResults;
+
+        if (!finalResults) {
+          throw Object.assign(new Error('final_results_unavailable'), {
+            statusCode: 400,
+            code: 'final_results_unavailable',
+          });
+        }
+
+        await commitFinalScoreboard(
+          payload.roomId,
+          finalResults.scoreboard,
+          commitPayload.committedAt,
+        );
+        await emitRoomState(io, payload.roomId);
+
+        const typedAck = ack as SocketAck<GameStatsCommittedPayload> | undefined;
+        sendAck(typedAck, commitPayload);
+      } catch (err) {
+        handleSocketError(socket, ack, err, 'game_finalize_failed');
       }
     });
 

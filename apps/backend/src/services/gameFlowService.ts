@@ -10,6 +10,7 @@ import type {
   GameRoundResultsEventPayload,
   GameRoundSnapshot,
   GameRoundReviewEventPayload,
+  GameStatsCommittedPayload,
   GameAppealStartCommand,
   GameAppealCommentCommand,
   GameAppealVoteCommand,
@@ -68,6 +69,11 @@ manager.on('round:results', (payload) => {
 
 manager.on('game:finalResults', (payload) => {
   eventBus.emit('game:finalResults', payload);
+  emitFlowState(payload.roomId);
+});
+
+manager.on('game:statsCommitted', (payload) => {
+  eventBus.emit('game:statsCommitted', payload);
   emitFlowState(payload.roomId);
 });
 
@@ -130,6 +136,7 @@ function toInitialState(
     completedRounds: [],
     scoreboard,
     finalResults: null,
+    statsCommittedAt: null,
     startedAt: room.updatedAt,
     updatedAt: room.updatedAt,
   };
@@ -319,6 +326,12 @@ export function syncAppealResolved(
     emitFlowState(payload.roomId);
   }
   return payload;
+}
+
+export function commitGameFlowFinalResults(
+  roomId: string,
+): GameStatsCommittedPayload {
+  return manager.commitFinalResults(roomId);
 }
 
 export async function syncGameFlowState(

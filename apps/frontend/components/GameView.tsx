@@ -4,7 +4,6 @@ import type {
   GameState,
   PlayerState,
   Room,
-  RoomTimelineEvent,
   RoundAssignmentsPayload,
   RoundAssignmentDetails,
   RoundAppeal,
@@ -13,7 +12,6 @@ import type {
   RoundVoteValue,
 } from '@fairpath/shared';
 import { Button, Card } from '@fairpath/ui';
-import { TimelinePanel } from './TimelinePanel';
 
 type SubmitStatus = {
   isPending: boolean;
@@ -33,8 +31,6 @@ interface GameViewProps {
   players: PlayerState[];
   spectators: PlayerState[];
   self: PlayerState | null;
-  timeline: RoomTimelineEvent[];
-  timelineLoading: boolean;
   answerStatus: SubmitStatus;
   voteStatus: SubmitStatus & { answeringId?: string | null };
   appealStatus?: AppealStatus;
@@ -213,8 +209,6 @@ export const GameView = ({
   players,
   spectators,
   self,
-  timeline,
-  timelineLoading,
   answerStatus,
   voteStatus,
   appealStatus,
@@ -1441,8 +1435,6 @@ export const GameView = ({
               </ul>
             )}
           </Card>
-
-          <TimelinePanel events={timeline} loading={timelineLoading} />
         </div>
 
         <aside className="space-y-6">

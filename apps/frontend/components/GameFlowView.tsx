@@ -12,6 +12,7 @@ import type {
   RoundAppealTone,
   RoundAppeal,
   RoomCleanupSnapshot,
+  GameStatsCommittedPayload,
 } from '@fairpath/shared';
 import { Button, Card } from '@fairpath/ui';
 
@@ -42,6 +43,7 @@ import {
 } from './game-flow';
 import { RoomExperience } from './room-v2';
 import { isRoomUiV2Enabled } from '../lib/featureFlags';
+import { socketClient } from '../lib/socket';
 
 export type SubmitAppealInput = {
   answerId: string;
@@ -65,6 +67,10 @@ type RatingDraft = {
   justice: number;
   responsibility: number;
 };
+
+type FinalizeAckSuccess = { ok: true; data: GameStatsCommittedPayload };
+type FinalizeAckError = { ok: false; error: { code: string; message?: string } };
+type FinalizeAck = FinalizeAckSuccess | FinalizeAckError | undefined;
 
 export interface GameFlowViewProps {
   room: Room;
@@ -97,6 +103,7 @@ export interface GameFlowViewProps {
   appealVoteStatus?: AppealVoteStatus;
   onAdvanceAppealStage?: (input: MinimalAppealAdvanceInput) => Promise<boolean>;
   appealAdvanceStatus?: ActionStatus;
+  
   onResolveAppealSession?: (input: AppealResolveInput) => Promise<boolean>;
   appealResolveStatus?: ActionStatus;
 }
@@ -310,6 +317,7 @@ export function GameFlowView({
     setPreviewPlayerId(null);
   }, []);
   const finalResults = state?.finalResults ?? null;
+  const statsCommittedAt = state?.statsCommittedAt ?? null;
   const totalRounds = state?.config.totalRounds ?? room.roundLimit ?? 0;
   const spectatorReadOnlyHint = useMemo(
     () => (isSpectator ? t('gameFlow.spectator.readOnly') : null),
@@ -393,6 +401,46 @@ export function GameFlowView({
     clampRatingToCard(existingRating?.responsibility, responsibilityMax),
   );
   const [appealRequested, setAppealRequested] = useState(false);
+  const [finalizeStatus, setFinalizeStatus] = useState<ActionStatus>(
+    () => ({ isPending: false, error: null }),
+  );
+
+  useEffect(() => {
+    if (!statsCommittedAt) {
+      return;
+    }
+    setFinalizeStatus((prev) => (
+      prev.isPending || prev.error ? { isPending: false, error: null } : prev
+    ));
+  }, [statsCommittedAt]);
+
+  const handleFinalizeGame = useCallback(() => {
+    if (!room) {
+      return;
+    }
+    setFinalizeStatus((prev) => {
+      if (prev.isPending) {
+        return prev;
+      }
+
+      socketClient.emit(
+        'game:finalize',
+        { roomId: room.id },
+        (ack: FinalizeAck) => {
+          if (ack && ack.ok) {
+            setFinalizeStatus({ isPending: false, error: null });
+            return;
+          }
+
+          const message =
+            ack?.error?.message ?? ack?.error?.code ?? t('gameFlow.finalStage.errorGeneric');
+          setFinalizeStatus({ isPending: false, error: message });
+        },
+      );
+
+      return { isPending: true, error: null };
+    });
+  }, [room, t]);
 
   const reviewAssignmentId = reviewAssignment?.answerId ?? null;
   const assignmentIdRef = useRef<string | null>(reviewAssignmentId);
@@ -686,6 +734,7 @@ export function GameFlowView({
   );
 
   const isAppealPhase = phase === 'appealPhase';
+  const isFinalPhase = phase === 'finalPhase';
 
   const stepIndex = useMemo(() => {
     switch (phase) {
@@ -778,10 +827,14 @@ export function GameFlowView({
 
   const gridColumnsClass = isAppealPhase
     ? 'grid-cols-1 xl:grid-cols-[2fr_1fr]'
-    : 'grid-cols-1 lg:grid-cols-3';
+    : isFinalPhase
+      ? 'grid-cols-1'
+      : 'grid-cols-1 lg:grid-cols-3';
   const primaryColumnClass = isAppealPhase
     ? 'space-y-4'
-    : 'space-y-4 lg:col-span-2';
+    : isFinalPhase
+      ? 'space-y-4'
+      : 'space-y-4 lg:col-span-2';
 
   const appealAllowed = useMemo(() => {
     if (!currentRoundPhase) {
@@ -1254,15 +1307,29 @@ export function GameFlowView({
 
   const finalStageProps = useMemo<FinalStageProps>(
     () => ({
-      progressCard,
       finalResults,
       scoreboard,
       labels: scoreboardLabels,
       titles,
       players,
       t: translate,
+      isHost,
+      onFinalize: isHost ? handleFinalizeGame : undefined,
+      finalizeStatus,
+      statsCommittedAt,
     }),
-    [finalResults, players, progressCard, scoreboard, scoreboardLabels, titles, translate],
+    [
+      finalResults,
+      finalizeStatus,
+      handleFinalizeGame,
+      isHost,
+      players,
+      scoreboard,
+      scoreboardLabels,
+      statsCommittedAt,
+      titles,
+      translate,
+    ],
   );
 
   const stageContent = useStageController({
@@ -1619,7 +1686,7 @@ export function GameFlowView({
 
         <div className={`grid gap-4 ${gridColumnsClass}`}>
           <div className={primaryColumnClass}>
-            {scoreboardNode ? (
+            {scoreboardNode && phase !== 'finalPhase' ? (
               <div className="space-y-4">
                 {scoreboardNode}
                 {stageContent}

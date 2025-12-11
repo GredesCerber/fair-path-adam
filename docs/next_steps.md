@@ -51,6 +51,8 @@
   - [DONE] Mobile navigation drawer + layout centering tweaks; аудит round scoring/appeal recalculation: `Nav` получил мобильный шторку, `Layout` центрирует контент на 0–md, добавлены ru/kz ключи `nav.menuOpen/menuClose`; подтверждено, что `RoundEngine.resolveAppeal` и `GameManager.updateScoreboard` корректируют только текущий раунд, UI показывает per-round `totalPoints` (03.12, GitHub Copilot)
   - [DONE] Room auto-clean reliability: `purgeStaleRooms` теперь учитывает завершённые/архивные комнаты и зависшие лобби, удаляя их после `idleTimeout`; логику дополнили кейсами «только бот», «все люди отключены», «финишные комнаты без активности», добавлены тесты в `roomCleanupService.test.ts` (04.12, GitHub Copilot)
 
+  - [DONE] Full-bleed мобильная раскладка: Layout включает full-bleed режим на `/game`, `RoomLayout` убирает мобильные max-width и сокращает отступы/моб. bottom-nav, карточки растягиваются на всю ширину экрана без «мертвых зон» (11.12, GitHub Copilot)
+
   - [ ] Implement appeal persistence once backend API lands
   - [ ] Enhance final titles with dynamic assets and shareable summary export
   - [ ] Simplify pre-round lobby layout (focus phase panel, hide participant rail until round start, reposition scoreboard under stage)

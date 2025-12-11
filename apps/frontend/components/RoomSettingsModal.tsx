@@ -141,10 +141,10 @@ export const RoomSettingsModal = ({
 
   return (
     <Modal open={open}>
-      <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/80 p-4">
+      <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/80 p-2 sm:p-4">
         <form
           onSubmit={handleSubmit}
-          className="w-full max-w-2xl space-y-6 rounded-lg border border-white/10 bg-slate-900/95 p-6 shadow-2xl"
+          className="w-full max-w-[min(960px,calc(100vw-16px))] space-y-6 rounded-lg border border-white/10 bg-slate-900/95 p-5 shadow-2xl sm:p-6"
         >
           <header className="flex items-start justify-between gap-4">
             <div>

@@ -1,49 +1,115 @@
 # FairPathAdam
 
-FairPathAdam — это обучающая интерактивная игра, где игрок проходит жизненные ситуации, делая выбор между честностью и выгодой. За справедливые поступки он получает очки ответственности. Игра создана для развития у молодежи ценностей справедливости, честности и гражданской ответственности в духе проекта «Адал азамат».
+FairPathAdam — интерактивная обучающая игра, где игроки проходят жизненные ситуации, делая выбор между честностью и выгодой. За справедливые поступки начисляются очки добродетелей: честность, справедливость, ответственность. Игра создана для развития ценностей в духе проекта «Адал азамат».
 
-## Настройка базы данных
+## 📁 Структура проекта
 
-- Добавьте переменную окружения `DATABASE_URL` в `.env` (по умолчанию используем SQLite: `file:./prisma/dev.db`).
-- Выполните команду `pnpm prisma db push` или миграции `pnpm prisma migrate dev`, затем заполните стартовые карточки `pnpm db:seed`.
-- Для продакшена поменяйте провайдер и строку подключения в `prisma/schema.prisma` на PostgreSQL.
-
-## Quick start (dev)
-
-The fastest way to prepare a fresh clone is to run the bootstrap script — it installs pnpm via Corepack, restores dependencies, prepares the database and (optionally) launches both servers.
-
-### Windows (PowerShell)
-
-```pwsh
-pwsh -NoProfile -ExecutionPolicy Bypass ./scripts/bootstrap.ps1 -Start
+```
+fairpathadam/
+├── apps/
+│   ├── frontend/     # Next.js 14 + Tailwind + Socket.IO client
+│   └── backend/      # Express + Socket.IO + Prisma
+├── packages/
+│   ├── shared/       # Общие типы, DTO, константы
+│   ├── game-engine/  # Игровая логика (RoundEngine, GameManager)
+│   ├── plugins/      # Система плагинов
+│   └── ui/           # Переиспользуемые React компоненты
+├── prisma/           # Схема БД и сиды
+├── docs/             # Документация проекта
+└── tests/e2e/        # Playwright E2E тесты
 ```
 
-### macOS / Linux (bash/zsh)
+## 🚀 Быстрый старт
+
+### Требования
+- Node.js 20+
+- pnpm 10+ (`corepack enable && corepack prepare pnpm@latest --activate`)
+
+### Установка
 
 ```bash
-chmod +x scripts/bootstrap.sh
-./scripts/bootstrap.sh --start
-```
+# Клонирование
+git clone https://github.com/GredesCerber/FairPathAdam.git
+cd FairPathAdam
 
-Use `-Start` to launch the dev servers immediately; omit it if you prefer to run them later with:
+# Установка зависимостей
+pnpm install
 
-```pwsh
-pnpm run dev:all
-```
+# Настройка .env
+cp .env.example .env
 
-The dev stack listens on:
-
-- Backend (Express + Socket.IO): http://localhost:4200
-- Frontend (Next.js): http://localhost:3200
-
-For detailed setup instructions and troubleshooting notes, see [docs/SETUP.md](./docs/SETUP.md).
-
-### Database Setup (Optional)
-
-The bootstrap script already runs `pnpm -w prisma db push` and `pnpm db:seed`. Run the commands below only if you skipped those steps or need to reapply them manually:
-
-```pwsh
-# Prepare database (SQLite dev) and seed data
-pnpm -w prisma db push
+# База данных
+pnpm prisma db push
 pnpm db:seed
 ```
+
+### Запуск
+
+```bash
+# Все сервисы (рекомендуется)
+pnpm dev:all
+
+# Или по отдельности
+pnpm dev:frontend   # http://localhost:3200
+pnpm dev:backend    # http://localhost:4200
+```
+
+## 📋 Команды
+
+| Команда | Описание |
+|---------|----------|
+| `pnpm dev:all` | Запуск frontend + backend |
+| `pnpm dev:frontend` | Только frontend |
+| `pnpm dev:backend` | Только backend |
+| `pnpm build` | Сборка всех пакетов |
+| `pnpm build:packages` | Сборка только packages/* |
+| `pnpm lint` | Линтинг всего проекта |
+| `pnpm test` | Запуск тестов |
+| `pnpm format` | Форматирование кода |
+| `pnpm clean` | Очистка кэшей и артефактов |
+| `pnpm db:seed` | Заполнение БД тестовыми данными |
+
+## 🔧 Конфигурация
+
+Скопируйте `.env.example` в `.env` и настройте:
+
+```env
+# База данных (SQLite для dev)
+DATABASE_URL="file:./prisma/dev.db"
+
+# JWT секреты
+JWT_SECRET="your-secret-key"
+JWT_REFRESH_SECRET="your-refresh-secret"
+
+# Сервера
+NEXT_PUBLIC_BACKEND_URL="http://localhost:4200"
+
+# Очистка комнат
+ROOM_AUTOCLEAN_INTERVAL_MS=60000
+ROOM_AUTOCLEAN_IDLE_MINUTES=5
+```
+
+## 📚 Документация
+
+- [Настройка окружения](docs/SETUP.md)
+- [Архитектура](docs/architecture/)
+- [API (REST)](docs/api/rest.md)
+- [API (Socket.IO)](docs/api/socket.md)
+- [Игровая механика](docs/gameplay/)
+
+## 🧪 Тестирование
+
+```bash
+# Unit тесты
+pnpm test
+
+# E2E тесты (Playwright)
+pnpm --filter frontend test:e2e
+
+# Lint
+pnpm lint
+```
+
+## 📝 Лицензия
+
+MIT

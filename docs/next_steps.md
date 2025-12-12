@@ -1,6 +1,146 @@
-## Next Steps — обновлено 02.12.2025
+## Next Steps — обновлено 13.12.2025
 
-Этот укороченный трекер отражает текущий курс: финальная идея игры ещё не определена, поэтому сосредотачиваемся на прояснении продукта и улучшении интерфейса.
+Этот укороченный трекер отражает текущий курс: полная переработка фронтенда для максимального качества, отзывчивости и доступности на мобильных устройствах.
+
+### 🧹 Очистка репозитория (13.12.2025) ✅ ЗАВЕРШЕНО
+
+**Удалённые файлы:**
+- `temp-check.mjs` — временный скрипт для отладки
+- `prisma/backup-cards.json` — устаревший бэкап
+- `prisma/migrate-cards.ts` — устаревший скрипт миграции
+
+**Изменения package.json:**
+- Удалены неиспользуемые скрипты (`dev`, `generate:env`, `start:pm2`, `husky:install`)
+- Добавлены новые скрипты: `clean`, `typecheck`
+- Добавлен `rimraf` для очистки
+- `@prisma/client` перемещён в `dependencies` (требуется для `prisma generate`)
+
+**Новые файлы:**
+- `CONTRIBUTING.md` — PR checklist и гайд для контрибьюторов
+
+**Обновлённые конфиги:**
+- `turbo.json` — добавлены таски `typecheck` и `clean`
+- `README.md` — полностью переписан с структурой проекта и командами
+
+**Верификация:**
+- ✅ `pnpm build` — 7/7 пакетов успешно собраны
+- ✅ `pnpm lint` — 0 ошибок (7 warnings)
+- ✅ `pnpm test` — 47/47 тестов пройдено
+- ✅ Локализации ru/kz синхронизированы (21 ключ каждый)
+
+---
+
+### 🚀 ФАЗА: Полная переработка фронтенда (UI Redesign v3) — 13.12.2025
+
+**Цели:**
+- Mobile-first адаптивный UI для всех экранов (320px–1440px+)
+- WCAG AA доступность
+- Lighthouse ≥ 90
+- Компонентная библиотека (атомы/молекулы/организмы)
+- Темы (светлая/тёмная)
+
+**Этапы:**
+
+#### Phase 1: Инфраструктура и UI Kit ✅ ЗАВЕРШЕНО (13.12.2025)
+- [DONE] Обновить Tailwind конфиг с mobile-first breakpoints (xs:375, sm:412, md:768, lg:1024, xl:1280, 2xl:1440)
+- [DONE] Обновить `globals.css` с CSS variables для тем
+- [DONE] Настроить доступность (focus states, aria-labels)
+- [DONE] Создать базовые компоненты UI Kit в `components/ui/`:
+  - Атомы: Button, Input, Textarea, Badge, Avatar, Spinner, Slider
+  - Молекулы: Card, Modal, Toast, Drawer, Progress, Skeleton
+  - Организмы: Header, BottomNav
+- [DONE] Barrel export `components/ui/index.ts`
+
+#### Phase 2: Layout System ✅ ЗАВЕРШЕНО (13.12.2025)
+- [DONE] Создать `MobileLayout` для телефонов (bottom nav, drawer menu, safe areas)
+- [DONE] Создать `DesktopLayout` для планшетов/десктопов (sidebar, header)
+- [DONE] Реализовать адаптивный `ResponsiveLayout` wrapper
+- [DONE] Хуки `useIsMobile` и `useBreakpoint`
+
+#### Phase 3: Игровые компоненты ✅ ЗАВЕРШЕНО (13.12.2025)
+- [DONE] `GameHeader` — компактный header с фазой, таймером, раундом
+- [DONE] `MobilePlayerList` + `PlayerCard` — аватарки игроков со статусами
+- [DONE] `MobileScoreboard` — таблица лидеров с сортировкой по добродетелям
+- [DONE] `MobileAnswerInput` — textarea с counter и кнопкой submit
+- [DONE] `MobileVirtueCard` — карточка добродетелей с метриками
+- [DONE] `SwipeStages` — swipe-навигация между стадиями с dot indicators
+- [DONE] `CollapsiblePanel` + `Accordion` — сворачиваемые панели
+- [DONE] `TouchSlider` — touch-friendly слайдер оценок (44px+ targets)
+- [DONE] `MobileChatOverlay` + `ChatFab` — мобильный чат в modal
+
+#### Phase 4: Комнаты и навигация ✅ ЗАВЕРШЕНО (13.12.2025)
+- [DONE] `RoomCard` + `RoomListItem` — карточки комнат со статусами
+- [DONE] `MobileRoomList` — список комнат с фильтрами и поиском, FAB создания
+- [DONE] Barrel exports `components/rooms/index.ts`
+
+#### Phase 5: Тестирование и оптимизация (планируется)
+- [ ] E2E тесты на мобильных viewport
+- [ ] Lighthouse аудит
+- [ ] Bundle size оптимизация
+- [ ] Accessibility аудит (axe-core)
+- [ ] Интеграция новых компонентов в существующие страницы
+
+---
+
+### Созданные файлы (13.12.2025)
+
+**UI Kit (`components/ui/`):**
+- `Button.tsx` — кнопка с вариантами, размерами, loading состоянием
+- `Input.tsx` — поле ввода с валидацией и иконками
+- `Textarea.tsx` — многострочный ввод с character count
+- `Badge.tsx` — статусные бейджи
+- `Avatar.tsx` — аватары с fallback на инициалы и статусом онлайн
+- `Spinner.tsx` — спиннеры загрузки
+- `Card.tsx` — контейнеры карточек с вариантами
+- `Modal.tsx` — модальные диалоги с анимацией
+- `Toast.tsx` — toast уведомления
+- `Slider.tsx` — range слайдер
+- `Header.tsx` — шапка приложения
+- `BottomNav.tsx` — мобильная нижняя навигация
+- `Drawer.tsx` — выдвижные панели (side/bottom)
+- `Progress.tsx` — линейный и круговой прогресс
+- `Skeleton.tsx` — скелетоны загрузки
+- `index.ts` — barrel exports
+
+**Layout (`components/layout/`):**
+- `MobileLayout.tsx` — mobile-first лейаут с bottom nav и drawer
+- `DesktopLayout.tsx` — десктоп лейаут с sidebar
+- `ResponsiveLayout.tsx` — адаптивный wrapper
+- `index.ts` — barrel exports
+
+**Game (`components/game/`):**
+- `GameHeader.tsx` — игровой header с таймером и фазой
+- `MobilePlayerList.tsx` — компактный список игроков
+- `MobileScoreboard.tsx` — таблица очков с сортировкой
+- `MobileAnswerInput.tsx` — поле ответа с submit
+- `MobileVirtueCard.tsx` — карточка добродетелей
+- `SwipeStages.tsx` — swipe-навигация стадий
+- `CollapsiblePanel.tsx` — сворачиваемые панели
+- `TouchSlider.tsx` — touch-friendly слайдер
+- `MobileChatOverlay.tsx` — мобильный чат
+- `index.ts` — barrel exports
+
+**Rooms (`components/rooms/`):**
+- `RoomCard.tsx` — карточка комнаты
+- `MobileRoomList.tsx` — список комнат с поиском
+- `index.ts` — barrel exports
+
+**Hooks (`hooks/`):**
+- `useToast.ts` — управление toast уведомлениями
+- `useIsMobile.ts` — определение мобильного устройства + breakpoints
+- `index.ts` — barrel exports
+
+**Конфигурация:**
+- `tailwind.config.js` — mobile-first breakpoints, цветовые шкалы, анимации
+- `styles/globals.css` — CSS variables, темы, focus states, touch optimizations
+
+**Локализации:**
+- `public/locales/ru/common.json` — добавлены nav.*, common.*, toast.*, accessibility.*
+- `public/locales/kz/common.json` — казахская локализация
+
+**Build status:** ✅ `pnpm --filter frontend build` — 22 страницы, 135kB shared JS
+
+---
 
 ### Актуализация статуса — 02.12.2025 (Phase F Complete: Responsive & Integration)
 

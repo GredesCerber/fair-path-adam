@@ -44,6 +44,7 @@
     }
   },
   "nav": {
+    "home": "Главная",
     "rooms": "Комнаты",
     "docs": "Правила игры",
     "feedback": "Отзывы",
@@ -56,7 +57,46 @@
     "localeToggle": "Сменить язык на {{locale}}",
     "localeCurrent": "Текущий язык: {{locale}}",
     "menuOpen": "Открыть меню",
-    "menuClose": "Закрыть меню"
+    "menuClose": "Закрыть меню",
+    "back": "Назад"
+  },
+  "common": {
+    "loading": "Загрузка...",
+    "error": "Произошла ошибка",
+    "retry": "Попробовать снова",
+    "cancel": "Отмена",
+    "confirm": "Подтвердить",
+    "save": "Сохранить",
+    "delete": "Удалить",
+    "edit": "Редактировать",
+    "close": "Закрыть",
+    "copy": "Копировать",
+    "copied": "Скопировано!",
+    "share": "Поделиться",
+    "search": "Поиск",
+    "noResults": "Ничего не найдено",
+    "showMore": "Показать ещё",
+    "showLess": "Свернуть",
+    "optional": "необязательно",
+    "required": "обязательно"
+  },
+  "toast": {
+    "success": "Успешно!",
+    "error": "Ошибка",
+    "warning": "Внимание",
+    "info": "Информация",
+    "copied": "Скопировано в буфер обмена",
+    "saved": "Изменения сохранены",
+    "deleted": "Удалено"
+  },
+  "accessibility": {
+    "skipToContent": "Перейти к содержимому",
+    "openMenu": "Открыть меню",
+    "closeMenu": "Закрыть меню",
+    "expandSection": "Развернуть секцию",
+    "collapseSection": "Свернуть секцию",
+    "loading": "Загрузка, подождите...",
+    "required": "Обязательное поле"
   },
   "layout": {
     "footer": "FairPathAdam © {{year}}. Все права защищены."

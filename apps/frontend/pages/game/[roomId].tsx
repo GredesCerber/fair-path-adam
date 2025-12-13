@@ -194,7 +194,7 @@ export default function GameRoomPage() {
                   </CardHeader>
                   <CardContent>
                     <p className="text-sm text-secondary">
-                      {t('game.round')} {gameState.currentRound || 1} / {roomState.room.config?.roundLimit || 5}
+                      {t('game.round')} {gameState.turn?.round || 1} / {roomState.room.config?.roundLimit || 5}
                     </p>
                   </CardContent>
                 </Card>

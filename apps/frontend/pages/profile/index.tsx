@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'next-i18next';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import { GetStaticProps } from 'next';
+import { useRouter } from 'next/router';
 import { ResponsiveLayout } from '../../components/layout';
-import { Card, Button, Input, Avatar, Badge, Tabs } from '../../components/ui';
+import { Card, Button, Input, Avatar, Badge, Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui';
 
 interface UserProfile {
   id: string;
@@ -22,6 +23,7 @@ interface UserProfile {
 
 export default function ProfilePage() {
   const { t } = useTranslation('common');
+  const router = useRouter();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('stats');
@@ -92,7 +94,7 @@ export default function ProfilePage() {
             <p className="text-gray-600 dark:text-gray-400 mb-4">
               {t('profile.notFound')}
             </p>
-            <Button href="/auth/login">{t('auth.login')}</Button>
+            <Button onClick={() => router.push('/auth/login')}>{t('auth.login')}</Button>
           </Card>
         </div>
       </ResponsiveLayout>
@@ -135,19 +137,14 @@ export default function ProfilePage() {
         </Card>
 
         {/* Tabs */}
-        <Tabs
-          tabs={[
-            { id: 'stats', label: t('profile.stats') },
-            { id: 'virtues', label: t('profile.virtues') },
-            { id: 'settings', label: t('profile.settings') },
-          ]}
-          activeTab={activeTab}
-          onChange={setActiveTab}
-        />
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6">
+          <TabsList className="w-full md:w-auto">
+            <TabsTrigger value="stats">{t('profile.stats')}</TabsTrigger>
+            <TabsTrigger value="virtues">{t('profile.virtues')}</TabsTrigger>
+            <TabsTrigger value="settings">{t('profile.settings')}</TabsTrigger>
+          </TabsList>
 
-        {/* Tab Content */}
-        <div className="mt-6">
-          {activeTab === 'stats' && (
+          <TabsContent value="stats">
             <Card className="p-6">
               <h2 className="text-2xl font-bold mb-6 text-gray-900 dark:text-white">
                 {t('profile.gameStatistics')}
@@ -179,9 +176,9 @@ export default function ProfilePage() {
                 </div>
               </div>
             </Card>
-          )}
+          </TabsContent>
 
-          {activeTab === 'virtues' && (
+          <TabsContent value="virtues">
             <Card className="p-6">
               <h2 className="text-2xl font-bold mb-6 text-gray-900 dark:text-white">
                 {t('profile.virtueScores')}
@@ -256,9 +253,9 @@ export default function ProfilePage() {
                 </div>
               </div>
             </Card>
-          )}
+          </TabsContent>
 
-          {activeTab === 'settings' && (
+          <TabsContent value="settings">
             <Card className="p-6">
               <h2 className="text-2xl font-bold mb-6 text-gray-900 dark:text-white">
                 {t('profile.accountSettings')}
@@ -281,8 +278,8 @@ export default function ProfilePage() {
                 </div>
               </div>
             </Card>
-          )}
-        </div>
+          </TabsContent>
+        </Tabs>
       </div>
     </ResponsiveLayout>
   );

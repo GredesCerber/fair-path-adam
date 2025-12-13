@@ -120,5 +120,30 @@
     "next": "Келесі",
     "submit": "Жіберу",
     "close": "Жабу"
+  },
+  "profile": {
+    "loading": "Профиль жүктелуде...",
+    "notFound": "Профиль табылмады",
+    "gamesPlayed": "ойын ойналды",
+    "wins": "жеңістер",
+    "winRate": "жеңіс пайызы",
+    "logout": "Шығу",
+    "stats": "Статистика",
+    "virtues": "Құндылықтар",
+    "settings": "Баптаулар",
+    "gameStatistics": "Ойын статистикасы",
+    "totalGames": "Барлық ойындар",
+    "victories": "Жеңістер",
+    "totalScore": "Жалпы ұпай",
+    "virtueScores": "Құндылық бағалары",
+    "accountSettings": "Аккаунт баптаулары",
+    "username": "Пайдаланушы аты",
+    "email": "Email"
+  },
+  "virtues": {
+    "honesty": "Адалдық",
+    "wisdom": "Даналық",
+    "courage": "Батылдық",
+    "justice": "Әділдік"
   }
 }

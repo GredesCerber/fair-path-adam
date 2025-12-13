@@ -120,5 +120,30 @@
     "next": "Далее",
     "submit": "Отправить",
     "close": "Закрыть"
+  },
+  "profile": {
+    "loading": "Загрузка профиля...",
+    "notFound": "Профиль не найден",
+    "gamesPlayed": "игр сыграно",
+    "wins": "побед",
+    "winRate": "процент побед",
+    "logout": "Выйти",
+    "stats": "Статистика",
+    "virtues": "Добродетели",
+    "settings": "Настройки",
+    "gameStatistics": "Игровая статистика",
+    "totalGames": "Всего игр",
+    "victories": "Победы",
+    "totalScore": "Всего очков",
+    "virtueScores": "Оценки добродетелей",
+    "accountSettings": "Настройки аккаунта",
+    "username": "Имя пользователя",
+    "email": "Email"
+  },
+  "virtues": {
+    "honesty": "Честность",
+    "wisdom": "Мудрость",
+    "courage": "Смелость",
+    "justice": "Справедливость"
   }
 }

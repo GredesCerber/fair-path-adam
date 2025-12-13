@@ -4,8 +4,8 @@ import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import type { GetStaticProps } from 'next';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
-import { ResponsiveLayout } from '@/components/layout';
-import { Button, Card, CardContent, CardHeader, CardTitle, Input, Slider } from '@/components/ui';
+import { ResponsiveLayout } from '../../components/layout';
+import { Button, Card, CardContent, CardHeader, CardTitle, Input, Slider } from '../../components/ui';
 
 export default function CreateRoomPage() {
   const { t } = useTranslation('common');

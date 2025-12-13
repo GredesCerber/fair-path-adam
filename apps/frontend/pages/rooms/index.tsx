@@ -4,8 +4,8 @@ import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import type { GetStaticProps } from 'next';
 import Head from 'next/head';
 import Link from 'next/link';
-import { ResponsiveLayout } from '@/components/layout';
-import { Button, Card, CardContent, CardHeader, CardTitle, Badge, Input, Spinner } from '@/components/ui';
+import { ResponsiveLayout } from '../../components/layout';
+import { Button, Card, CardContent, CardHeader, CardTitle, Badge, Input, Spinner } from '../../components/ui';
 
 interface Room {
   id: string;

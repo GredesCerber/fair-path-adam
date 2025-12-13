@@ -67,7 +67,12 @@
     "host": "Хост",
     "players": "игроков",
     "join": "Присоединиться",
+    "leave": "Покинуть",
     "create": "Создать",
+    "settings": "Настройки",
+    "visibility": "Видимость",
+    "startGame": "Начать игру",
+    "needMorePlayers": "Нужно минимум 2 игрока",
     "status": {
       "lobby": "Лобби",
       "in_progress": "В игре",
@@ -85,8 +90,23 @@
     "errors": {
       "joinFailed": "Не удалось присоединиться",
       "startFailed": "Не удалось начать игру",
-      "authRequiredJoin": "Требуется авторизация"
+      "authRequiredJoin": "Требуется авторизация",
+      "notFound": "Комната не найдена"
     }
+  },
+  "game": {
+    "inProgress": "Игра идёт",
+    "round": "Раунд"
+  },
+  "auth": {
+    "email": "Email",
+    "password": "Пароль",
+    "confirmPassword": "Подтвердите пароль",
+    "username": "Имя пользователя",
+    "usernamePlaceholder": "Введите имя...",
+    "noAccount": "Нет аккаунта?",
+    "haveAccount": "Есть аккаунт?",
+    "passwordMismatch": "Пароли не совпадают"
   },
   "common": {
     "loading": "Загрузка...",

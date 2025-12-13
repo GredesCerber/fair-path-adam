@@ -67,7 +67,12 @@
     "host": "Хост",
     "players": "ойыншылар",
     "join": "Қосылу",
+    "leave": "Шығу",
     "create": "Жасау",
+    "settings": "Баптаулар",
+    "visibility": "Көрінушілік",
+    "startGame": "Ойынды бастау",
+    "needMorePlayers": "Кемінде 2 ойыншы қажет",
     "status": {
       "lobby": "Лобби",
       "in_progress": "Ойында",
@@ -85,8 +90,23 @@
     "errors": {
       "joinFailed": "Қосылу мүмкін емес",
       "startFailed": "Ойынды бастау мүмкін емес",
-      "authRequiredJoin": "Авторизация қажет"
+      "authRequiredJoin": "Авторизация қажет",
+      "notFound": "Бөлме табылмады"
     }
+  },
+  "game": {
+    "inProgress": "Ойын жүріп жатыр",
+    "round": "Раунд"
+  },
+  "auth": {
+    "email": "Email",
+    "password": "Құпия сөз",
+    "confirmPassword": "Құпия сөзді растаңыз",
+    "username": "Пайдаланушы аты",
+    "usernamePlaceholder": "Атыңызды енгізіңіз...",
+    "noAccount": "Аккаунт жоқ па?",
+    "haveAccount": "Аккаунт бар ма?",
+    "passwordMismatch": "Құпия сөздер сәйкес келмейді"
   },
   "common": {
     "loading": "Жүктелуде...",

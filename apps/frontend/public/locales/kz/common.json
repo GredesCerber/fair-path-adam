@@ -57,6 +57,37 @@
   "footer": {
     "allRightsReserved": "Барлық құқықтар қорғалған"
   },
+  "rooms": {
+    "subtitle": "Бар бөлмелерге қосылыңыз немесе өзіңіздікін жасаңыз",
+    "createRoom": "Бөлме жасау",
+    "createFirst": "Бірінші бөлме жасау",
+    "noRooms": "Қолжетімді бөлмелер жоқ",
+    "search": "Бөлмелерді іздеу...",
+    "private": "Жабық",
+    "host": "Хост",
+    "players": "ойыншылар",
+    "join": "Қосылу",
+    "create": "Жасау",
+    "status": {
+      "lobby": "Лобби",
+      "in_progress": "Ойында",
+      "finished": "Аяқталды"
+    },
+    "form": {
+      "name": "Бөлме атауы",
+      "namePlaceholder": "Атауын енгізіңіз...",
+      "password": "Құпия сөз",
+      "passwordPlaceholder": "Құпия сөзді енгізіңіз...",
+      "private": "Жабық бөлме",
+      "roundLimit": "Раундтар саны",
+      "maxPlayers": "Максималды ойыншылар"
+    },
+    "errors": {
+      "joinFailed": "Қосылу мүмкін емес",
+      "startFailed": "Ойынды бастау мүмкін емес",
+      "authRequiredJoin": "Авторизация қажет"
+    }
+  },
   "common": {
     "loading": "Жүктелуде...",
     "error": "Қате",

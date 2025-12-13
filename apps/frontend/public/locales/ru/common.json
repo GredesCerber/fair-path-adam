@@ -57,6 +57,37 @@
   "footer": {
     "allRightsReserved": "Все права защищены"
   },
+  "rooms": {
+    "subtitle": "Присоединяйтесь к существующим комнатам или создайте свою",
+    "createRoom": "Создать комнату",
+    "createFirst": "Создать первую комнату",
+    "noRooms": "Нет доступных комнат",
+    "search": "Поиск комнат...",
+    "private": "Приватная",
+    "host": "Хост",
+    "players": "игроков",
+    "join": "Присоединиться",
+    "create": "Создать",
+    "status": {
+      "lobby": "Лобби",
+      "in_progress": "В игре",
+      "finished": "Завершена"
+    },
+    "form": {
+      "name": "Название комнаты",
+      "namePlaceholder": "Введите название...",
+      "password": "Пароль",
+      "passwordPlaceholder": "Введите пароль...",
+      "private": "Приватная комната",
+      "roundLimit": "Количество раундов",
+      "maxPlayers": "Максимум игроков"
+    },
+    "errors": {
+      "joinFailed": "Не удалось присоединиться",
+      "startFailed": "Не удалось начать игру",
+      "authRequiredJoin": "Требуется авторизация"
+    }
+  },
   "common": {
     "loading": "Загрузка...",
     "error": "Ошибка",

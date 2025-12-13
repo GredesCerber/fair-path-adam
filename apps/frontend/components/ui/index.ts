@@ -35,3 +35,15 @@ export type {
   CardContentProps,
   CardFooterProps,
 } from './Card';
+
+export { Drawer } from './Drawer';
+export type { DrawerProps } from './Drawer';
+
+export { Tabs, TabsList, TabsTrigger, TabsContent } from './Tabs';
+export type { TabsProps, TabsListProps, TabsTriggerProps, TabsContentProps } from './Tabs';
+
+export { Slider } from './Slider';
+export type { SliderProps } from './Slider';
+
+export { Progress, CircularProgress } from './Progress';
+export type { ProgressProps, CircularProgressProps } from './Progress';

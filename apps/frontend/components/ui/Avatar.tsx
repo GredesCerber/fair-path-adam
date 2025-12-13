@@ -4,6 +4,7 @@ import clsx from 'clsx';
 export interface AvatarProps {
   src?: string;
   alt?: string;
+  name?: string;
   size?: 'sm' | 'md' | 'lg' | 'xl';
   fallback?: string;
   status?: 'online' | 'offline' | 'away';
@@ -13,11 +14,14 @@ export interface AvatarProps {
 export function Avatar({
   src,
   alt,
+  name,
   size = 'md',
   fallback,
   status,
   className,
 }: AvatarProps) {
+  // Generate fallback from name if provided
+  const displayFallback = fallback || (name ? name[0].toUpperCase() : '?');
   const [imageError, setImageError] = React.useState(false);
   
   const sizeStyles = {
@@ -63,12 +67,12 @@ export function Avatar({
         {!showFallback ? (
           <img
             src={src}
-            alt={alt || fallback || 'Avatar'}
+            alt={alt || name || displayFallback || 'Avatar'}
             className="w-full h-full object-cover"
             onError={() => setImageError(true)}
           />
         ) : (
-          <span>{fallback ? getInitials(fallback) : '?'}</span>
+          <span>{getInitials(displayFallback)}</span>
         )}
       </div>
       

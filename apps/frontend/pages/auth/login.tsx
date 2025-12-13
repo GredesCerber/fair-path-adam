@@ -5,8 +5,8 @@ import type { GetStaticProps } from 'next';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { Button, Card, CardContent, CardHeader, CardTitle, Input } from '@/components/ui';
-import { syncSocketAuthToken } from '@/lib/socket';
+import { Button, Card, CardContent, CardHeader, CardTitle, Input } from '../../components/ui';
+import { syncSocketAuthToken } from '../../lib/socket';
 
 export default function LoginPage() {
   const { t } = useTranslation('common');

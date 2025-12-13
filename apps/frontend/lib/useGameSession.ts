@@ -60,12 +60,13 @@ export function useGameSession(roomId?: string | null): UseGameSessionReturn {
     socket.emit('game:sync', { roomId }, (ack: GameAck) => {
       if (ack && ack.ok && ack.data) {
         handleGameState(ack.data);
-      } else if (ack?.error) {
-        if (ack.error.code === 'game_not_started') {
+      } else if (ack && !ack.ok) {
+        const errorAck = ack as { ok: false; error: { code: string; message?: string } };
+        if (errorAck.error.code === 'game_not_started') {
           setError(null);
           setState(null);
         } else {
-          setError(ack.error.message ?? ack.error.code);
+          setError(errorAck.error.message ?? errorAck.error.code);
         }
       }
       setLoading(false);

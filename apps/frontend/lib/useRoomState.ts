@@ -47,7 +47,8 @@ export function useRoomState(roomId?: string | null): UseRoomStateReturn {
               setLoading(false);
               resolve({ ok: true });
             } else {
-              const errorMessage = ack?.error?.message || t('rooms.errors.joinFailed');
+              const errorAck = ack as { ok: false; error?: { message?: string } };
+              const errorMessage = errorAck?.error?.message || t('rooms.errors.joinFailed');
               setError(errorMessage);
               setLoading(false);
               resolve({ ok: false, error: errorMessage });
@@ -81,7 +82,8 @@ export function useRoomState(roomId?: string | null): UseRoomStateReturn {
           if (ack && ack.ok) {
             resolve({ ok: true });
           } else {
-            const errorMessage = ack?.error?.message || t('rooms.errors.startFailed');
+            const errorAck = ack as { ok: false; error?: { message?: string } };
+            const errorMessage = errorAck?.error?.message || t('rooms.errors.startFailed');
             setError(errorMessage);
             resolve({ ok: false, error: errorMessage });
           }
@@ -107,14 +109,14 @@ export function useRoomState(roomId?: string | null): UseRoomStateReturn {
 
     // Handle room state updates
     const handleRoomState = (payload: RoomStatePayload) => {
-      if (activeRoomId.current !== payload.roomId) return;
+      if (activeRoomId.current !== payload.room.id) return;
       setState(payload);
       setLoading(false);
     };
 
     // Handle timeline events
-    const handleTimeline = (event: RoomTimelineEvent) => {
-      setTimeline((prev) => [...prev, event]);
+    const handleTimeline = (events: RoomTimelineEvent[]) => {
+      setTimeline((prev) => [...prev, ...events]);
     };
 
     // Handle errors

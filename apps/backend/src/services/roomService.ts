@@ -34,6 +34,41 @@ const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ROOM_CODE_LENGTH = Number(process.env.ROOM_CODE_LENGTH ?? 6);
 const SALT_ROUNDS = Number(process.env.SALT_ROUNDS ?? 10);
 
+/**
+ * Ensures a guest user exists in the database.
+ * If userId doesn't exist as a User, creates a minimal guest user record.
+ * Returns the userId that should be used.
+ */
+async function ensureGuestUser(
+  userId: string,
+  displayName?: string | null,
+): Promise<string> {
+  const existingUser = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true },
+  });
+
+  if (existingUser) {
+    return existingUser.id;
+  }
+
+  // Create a guest user with minimal data
+  const guestDisplayName = displayName ?? `Guest_${userId.slice(0, 6)}`;
+  const guestEmail = `guest_${userId}@guest.local`;
+
+  await prisma.user.create({
+    data: {
+      id: userId,
+      email: guestEmail,
+      passwordHash: '', // Guest users can't login with password
+      displayName: guestDisplayName,
+      nickname: guestDisplayName.toLowerCase().replace(/\s+/g, '_'),
+    },
+  });
+
+  return userId;
+}
+
 const DEFAULT_VIRTUE_WEIGHTS: VirtueWeights = {
   honesty: 1,
   fairness: 1,
@@ -237,8 +272,14 @@ export async function getRoomState(
 }
 
 export async function createRoom(input: CreateRoomInput): Promise<SharedRoom> {
-  const { name, hostUserId, config: configPatch } = input;
+  const { name, config: configPatch } = input;
+  let { hostUserId } = input;
   const code = generateRoomCode();
+
+  // Ensure guest user exists if hostUserId is provided
+  if (hostUserId) {
+    hostUserId = await ensureGuestUser(hostUserId);
+  }
 
   const baseConfig = mergeConfig(DEFAULT_CONFIG, configPatch ?? {});
   const password = configPatch?.password ?? null;
@@ -322,11 +363,13 @@ export async function joinRoom(input: JoinRoomInput): Promise<SharedRoom> {
   const {
     roomId,
     code,
-    userId,
     displayName,
     password,
     role: requestedRole = 'PLAYER',
   } = input;
+
+  // Ensure guest user exists in database
+  const userId = await ensureGuestUser(input.userId, displayName);
 
   const room = await lookupRoom({ roomId, code });
   if (!room) {

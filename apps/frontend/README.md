@@ -1,10 +1,10 @@
-# FairPath Frontend (New - Rewritten from Scratch)
+# FairPath Frontend
 
 Modern, accessible, mobile-first Next.js 14 frontend for the FairPath virtue-based game platform.
 
 ## 🎯 Overview
 
-This is a **complete rewrite** of the frontend, created from scratch with modern best practices. The old frontend has been archived to `apps/frontend-archive-20251212` for reference.
+This is a **complete rewrite** of the frontend, created from scratch with modern best practices.
 
 ### Key Features
 

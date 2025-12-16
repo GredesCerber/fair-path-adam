@@ -16,8 +16,8 @@ export function MobileLayout({ children }: MobileLayoutProps) {
   
   const navigation = [
     { name: t('nav.rooms'), href: '/rooms', icon: '🏠' },
+    { name: t('nav.rules'), href: '/rules', icon: '📖' },
     { name: t('nav.profile'), href: '/profile', icon: '👤' },
-    { name: t('nav.rules'), href: '/docs', icon: '📖' },
   ];
   
   return (
@@ -106,18 +106,25 @@ export function MobileLayout({ children }: MobileLayoutProps) {
             Создать комнату
           </Link>
           <Link
+            href="/rules"
+            className="block px-4 py-3 rounded-lg hover:bg-muted transition-colors"
+            onClick={() => setIsMenuOpen(false)}
+          >
+            {t('nav.rules')}
+          </Link>
+          <Link
+            href="/cards"
+            className="block px-4 py-3 rounded-lg hover:bg-muted transition-colors"
+            onClick={() => setIsMenuOpen(false)}
+          >
+            Карточки
+          </Link>
+          <Link
             href="/profile"
             className="block px-4 py-3 rounded-lg hover:bg-muted transition-colors"
             onClick={() => setIsMenuOpen(false)}
           >
             {t('nav.profile')}
-          </Link>
-          <Link
-            href="/docs"
-            className="block px-4 py-3 rounded-lg hover:bg-muted transition-colors"
-            onClick={() => setIsMenuOpen(false)}
-          >
-            {t('nav.rules')}
           </Link>
           <div className="border-t border-border my-2" />
           <Link

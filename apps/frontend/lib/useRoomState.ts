@@ -15,6 +15,15 @@ export interface UseRoomStateReturn {
   joinRoom: (password?: string) => Promise<{ ok: boolean; error?: string }>;
   leaveRoom: () => void;
   startGame: () => Promise<{ ok: boolean; error?: string }>;
+  updateConfig: (config: Partial<RoomConfig>) => Promise<{ ok: boolean; error?: string }>;
+}
+
+export interface RoomConfig {
+  roundLimit?: number;
+  maxPlayers?: number;
+  turnTimerSec?: number;
+  voteTimerSec?: number;
+  botEnabled?: boolean;
 }
 
 export function useRoomState(roomId?: string | null): UseRoomStateReturn {
@@ -93,6 +102,30 @@ export function useRoomState(roomId?: string | null): UseRoomStateReturn {
     [roomId, t]
   );
 
+  const updateConfig = useCallback(
+    async (config: Partial<RoomConfig>): Promise<{ ok: boolean; error?: string }> => {
+      if (!roomId) {
+        return { ok: false, error: 'No room ID' };
+      }
+
+      return new Promise((resolve) => {
+        const socket = getSocket();
+        socket.emit('room:config:update', { roomId, patch: config }, (ack: SocketAck<unknown>) => {
+          if (ack && ack.ok) {
+            // Config update triggers room:state event from server
+            resolve({ ok: true });
+          } else {
+            const errorAck = ack as { ok: false; error?: { message?: string } };
+            const errorMessage = errorAck?.error?.message || t('rooms.errors.updateFailed');
+            setError(errorMessage);
+            resolve({ ok: false, error: errorMessage });
+          }
+        });
+      });
+    },
+    [roomId, t]
+  );
+
   useEffect(() => {
     if (!roomId) {
       activeRoomId.current = null;
@@ -104,6 +137,7 @@ export function useRoomState(roomId?: string | null): UseRoomStateReturn {
     }
 
     activeRoomId.current = roomId;
+    setLoading(true);
     const socket = getSocket();
     connectSocket();
 
@@ -131,8 +165,18 @@ export function useRoomState(roomId?: string | null): UseRoomStateReturn {
     socket.on('room:timeline', handleTimeline);
     socket.on('error', handleError);
 
-    // Auto-join on mount
-    joinRoom();
+    // Auto-join on mount - socket might already be joined if coming from room:create
+    const waitForConnection = () => {
+      if (socket.connected) {
+        joinRoom();
+      } else {
+        socket.once('connect', () => {
+          joinRoom();
+        });
+      }
+    };
+    
+    waitForConnection();
 
     return () => {
       socket.off('room:state', handleRoomState);
@@ -149,5 +193,6 @@ export function useRoomState(roomId?: string | null): UseRoomStateReturn {
     joinRoom,
     leaveRoom,
     startGame,
+    updateConfig,
   };
 }

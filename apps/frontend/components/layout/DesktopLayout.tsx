@@ -14,8 +14,8 @@ export function DesktopLayout({ children }: DesktopLayoutProps) {
   
   const navigation = [
     { name: t('nav.rooms'), href: '/rooms', icon: '🏠' },
+    { name: t('nav.rules'), href: '/rules', icon: '📖' },
     { name: t('nav.profile'), href: '/profile', icon: '👤' },
-    { name: t('nav.rules'), href: '/docs', icon: '📖' },
   ];
   
   return (

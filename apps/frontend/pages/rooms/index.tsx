@@ -55,10 +55,12 @@ export default function RoomsPage() {
     );
   };
 
+  const pageTitle = `${t('nav.rooms')} - FairPathAdam`;
+
   return (
     <>
       <Head>
-        <title>{t('nav.rooms')} - FairPathAdam</title>
+        <title>{pageTitle}</title>
       </Head>
 
       <ResponsiveLayout>

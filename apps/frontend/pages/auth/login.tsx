@@ -54,10 +54,12 @@ export default function LoginPage() {
     }
   };
 
+  const pageTitle = `${t('nav.login')} - FairPathAdam`;
+
   return (
     <>
       <Head>
-        <title>{t('nav.login')} - FairPathAdam</title>
+        <title>{pageTitle}</title>
       </Head>
 
       <div className="min-h-screen bg-background flex items-center justify-center px-4">

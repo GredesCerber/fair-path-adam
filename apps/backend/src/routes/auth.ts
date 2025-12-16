@@ -3,6 +3,7 @@ import { Router } from 'express';
 import jwt from 'jsonwebtoken';
 import type { SignOptions } from 'jsonwebtoken';
 import { requireAuth } from '../middleware/auth';
+import { loadAdminEmails } from '../middleware/requireAdmin';
 import { createUser, authenticateUser } from '../services/authService';
 
 const router = Router();
@@ -74,6 +75,18 @@ router.post('/refresh', requireAuth, (req: Request, res: Response) => {
   const user = req.user!;
   const token = signAccessToken({ sub: user.id, email: user.email });
   return res.status(200).json({ accessToken: token });
+});
+
+// Check if current user is admin
+router.get('/me', requireAuth, (req: Request, res: Response) => {
+  const user = req.user!;
+  const adminEmails = loadAdminEmails();
+  const isAdmin = adminEmails.has(user.email.toLowerCase());
+  return res.status(200).json({ 
+    id: user.id, 
+    email: user.email, 
+    isAdmin 
+  });
 });
 
 export default router;

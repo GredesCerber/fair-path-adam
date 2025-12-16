@@ -63,10 +63,12 @@ export default function RegisterPage() {
     }
   };
 
+  const pageTitle = `${t('nav.register')} - FairPathAdam`;
+
   return (
     <>
       <Head>
-        <title>{t('nav.register')} - FairPathAdam</title>
+        <title>{pageTitle}</title>
       </Head>
 
       <div className="min-h-screen bg-background flex items-center justify-center px-4">

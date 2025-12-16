@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { useTranslation } from 'next-i18next';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import type { GetStaticProps } from 'next';
@@ -6,6 +6,7 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { ResponsiveLayout } from '../../components/layout';
 import { Button, Card, CardContent, CardHeader, CardTitle, Input, Slider } from '../../components/ui';
+import { getSocket, connectSocket } from '../../lib/socket';
 
 export default function CreateRoomPage() {
   const { t } = useTranslation('common');
@@ -19,6 +20,52 @@ export default function CreateRoomPage() {
   const [isPrivate, setIsPrivate] = useState(false);
   const [roundLimit, setRoundLimit] = useState(5);
   const [maxPlayers, setMaxPlayers] = useState(6);
+  const [botEnabled, setBotEnabled] = useState(false);
+
+  const createRoomViaSocket = useCallback((): Promise<{ ok: boolean; roomId?: string; error?: string }> => {
+    return new Promise((resolve) => {
+      const socket = getSocket();
+      connectSocket();
+
+      // Wait for connection if not connected
+      const attemptCreate = () => {
+        socket.emit(
+          'room:create',
+          {
+            name,
+            config: {
+              privacy: isPrivate ? 'PRIVATE' : 'PUBLIC',
+              password: isPrivate ? password : undefined,
+              roundLimit,
+              maxPlayers,
+              botEnabled,
+            },
+          },
+          (ack: { ok: boolean; data?: { room: { id: string } }; error?: { message?: string } } | undefined) => {
+            if (ack?.ok && ack.data?.room?.id) {
+              resolve({ ok: true, roomId: ack.data.room.id });
+            } else {
+              resolve({ 
+                ok: false, 
+                error: ack?.error?.message || 'Failed to create room' 
+              });
+            }
+          }
+        );
+      };
+
+      if (socket.connected) {
+        attemptCreate();
+      } else {
+        socket.once('connect', attemptCreate);
+        // Timeout after 10 seconds
+        setTimeout(() => {
+          socket.off('connect', attemptCreate);
+          resolve({ ok: false, error: 'Connection timeout' });
+        }, 10000);
+      }
+    });
+  }, [name, isPrivate, password, roundLimit, maxPlayers, botEnabled]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,42 +73,25 @@ export default function CreateRoomPage() {
     setError(null);
 
     try {
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4200'}/api/rooms`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${localStorage.getItem('accessToken') || ''}`,
-          },
-          body: JSON.stringify({
-            name,
-            config: {
-              private: isPrivate,
-              password: isPrivate ? password : undefined,
-              roundLimit,
-              maxPlayers,
-            },
-          }),
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error('Failed to create room');
+      const result = await createRoomViaSocket();
+      
+      if (!result.ok || !result.roomId) {
+        throw new Error(result.error || 'Failed to create room');
       }
 
-      const data = await response.json();
-      router.push(`/game/${data.room.id}`);
+      router.push(`/game/${result.roomId}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create room');
       setLoading(false);
     }
   };
 
+  const pageTitle = `${t('rooms.createRoom')} - FairPathAdam`;
+
   return (
     <>
       <Head>
-        <title>{t('rooms.createRoom')} - FairPathAdam</title>
+        <title>{pageTitle}</title>
       </Head>
 
       <ResponsiveLayout>
@@ -126,6 +156,26 @@ export default function CreateRoomPage() {
                   onChange={setMaxPlayers}
                   showValue
                 />
+
+                {/* Bot Mode */}
+                <div className="p-4 bg-purple-50 dark:bg-purple-900/20 rounded-lg space-y-3">
+                  <label className="flex items-center gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={botEnabled}
+                      onChange={(e) => setBotEnabled(e.target.checked)}
+                      className="w-5 h-5 rounded border-border accent-purple-600"
+                    />
+                    <div>
+                      <span className="text-sm font-medium flex items-center gap-2">
+                        🤖 Играть с ботом (FairBot)
+                      </span>
+                      <p className="text-xs text-secondary mt-1">
+                        Бот автоматически отвечает и оценивает. Подходит для одиночной игры или тренировки.
+                      </p>
+                    </div>
+                  </label>
+                </div>
 
                 {/* Error */}
                 {error && (

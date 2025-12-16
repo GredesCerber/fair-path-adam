@@ -3,25 +3,27 @@ import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import type { GetStaticProps } from 'next';
 import Head from 'next/head';
 import Link from 'next/link';
+import { ThemeToggle } from '../components/ui/ThemeToggle';
 
 export default function Home() {
   const { t } = useTranslation('common');
+  const pageTitle = `${t('app.title')} - FairPathAdam`;
 
   return (
     <>
       <Head>
-        <title>{t('app.title')} - FairPathAdam</title>
+        <title>{pageTitle}</title>
         <meta name="description" content={t('app.description')} />
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
       </Head>
 
-      <div className="min-h-screen bg-background">
+      <div className="min-h-screen bg-background text-foreground">
         {/* Header */}
         <header className="border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
           <div className="container mx-auto px-4 h-16 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-white font-bold">
-                F
+                🎯
               </div>
               <span className="font-bold text-lg">FairPathAdam</span>
             </div>
@@ -29,10 +31,8 @@ export default function Home() {
               <Link href="/rooms" className="text-sm font-medium hover:text-primary transition-colors">
                 {t('nav.rooms')}
               </Link>
-              <Link href="/docs" className="text-sm font-medium hover:text-primary transition-colors">
-                {t('nav.rules')}
-              </Link>
-              <Link href="/auth/login" className="btn bg-primary text-white px-4 py-2">
+              <ThemeToggle />
+              <Link href="/auth/login" className="btn bg-primary text-white px-4 py-2 rounded-lg">
                 {t('nav.login')}
               </Link>
             </nav>

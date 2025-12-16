@@ -6,7 +6,7 @@
 :root {
   /* Light theme colors */
   --color-background: #ffffff;
-  --color-foreground: #000000;
+  --color-foreground: #0f172a;
   --color-primary: #3b82f6;
   --color-secondary: #64748b;
   --color-accent: #ec4899;
@@ -17,10 +17,23 @@
   --color-honesty: #3b82f6;
   --color-fairness: #f59e0b;
   --color-responsibility: #22c55e;
+  
+  /* Additional colors */
+  --color-card: #ffffff;
+  --color-card-foreground: #0f172a;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #0f172a;
+  --color-muted-foreground: #64748b;
+  --color-accent-foreground: #ffffff;
+  --color-destructive: #ef4444;
+  --color-destructive-foreground: #ffffff;
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
 }
 
+/* Dark theme - via class (Tailwind darkMode: 'class') */
+.dark,
 [data-theme='dark'] {
-  /* Dark theme colors */
   --color-background: #0f172a;
   --color-foreground: #f8fafc;
   --color-primary: #60a5fa;
@@ -28,6 +41,23 @@
   --color-accent: #f472b6;
   --color-muted: #1e293b;
   --color-border: #334155;
+  
+  /* Virtue colors (slightly adjusted for dark) */
+  --color-honesty: #60a5fa;
+  --color-fairness: #fbbf24;
+  --color-responsibility: #4ade80;
+  
+  /* Additional colors */
+  --color-card: #1e293b;
+  --color-card-foreground: #f8fafc;
+  --color-popover: #1e293b;
+  --color-popover-foreground: #f8fafc;
+  --color-muted-foreground: #94a3b8;
+  --color-accent-foreground: #0f172a;
+  --color-destructive: #f87171;
+  --color-destructive-foreground: #0f172a;
+  --color-success: #4ade80;
+  --color-warning: #fbbf24;
 }
 
 /* Base styles */

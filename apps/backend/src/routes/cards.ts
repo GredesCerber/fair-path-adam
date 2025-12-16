@@ -1,7 +1,6 @@
 import { Router } from 'express';
-import { requireAuth } from '../middleware/auth';
+import { attachAuthUser } from '../middleware/auth';
 import { requireAdmin } from '../middleware/requireAdmin';
-import { requireCardAccess } from '../middleware/requireCardAccess';
 import {
   createCard,
   deleteCard,
@@ -15,10 +14,8 @@ const router = Router();
 const allowedCategories = new Set(['HONESTY', 'FAIRNESS', 'RESPONSIBILITY']);
 const allowedLocales = new Set(['ru', 'kz']);
 
-router.use(requireAuth);
-router.use(requireCardAccess);
-
-router.get('/', async (req, res, next) => {
+// GET endpoints are public (with optional auth for future features)
+router.get('/', attachAuthUser, async (req, res, next) => {
   try {
     const { locale, category } = req.query;
     const categoryFilter =
@@ -44,7 +41,7 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-router.get('/:cardId', async (req, res, next) => {
+router.get('/:cardId', attachAuthUser, async (req, res, next) => {
   try {
     const card = await getCardById(req.params.cardId);
     if (!card) {
@@ -56,7 +53,7 @@ router.get('/:cardId', async (req, res, next) => {
   }
 });
 
-router.get('/by-key/:key', async (req, res, next) => {
+router.get('/by-key/:key', attachAuthUser, async (req, res, next) => {
   try {
     const card = await getCardByKey(req.params.key);
     if (!card) {

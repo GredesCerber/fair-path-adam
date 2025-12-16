@@ -47,3 +47,6 @@ export type { SliderProps } from './Slider';
 
 export { Progress, CircularProgress } from './Progress';
 export type { ProgressProps, CircularProgressProps } from './Progress';
+
+export { ThemeToggle } from './ThemeToggle';
+export type { ThemeToggleProps } from './ThemeToggle';

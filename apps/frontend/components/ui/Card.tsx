@@ -1,117 +1,105 @@
-import { type ReactNode, type HTMLAttributes } from 'react';
+import React from 'react';
 import clsx from 'clsx';
 
-export type CardVariant = 'default' | 'elevated' | 'outlined' | 'glass';
-
-export interface CardProps extends HTMLAttributes<HTMLDivElement> {
-  variant?: CardVariant;
+export interface CardProps {
+  children: React.ReactNode;
+  className?: string;
+  hover?: boolean;
   padding?: 'none' | 'sm' | 'md' | 'lg';
-  interactive?: boolean;
-  selected?: boolean;
-  disabled?: boolean;
-  header?: ReactNode;
-  footer?: ReactNode;
-  children: ReactNode;
+  onClick?: () => void;
 }
 
-const variantStyles: Record<CardVariant, string> = {
-  default: 'bg-surface-elevated border border-white/5',
-  elevated: 'bg-surface-elevated shadow-card',
-  outlined: 'bg-transparent border-2 border-surface-muted',
-  glass: 'glass-dark',
-};
-
-const paddingStyles = {
-  none: 'p-0',
-  sm: 'p-3',
-  md: 'p-4 sm:p-5',
-  lg: 'p-5 sm:p-6',
-};
-
 export function Card({
-  variant = 'default',
-  padding = 'md',
-  interactive = false,
-  selected = false,
-  disabled = false,
-  header,
-  footer,
   children,
   className,
-  ...props
+  hover = false,
+  padding = 'md',
+  onClick,
 }: CardProps) {
-  const isClickable = interactive && !disabled;
-
+  const paddingStyles = {
+    none: '',
+    sm: 'p-4',
+    md: 'p-6',
+    lg: 'p-8',
+  };
+  
   return (
     <div
       className={clsx(
-        'rounded-card overflow-hidden',
-        variantStyles[variant],
-        // Interactive styles
-        isClickable && [
-          'cursor-pointer transition-all duration-250',
-          'hover:shadow-card-hover hover:scale-[1.01]',
-          'active:scale-[0.99]',
-        ],
-        // Selected state
-        selected && 'ring-2 ring-primary-500',
-        // Disabled state
-        disabled && 'opacity-50 cursor-not-allowed',
+        'card',
+        hover && 'card-hover cursor-pointer',
+        paddingStyles[padding],
+        onClick && 'cursor-pointer',
         className
       )}
-      role={isClickable ? 'button' : undefined}
-      tabIndex={isClickable ? 0 : undefined}
-      aria-disabled={disabled}
-      {...props}
+      onClick={onClick}
     >
-      {/* Header */}
-      {header && (
-        <div className="px-4 py-3 border-b border-white/5 bg-surface-muted/50">
-          {header}
-        </div>
-      )}
-
-      {/* Content */}
-      <div className={paddingStyles[padding]}>{children}</div>
-
-      {/* Footer */}
-      {footer && (
-        <div className="px-4 py-3 border-t border-white/5 bg-surface-muted/30">
-          {footer}
-        </div>
-      )}
+      {children}
     </div>
   );
 }
 
-// Sub-component for card title
-export function CardTitle({
-  children,
-  className,
-}: {
-  children: ReactNode;
+export interface CardHeaderProps {
+  children: React.ReactNode;
   className?: string;
-}) {
+}
+
+export function CardHeader({ children, className }: CardHeaderProps) {
   return (
-    <h3 className={clsx('text-lg font-semibold text-ink-base', className)}>
+    <div className={clsx('border-b border-border pb-4 mb-4', className)}>
+      {children}
+    </div>
+  );
+}
+
+export interface CardTitleProps {
+  children: React.ReactNode;
+  className?: string;
+}
+
+export function CardTitle({ children, className }: CardTitleProps) {
+  return (
+    <h3 className={clsx('text-lg font-semibold', className)}>
       {children}
     </h3>
   );
 }
 
-// Sub-component for card description
-export function CardDescription({
-  children,
-  className,
-}: {
-  children: ReactNode;
+export interface CardDescriptionProps {
+  children: React.ReactNode;
   className?: string;
-}) {
+}
+
+export function CardDescription({ children, className }: CardDescriptionProps) {
   return (
-    <p className={clsx('text-sm text-ink-muted mt-1', className)}>
+    <p className={clsx('text-sm text-secondary', className)}>
       {children}
     </p>
   );
 }
 
-export default Card;
+export interface CardContentProps {
+  children: React.ReactNode;
+  className?: string;
+}
+
+export function CardContent({ children, className }: CardContentProps) {
+  return (
+    <div className={className}>
+      {children}
+    </div>
+  );
+}
+
+export interface CardFooterProps {
+  children: React.ReactNode;
+  className?: string;
+}
+
+export function CardFooter({ children, className }: CardFooterProps) {
+  return (
+    <div className={clsx('border-t border-border pt-4 mt-4', className)}>
+      {children}
+    </div>
+  );
+}

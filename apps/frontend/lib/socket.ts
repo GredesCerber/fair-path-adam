@@ -1,192 +1,145 @@
 import { io, Socket } from 'socket.io-client';
-import type {
-  ClientToServerEvents,
-  ServerToClientEvents,
-} from '@fairpath/shared';
-
-// Expose a simple socket client that is safe for SSR/builds.
-// - On the server (or during Next.js build) this exports a no-op stub so imports don't break.
-// - In the browser it connects to NEXT_PUBLIC_BACKEND_URL (falls back to same origin).
+import type { ClientToServerEvents, ServerToClientEvents } from '@fairpath/shared';
 
 type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
-type AnySocket = Pick<TypedSocket, 'emit' | 'on' | 'off' | 'disconnect'>;
 
-const storageKey = 'fairpath:userId';
-const accessTokenKey = 'accessToken';
+let socket: TypedSocket | null = null;
 
-function persistUserId(value: string | null) {
-  if (typeof window === 'undefined') {
-    return;
-  }
-  try {
-    if (value && value.trim().length > 0) {
-      window.localStorage.setItem(storageKey, value.trim());
-    } else {
-      window.localStorage.removeItem(storageKey);
-    }
-  } catch {
-    // ignore storage errors (e.g. private mode)
-  }
-}
+const STORAGE_KEY_USER_ID = 'fairpath:userId';
+const STORAGE_KEY_ACCESS_TOKEN = 'accessToken';
 
+// Generate or retrieve user ID
 function ensureUserId(): string {
   if (typeof window === 'undefined') {
     return 'anonymous';
   }
-
+  
   try {
-    const existing = window.localStorage.getItem(storageKey);
-    if (existing && existing.trim().length > 0) {
+    const existing = window.localStorage.getItem(STORAGE_KEY_USER_ID);
+    if (existing && existing.trim()) {
       return existing;
     }
-    const generated =
-      window.crypto?.randomUUID?.() ??
-      `guest-${Math.random().toString(36).slice(2, 10)}`;
-    window.localStorage.setItem(storageKey, generated);
+    
+    const generated = window.crypto?.randomUUID?.() ?? `guest-${Math.random().toString(36).slice(2, 10)}`;
+    window.localStorage.setItem(STORAGE_KEY_USER_ID, generated);
     return generated;
-  } catch (error) {
-    // localStorage might be blocked (Safari private mode, etc.). Fall back to an in-memory ID.
+  } catch {
     return `guest-${Math.random().toString(36).slice(2, 10)}`;
   }
 }
 
-function getStoredAccessToken(): string | null {
+// Get stored access token
+function getAccessToken(): string | null {
   if (typeof window === 'undefined') {
     return null;
   }
+  
   try {
-    const token = window.localStorage.getItem(accessTokenKey);
-    return token && token.trim().length > 0 ? token : null;
+    return window.localStorage.getItem(STORAGE_KEY_ACCESS_TOKEN);
   } catch {
     return null;
   }
 }
 
-function buildAuthPayload(userId: string | null): Record<string, unknown> {
-  const payload: Record<string, unknown> = {};
-  if (userId && userId.trim().length > 0) {
-    payload.userId = userId.trim();
+// Get or create socket instance
+export function getSocket(): TypedSocket {
+  if (socket && socket.connected) {
+    return socket;
   }
-  const token = getStoredAccessToken();
-  if (token) {
-    payload.token = token;
-  }
-  return payload;
-}
-
-function reconnectWithAuth(client: TypedSocket | AnySocket | undefined) {
-  if (!client || typeof client !== 'object') {
-    return;
-  }
-  try {
-    if ('disconnect' in client && typeof client.disconnect === 'function') {
-      client.disconnect();
-    }
-    if ('connect' in client && typeof client.connect === 'function') {
-      client.connect();
-    }
-  } catch {
-    // ignore reconnect errors (offline/private mode)
-  }
-}
-
-let socketUserId: string | null = null;
-let socketClient: TypedSocket | AnySocket;
-
-if (typeof window === 'undefined') {
-  // SSR / build: provide a safe no-op implementation
-  const noop = () => {};
-  socketClient = {
-    emit: noop,
-    on: noop,
-    off: noop,
-    disconnect: noop,
-  } as unknown as TypedSocket;
-} else {
-  socketUserId = ensureUserId();
-  const explicitBackend = (process.env.NEXT_PUBLIC_BACKEND_URL ?? '').trim();
-  let resolvedBackend = explicitBackend;
-
-  if (!resolvedBackend) {
-    const isDev = process.env.NODE_ENV !== 'production';
-    if (isDev) {
-      // Prefer the backend dev server when running Next locally on :3200.
-      resolvedBackend = 'http://localhost:4200';
-    } else {
-      resolvedBackend = window.location.origin;
-    }
-  }
-
-  socketClient = io(resolvedBackend, {
-    autoConnect: true,
+  
+  const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4200';
+  const userId = ensureUserId();
+  const token = getAccessToken();
+  
+  socket = io(backendUrl, {
     transports: ['websocket', 'polling'],
-    auth: buildAuthPayload(socketUserId),
-  }) as TypedSocket;
+    autoConnect: false,
+    auth: {
+      userId,
+      ...(token && { token }),
+    },
+  });
+  
+  socket.on('connect', () => {
+    console.log('[Socket] Connected:', socket!.id);
+  });
+  
+  socket.on('disconnect', (reason) => {
+    console.log('[Socket] Disconnected:', reason);
+  });
+  
+  socket.on('connect_error', (error) => {
+    console.error('[Socket] Connection error:', error);
+  });
+  
+  return socket;
 }
 
-const typedSocket = socketClient as TypedSocket;
+// Connect socket
+export function connectSocket(): void {
+  const sock = getSocket();
+  if (!sock.connected) {
+    sock.connect();
+  }
+}
 
-export function syncSocketUserId(nextUserId: string | null | undefined) {
+// Disconnect socket
+export function disconnectSocket(): void {
+  if (socket) {
+    socket.disconnect();
+  }
+}
+
+// Update socket user ID
+export function syncSocketUserId(userId: string): void {
   if (typeof window === 'undefined') {
-    socketUserId = nextUserId ?? socketUserId;
     return;
   }
+  
+  try {
+    window.localStorage.setItem(STORAGE_KEY_USER_ID, userId);
+  } catch {
+    // Ignore
+  }
+  
+  const sock = getSocket();
+  if (sock.auth && typeof sock.auth === 'object') {
+    (sock.auth as Record<string, unknown>).userId = userId;
+  }
+  
+  if (sock.connected) {
+    sock.disconnect();
+    sock.connect();
+  }
+}
 
-  const normalized =
-    nextUserId && nextUserId.trim().length > 0 ? nextUserId.trim() : null;
-  const current = socketUserId ?? null;
-
-  if (normalized === current) {
-    persistUserId(normalized);
+// Update socket auth token
+export function syncSocketAuthToken(token: string | null): void {
+  if (typeof window === 'undefined') {
     return;
   }
-
-  persistUserId(normalized);
-  socketUserId = normalized;
-
-  const client = socketClient as TypedSocket;
-  if (client && typeof client === 'object') {
-    const auth = { ...(client.auth ?? {}) } as Record<string, unknown>;
-    if (normalized) {
-      auth.userId = normalized;
+  
+  try {
+    if (token) {
+      window.localStorage.setItem(STORAGE_KEY_ACCESS_TOKEN, token);
     } else {
-      delete auth.userId;
+      window.localStorage.removeItem(STORAGE_KEY_ACCESS_TOKEN);
     }
-    client.auth = auth;
-    reconnectWithAuth(client);
+  } catch {
+    // Ignore
   }
-}
-
-export function getSocketUserId(): string | null {
-  return socketUserId;
-}
-
-export function syncSocketAuthToken(nextToken: string | null | undefined) {
-  if (typeof window !== 'undefined') {
-    try {
-      if (nextToken && nextToken.trim().length > 0) {
-        window.localStorage.setItem(accessTokenKey, nextToken.trim());
-      } else {
-        window.localStorage.removeItem(accessTokenKey);
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }
-
-  const client = socketClient as TypedSocket;
-  if (client && typeof client === 'object') {
-    const auth = { ...(client.auth ?? {}) } as Record<string, unknown>;
-    if (nextToken && nextToken.trim().length > 0) {
-      auth.token = nextToken.trim();
+  
+  const sock = getSocket();
+  if (sock.auth && typeof sock.auth === 'object') {
+    if (token) {
+      (sock.auth as Record<string, unknown>).token = token;
     } else {
-      delete auth.token;
+      delete (sock.auth as Record<string, unknown>).token;
     }
-    client.auth = auth;
-    reconnectWithAuth(client);
+  }
+  
+  if (sock.connected) {
+    sock.disconnect();
+    sock.connect();
   }
 }
-
-export { typedSocket as socketClient, socketUserId };
-
-export default typedSocket;

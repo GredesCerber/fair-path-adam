@@ -1,74 +1,31 @@
-import { type ReactNode } from 'react';
-import { useIsMobile } from '../../hooks/useIsMobile';
-import { MobileLayout, type MobileLayoutProps } from './MobileLayout';
-import { DesktopLayout, type DesktopLayoutProps } from './DesktopLayout';
+import React from 'react';
+import { useIsMobile } from '../../hooks/useBreakpoint';
+import { MobileLayout } from './MobileLayout';
+import { DesktopLayout } from './DesktopLayout';
 
 export interface ResponsiveLayoutProps {
-  children: ReactNode;
-  
-  // Mobile-specific props
-  showMobileNav?: MobileLayoutProps['showNav'];
-  mobileHeaderTitle?: MobileLayoutProps['headerTitle'];
-  mobileHeaderLeft?: MobileLayoutProps['headerLeft'];
-  mobileHeaderRight?: MobileLayoutProps['headerRight'];
-  
-  // Desktop-specific props
-  sidebar?: DesktopLayoutProps['sidebar'];
-  sidebarPosition?: DesktopLayoutProps['sidebarPosition'];
-  sidebarWidth?: DesktopLayoutProps['sidebarWidth'];
-  desktopFooter?: DesktopLayoutProps['footer'];
-  
-  // Shared props
-  fullBleed?: boolean;
-  showHeader?: boolean;
-  className?: string;
+  children: React.ReactNode;
+  breakpoint?: number;
 }
 
-export function ResponsiveLayout({
-  children,
-  showMobileNav = true,
-  mobileHeaderTitle,
-  mobileHeaderLeft,
-  mobileHeaderRight,
-  sidebar,
-  sidebarPosition = 'left',
-  sidebarWidth = 'md',
-  desktopFooter,
-  fullBleed = false,
-  showHeader = true,
-  className,
-}: ResponsiveLayoutProps) {
-  const isMobile = useIsMobile();
-
-  if (isMobile) {
-    return (
-      <MobileLayout
-        showNav={showMobileNav}
-        showHeader={showHeader}
-        headerTitle={mobileHeaderTitle}
-        headerLeft={mobileHeaderLeft}
-        headerRight={mobileHeaderRight}
-        fullBleed={fullBleed}
-        className={className}
-      >
-        {children}
-      </MobileLayout>
-    );
+export function ResponsiveLayout({ children, breakpoint = 768 }: ResponsiveLayoutProps) {
+  const isMobile = useIsMobile(breakpoint);
+  
+  // Prevent hydration mismatch by rendering on client side only for layout
+  const [mounted, setMounted] = React.useState(false);
+  
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
+  
+  if (!mounted) {
+    // Return a basic layout during SSR to prevent mismatch
+    return <div className="min-h-screen bg-background">{children}</div>;
   }
-
-  return (
-    <DesktopLayout
-      sidebar={sidebar}
-      sidebarPosition={sidebarPosition}
-      sidebarWidth={sidebarWidth}
-      footer={desktopFooter}
-      showHeader={showHeader}
-      fullBleed={fullBleed}
-      className={className}
-    >
-      {children}
-    </DesktopLayout>
+  
+  return isMobile ? (
+    <MobileLayout>{children}</MobileLayout>
+  ) : (
+    <DesktopLayout>{children}</DesktopLayout>
   );
 }
-
-export default ResponsiveLayout;

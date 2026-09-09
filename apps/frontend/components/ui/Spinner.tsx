@@ -1,68 +1,49 @@
+import React from 'react';
 import clsx from 'clsx';
 
-export type SpinnerSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
-
 export interface SpinnerProps {
-  size?: SpinnerSize;
-  color?: 'primary' | 'white' | 'current';
-  label?: string;
+  size?: 'sm' | 'md' | 'lg';
   className?: string;
 }
 
-const sizeStyles: Record<SpinnerSize, string> = {
-  xs: 'h-3 w-3',
-  sm: 'h-4 w-4',
-  md: 'h-6 w-6',
-  lg: 'h-8 w-8',
-  xl: 'h-12 w-12',
-};
-
-const colorStyles: Record<NonNullable<SpinnerProps['color']>, string> = {
-  primary: 'text-primary-500',
-  white: 'text-white',
-  current: 'text-current',
-};
-
-export function Spinner({
-  size = 'md',
-  color = 'primary',
-  label = 'Loading...',
-  className,
-}: SpinnerProps) {
+export function Spinner({ size = 'md', className }: SpinnerProps) {
+  const sizeStyles = {
+    sm: 'w-4 h-4',
+    md: 'w-6 h-6',
+    lg: 'w-8 h-8',
+  };
+  
   return (
-    <div
-      className={clsx('inline-flex items-center justify-center', className)}
-      role="status"
-      aria-label={label}
+    <svg
+      className={clsx('animate-spin', sizeStyles[size], className)}
+      xmlns="http://www.w3.org/2000/svg"
+      fill="none"
+      viewBox="0 0 24 24"
     >
-      <svg
-        className={clsx(
-          'animate-spin',
-          sizeStyles[size],
-          colorStyles[color]
-        )}
-        xmlns="http://www.w3.org/2000/svg"
-        fill="none"
-        viewBox="0 0 24 24"
-        aria-hidden="true"
-      >
-        <circle
-          className="opacity-25"
-          cx="12"
-          cy="12"
-          r="10"
-          stroke="currentColor"
-          strokeWidth="4"
-        />
-        <path
-          className="opacity-75"
-          fill="currentColor"
-          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-        />
-      </svg>
-      <span className="sr-only">{label}</span>
-    </div>
+      <circle
+        className="opacity-25"
+        cx="12"
+        cy="12"
+        r="10"
+        stroke="currentColor"
+        strokeWidth="4"
+      />
+      <path
+        className="opacity-75"
+        fill="currentColor"
+        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+      />
+    </svg>
   );
 }
 
-export default Spinner;
+export function LoadingOverlay({ children }: { children?: React.ReactNode }) {
+  return (
+    <div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-50">
+      <div className="flex flex-col items-center gap-4">
+        <Spinner size="lg" />
+        {children && <p className="text-secondary">{children}</p>}
+      </div>
+    </div>
+  );
+}

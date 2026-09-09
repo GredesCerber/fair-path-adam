@@ -91,11 +91,23 @@ ROOM_AUTOCLEAN_IDLE_MINUTES=5
 
 ## 📚 Документация
 
-- [Настройка окружения](docs/SETUP.md)
-- [Архитектура](docs/architecture/)
-- [API (REST)](docs/api/rest.md)
-- [API (Socket.IO)](docs/api/socket.md)
-- [Игровая механика](docs/gameplay/)
+### Быстрый старт
+
+- **[Getting Started](docs/guides/getting-started.md)** - Полное руководство по установке
+- **[Architecture Overview](docs/guides/architecture-overview.md)** - Обзор структуры проекта
+- **[Contributing Guide](docs/guides/contributing.md)** - Как внести вклад
+
+### Полная документация
+
+См. **[docs/INDEX.md](docs/INDEX.md)** для полного указателя документации.
+
+**Основные разделы**:
+- [Guides](docs/guides/) - Руководства для разработчиков
+- [Technical](docs/technical/) - Техническая документация (Frontend, Backend, API)
+- [Gameplay](docs/gameplay/) - Игровая механика и правила
+- [UI/UX](docs/ui-ux/) - Дизайн-система и компоненты
+- [Testing](docs/testing/) - Тестирование и CI/CD
+- [Deployment](docs/deployment/) - Развёртывание и мониторинг
 
 ## 🧪 Тестирование
 

@@ -1,28 +1,52 @@
-/**
- * UI Kit - FairPathAdam Design System
- * 
- * Mobile-first, accessible components built with Tailwind CSS.
- * All components follow WCAG AA guidelines with proper focus states,
- * touch targets (44px minimum), and reduced motion support.
- */
+export { Button } from './Button';
+export type { ButtonProps } from './Button';
 
-// Atoms
-export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from './Button';
-export { Input, type InputProps } from './Input';
-export { Textarea, type TextareaProps } from './Textarea';
-export { Badge, type BadgeProps, type BadgeVariant, type BadgeSize } from './Badge';
-export { Avatar, type AvatarProps, type AvatarSize } from './Avatar';
-export { Spinner, type SpinnerProps, type SpinnerSize } from './Spinner';
-export { Slider, type SliderProps, type SliderSize } from './Slider';
-export { Progress, CircularProgress, type ProgressProps, type CircularProgressProps } from './Progress';
-export { Skeleton, SkeletonCard, SkeletonAvatar, SkeletonListItem, type SkeletonProps } from './Skeleton';
+export { Input } from './Input';
+export type { InputProps } from './Input';
 
-// Molecules
-export { Card, CardTitle, CardDescription, type CardProps, type CardVariant } from './Card';
-export { Modal, ConfirmModal, type ModalProps, type ConfirmModalProps, type ModalSize } from './Modal';
-export { Toast, ToastContainer, type ToastProps, type ToastVariant, type ToastContainerProps } from './Toast';
-export { Drawer, type DrawerProps } from './Drawer';
+export { Textarea } from './Textarea';
+export type { TextareaProps } from './Textarea';
 
-// Organisms
-export { Header, HeaderIconButton, type HeaderProps, type HeaderIconButtonProps } from './Header';
-export { BottomNav, type BottomNavProps, type BottomNavItem } from './BottomNav';
+export { Badge } from './Badge';
+export type { BadgeProps } from './Badge';
+
+export { Avatar } from './Avatar';
+export type { AvatarProps } from './Avatar';
+
+export { Spinner, LoadingOverlay } from './Spinner';
+export type { SpinnerProps } from './Spinner';
+
+export { Modal } from './Modal';
+export type { ModalProps } from './Modal';
+
+export {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  CardFooter,
+} from './Card';
+export type {
+  CardProps,
+  CardHeaderProps,
+  CardTitleProps,
+  CardDescriptionProps,
+  CardContentProps,
+  CardFooterProps,
+} from './Card';
+
+export { Drawer } from './Drawer';
+export type { DrawerProps } from './Drawer';
+
+export { Tabs, TabsList, TabsTrigger, TabsContent } from './Tabs';
+export type { TabsProps, TabsListProps, TabsTriggerProps, TabsContentProps } from './Tabs';
+
+export { Slider } from './Slider';
+export type { SliderProps } from './Slider';
+
+export { Progress, CircularProgress } from './Progress';
+export type { ProgressProps, CircularProgressProps } from './Progress';
+
+export { ThemeToggle } from './ThemeToggle';
+export type { ThemeToggleProps } from './ThemeToggle';

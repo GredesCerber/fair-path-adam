@@ -1,77 +1,46 @@
-import { type ReactNode } from 'react';
+import React from 'react';
 import clsx from 'clsx';
 
-export type BadgeVariant = 'default' | 'primary' | 'success' | 'warning' | 'error' | 'info';
-export type BadgeSize = 'sm' | 'md' | 'lg';
-
 export interface BadgeProps {
-  variant?: BadgeVariant;
-  size?: BadgeSize;
-  icon?: ReactNode;
-  dot?: boolean;
-  children: ReactNode;
+  variant?: 'default' | 'success' | 'warning' | 'error' | 'info' | 'primary' | 'secondary' | 'blue' | 'purple' | 'red' | 'green';
+  size?: 'sm' | 'md' | 'lg';
+  children: React.ReactNode;
   className?: string;
+  title?: string;
 }
 
-const variantStyles: Record<BadgeVariant, string> = {
-  default: 'bg-surface-muted text-ink-muted',
-  primary: 'bg-primary-500/20 text-primary-400',
-  success: 'bg-success-500/20 text-success-400',
-  warning: 'bg-warning-500/20 text-warning-400',
-  error: 'bg-error-500/20 text-error-400',
-  info: 'bg-blue-500/20 text-blue-400',
-};
-
-const dotStyles: Record<BadgeVariant, string> = {
-  default: 'bg-ink-muted',
-  primary: 'bg-primary-500',
-  success: 'bg-success-500',
-  warning: 'bg-warning-500',
-  error: 'bg-error-500',
-  info: 'bg-blue-500',
-};
-
-const sizeStyles: Record<BadgeSize, string> = {
-  sm: 'px-1.5 py-0.5 text-xs',
-  md: 'px-2 py-1 text-xs',
-  lg: 'px-2.5 py-1.5 text-sm',
-};
-
-export function Badge({
-  variant = 'default',
-  size = 'md',
-  icon,
-  dot = false,
-  children,
-  className,
-}: BadgeProps) {
+export function Badge({ variant = 'default', size = 'md', children, className, title }: BadgeProps) {
+  const variantStyles = {
+    default: 'bg-muted text-foreground',
+    primary: 'bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300',
+    secondary: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+    success: 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300',
+    warning: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300',
+    error: 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300',
+    info: 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300',
+    blue: 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300',
+    purple: 'bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300',
+    red: 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300',
+    green: 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300',
+  };
+  
+  const sizeStyles = {
+    sm: 'px-2 py-0.5 text-xs',
+    md: 'px-2.5 py-1 text-sm',
+    lg: 'px-3 py-1.5 text-base',
+  };
+  
   return (
     <span
       className={clsx(
-        'inline-flex items-center gap-1 font-medium rounded-badge',
+        'inline-flex items-center rounded-full font-medium',
         variantStyles[variant],
         sizeStyles[size],
         className
       )}
+      title={title}
     >
-      {/* Dot indicator */}
-      {dot && (
-        <span
-          className={clsx('h-1.5 w-1.5 rounded-full', dotStyles[variant])}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Icon */}
-      {!dot && icon && (
-        <span className="flex-shrink-0" aria-hidden="true">
-          {icon}
-        </span>
-      )}
-
       {children}
     </span>
   );
 }
-
-export default Badge;

@@ -1,356 +1,198 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'next-i18next';
-import type {
-  RoomConfigChangedPayload,
-  RoomDeletedPayload,
-  RoomStatePayload,
-  RoomTimelineEvent,
-  SyncBundlePayload,
-} from '@fairpath/shared';
-import socketClient from './socket';
-import { disableSkipRoomLeave, isSkipRoomLeaveEnabled } from './sessionFlags';
+import type { RoomStatePayload, RoomTimelineEvent } from '@fairpath/shared';
+import { getSocket, connectSocket } from './socket';
 
 type SocketAckSuccess<T> = { ok: true; data: T };
 type SocketAckError = { ok: false; error: { code: string; message?: string } };
 type SocketAck<T> = SocketAckSuccess<T> | SocketAckError | undefined;
 
-type JoinAttemptResult = { ok: boolean; code?: string; message?: string };
-
-function isRoomStateAck(
-  ack: SocketAck<unknown>,
-): ack is SocketAckSuccess<RoomStatePayload> {
-  return Boolean(ack && ack.ok === true);
+export interface UseRoomStateReturn {
+  state: RoomStatePayload | null;
+  timeline: RoomTimelineEvent[];
+  loading: boolean;
+  error: string | null;
+  joinRoom: (password?: string) => Promise<{ ok: boolean; error?: string }>;
+  leaveRoom: () => void;
+  startGame: () => Promise<{ ok: boolean; error?: string }>;
+  updateConfig: (config: Partial<RoomConfig>) => Promise<{ ok: boolean; error?: string }>;
 }
 
-export function useRoomState(roomId?: string | null) {
+export interface RoomConfig {
+  roundLimit?: number;
+  maxPlayers?: number;
+  turnTimerSec?: number;
+  voteTimerSec?: number;
+  botEnabled?: boolean;
+}
+
+export function useRoomState(roomId?: string | null): UseRoomStateReturn {
   const { t } = useTranslation('common');
   const [state, setState] = useState<RoomStatePayload | null>(null);
   const [timeline, setTimeline] = useState<RoomTimelineEvent[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [deletion, setDeletion] = useState<RoomDeletedPayload | null>(null);
-  const [passwordPrompt, setPasswordPrompt] = useState<{
-    required: boolean;
-    error: string | null;
-  }>({ required: false, error: null });
-  const [authRequired, setAuthRequired] = useState(false);
   const activeRoomId = useRef<string | null>(null);
-  const joinCredentialsRef = useRef<{ password: string | null }>({
-    password: null,
-  });
-  const attemptJoinRef = useRef<
-    (override?: { password?: string | null }) => Promise<JoinAttemptResult>
-  >(() => Promise.resolve({ ok: false, code: 'noop' }));
+
+  const joinRoom = useCallback(
+    async (password?: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!roomId) {
+        return { ok: false, error: 'No room ID provided' };
+      }
+
+      setLoading(true);
+      setError(null);
+
+      return new Promise((resolve) => {
+        const socket = getSocket();
+        connectSocket();
+
+        socket.emit(
+          'room:join',
+          { roomId, password },
+          (ack: SocketAck<RoomStatePayload>) => {
+            if (ack && ack.ok && ack.data) {
+              setState(ack.data);
+              setLoading(false);
+              resolve({ ok: true });
+            } else {
+              const errorAck = ack as { ok: false; error?: { message?: string } };
+              const errorMessage = errorAck?.error?.message || t('rooms.errors.joinFailed');
+              setError(errorMessage);
+              setLoading(false);
+              resolve({ ok: false, error: errorMessage });
+            }
+          }
+        );
+      });
+    },
+    [roomId, t]
+  );
+
+  const leaveRoom = useCallback(() => {
+    if (!roomId) return;
+
+    const socket = getSocket();
+    socket.emit('room:leave', { roomId });
+    setState(null);
+    setTimeline([]);
+    setError(null);
+  }, [roomId]);
+
+  const startGame = useCallback(
+    async (): Promise<{ ok: boolean; error?: string }> => {
+      if (!roomId) {
+        return { ok: false, error: 'No room ID' };
+      }
+
+      return new Promise((resolve) => {
+        const socket = getSocket();
+        socket.emit('room:start', { roomId }, (ack: SocketAck<unknown>) => {
+          if (ack && ack.ok) {
+            resolve({ ok: true });
+          } else {
+            const errorAck = ack as { ok: false; error?: { message?: string } };
+            const errorMessage = errorAck?.error?.message || t('rooms.errors.startFailed');
+            setError(errorMessage);
+            resolve({ ok: false, error: errorMessage });
+          }
+        });
+      });
+    },
+    [roomId, t]
+  );
+
+  const updateConfig = useCallback(
+    async (config: Partial<RoomConfig>): Promise<{ ok: boolean; error?: string }> => {
+      if (!roomId) {
+        return { ok: false, error: 'No room ID' };
+      }
+
+      return new Promise((resolve) => {
+        const socket = getSocket();
+        socket.emit('room:config:update', { roomId, patch: config }, (ack: SocketAck<unknown>) => {
+          if (ack && ack.ok) {
+            // Config update triggers room:state event from server
+            resolve({ ok: true });
+          } else {
+            const errorAck = ack as { ok: false; error?: { message?: string } };
+            const errorMessage = errorAck?.error?.message || t('rooms.errors.updateFailed');
+            setError(errorMessage);
+            resolve({ ok: false, error: errorMessage });
+          }
+        });
+      });
+    },
+    [roomId, t]
+  );
 
   useEffect(() => {
     if (!roomId) {
       activeRoomId.current = null;
-      joinCredentialsRef.current.password = null;
       setState(null);
       setTimeline([]);
-      setDeletion(null);
-      setPasswordPrompt({ required: false, error: null });
-      setAuthRequired(false);
-      setLoading(false);
       setError(null);
-      return () => {};
+      setLoading(false);
+      return;
     }
 
     activeRoomId.current = roomId;
-    joinCredentialsRef.current.password = null;
     setLoading(true);
-    setError(null);
-    setDeletion(null);
-    setPasswordPrompt({ required: false, error: null });
-    setAuthRequired(false);
-    disableSkipRoomLeave();
+    const socket = getSocket();
+    connectSocket();
 
-    let hasAccessToken = false;
-    if (typeof window !== 'undefined') {
-      try {
-        hasAccessToken = Boolean(window.localStorage.getItem('accessToken'));
-      } catch {
-        hasAccessToken = false;
-      }
-    }
-
-    if (!hasAccessToken) {
-      const message = t('rooms.errors.authRequiredJoin');
+    // Handle room state updates
+    const handleRoomState = (payload: RoomStatePayload) => {
+      if (activeRoomId.current !== payload.room.id) return;
+      setState(payload);
       setLoading(false);
-      setAuthRequired(true);
-      setError(message);
-      attemptJoinRef.current = () =>
-        Promise.resolve({
-          ok: false,
-          code: 'auth_required',
-          message,
-        });
-      return () => {
-        attemptJoinRef.current = () =>
-          Promise.resolve({ ok: false, code: 'cancelled' });
-      };
-    }
-
-    const resolveJoinErrorMessage = (error?: {
-      code?: string;
-      message?: string;
-    }) => {
-      if (!error) {
-        return t('rooms.errors.joinFailed');
-      }
-
-      const candidates = [error.message, error.code].filter(
-        (value): value is string => Boolean(value),
-      );
-      for (const key of candidates) {
-        const translation = t(`rooms.errors.${key}`);
-        if (translation !== `rooms.errors.${key}`) {
-          return translation;
-        }
-      }
-
-      return error.message ?? t('rooms.errors.joinFailed');
     };
 
-    const applyRoomState = (payload: RoomStatePayload | SyncBundlePayload) => {
-      const normalized = normalizeRoomStatePayload(payload);
-      if (normalized.state.room.id !== activeRoomId.current) {
-        return;
-      }
-      setState(normalized.state);
-      setTimeline(normalized.timeline);
-      setLoading(false);
-      setDeletion(null);
-      setError(null);
-      setPasswordPrompt({ required: false, error: null });
-      setAuthRequired(false);
+    // Handle timeline events
+    const handleTimeline = (events: RoomTimelineEvent[]) => {
+      setTimeline((prev) => [...prev, ...events]);
     };
 
-    const handleConfigChanged = (payload: RoomConfigChangedPayload) => {
-      if (payload.roomId !== activeRoomId.current) {
-        return;
-      }
-
-      let shouldResetJoinCredentials = Boolean(payload.passwordChanged);
-
-      setState((prev) => {
-        if (!prev) {
-          return prev;
-        }
-        const nextConfig = {
-          ...(prev.room.config ?? {}),
-          ...payload.config,
-        };
-        const nextPrivacy =
-          typeof nextConfig.privacy === 'string'
-            ? nextConfig.privacy
-            : prev.room.config?.privacy;
-        const prevPrivacy = prev.room.config?.privacy;
-        const privacyChanged =
-          typeof prevPrivacy === 'string' &&
-          typeof nextPrivacy === 'string' &&
-          prevPrivacy !== nextPrivacy;
-        const nextIsPrivate =
-          typeof payload.isPrivate === 'boolean'
-            ? payload.isPrivate
-            : nextPrivacy === 'PRIVATE';
-        const isPrivateChanged = Boolean(prev.room.isPrivate) !== nextIsPrivate;
-
-        if (privacyChanged || isPrivateChanged) {
-          shouldResetJoinCredentials = true;
-        }
-
-        return {
-          ...prev,
-          room: {
-            ...prev.room,
-            isPrivate: nextIsPrivate,
-            config: nextConfig,
-          },
-        };
-      });
-
-      if (shouldResetJoinCredentials) {
-        joinCredentialsRef.current.password = null;
-        setPasswordPrompt({ required: false, error: null });
-      }
-    };
-
-    const handleDeleted = (payload: RoomDeletedPayload) => {
-      if (payload.roomId !== activeRoomId.current) {
-        return;
-      }
-      setDeletion(payload);
-      setState(null);
-      setTimeline([]);
-      setLoading(false);
-      setError(t('rooms.alerts.deleted'));
-        setAuthRequired(false);
-    };
-
+    // Handle errors
     const handleError = (payload: { code: string; message?: string }) => {
-      if (payload.code === 'room_not_found') {
-        setError(payload.message ?? t('rooms.errors.notFound'));
+      if (payload.code.startsWith('room_')) {
+        setError(payload.message || payload.code);
         setLoading(false);
       }
     };
 
-    const requestSync = (targetRoomId: string) => {
-      socketClient.emit(
-        'sync:request',
-        { roomId: targetRoomId },
-        (ack: SocketAck<SyncBundlePayload>) => {
-          if (ack && isRoomStateAck(ack)) {
-            applyRoomState(ack.data as RoomStatePayload | SyncBundlePayload);
-          }
-        },
-      );
-    };
+    socket.on('room:state', handleRoomState);
+    socket.on('room:timeline', handleTimeline);
+    socket.on('error', handleError);
 
-    const attemptJoin = (
-      override?: { password?: string | null },
-    ): Promise<JoinAttemptResult> => {
-      const targetRoomId = activeRoomId.current;
-      if (!targetRoomId) {
-        return Promise.resolve({ ok: false, code: 'room_not_found' });
+    // Auto-join on mount - socket might already be joined if coming from room:create
+    const waitForConnection = () => {
+      if (socket.connected) {
+        joinRoom();
+      } else {
+        socket.once('connect', () => {
+          joinRoom();
+        });
       }
-
-      const passwordValue =
-        override?.password ?? joinCredentialsRef.current.password ?? null;
-      const trimmed =
-        typeof passwordValue === 'string' ? passwordValue.trim() : '';
-      const payloadPassword = trimmed.length > 0 ? trimmed : undefined;
-
-      return new Promise((resolve) => {
-        socketClient.emit(
-          'room:join',
-          { roomId: targetRoomId, password: payloadPassword },
-          (ack: SocketAck<RoomStatePayload>) => {
-            if (ack && isRoomStateAck(ack)) {
-              joinCredentialsRef.current.password =
-                trimmed.length > 0 ? trimmed : null;
-              setPasswordPrompt({ required: false, error: null });
-              applyRoomState(ack.data as RoomStatePayload | SyncBundlePayload);
-              requestSync(targetRoomId);
-              resolve({ ok: true });
-              return;
-            }
-
-            const joinError = ack?.error;
-            if (
-              joinError?.code === 'password_required' ||
-              joinError?.code === 'invalid_password'
-            ) {
-              const message =
-                joinError.code === 'invalid_password'
-                  ? t('rooms.errors.invalidPassword')
-                  : t('rooms.errors.passwordRequired');
-              setPasswordPrompt({ required: true, error: message });
-              setLoading(false);
-              resolve({ ok: false, code: joinError.code, message });
-              return;
-            }
-
-            if (joinError?.code === 'unauthorized') {
-              const message = t('rooms.errors.authRequiredJoin');
-              setAuthRequired(true);
-              setLoading(false);
-              setError(message);
-              resolve({ ok: false, code: 'unauthorized', message });
-              return;
-            }
-
-            const message = resolveJoinErrorMessage(joinError);
-            setLoading(false);
-            setError(message);
-            resolve({
-              ok: false,
-              code: joinError?.code,
-              message,
-            });
-          },
-        );
-      });
     };
-
-    attemptJoinRef.current = attemptJoin;
-
-    socketClient.on('room:state', applyRoomState);
-    socketClient.on('room:config-changed', handleConfigChanged);
-    socketClient.on('room:deleted', handleDeleted);
-    socketClient.on('error', handleError);
-
-    const handleReconnect = () => {
-      void attemptJoin();
-    };
-
-    void attemptJoin();
-    socketClient.on('connect', handleReconnect);
+    
+    waitForConnection();
 
     return () => {
-      socketClient.off('room:state', applyRoomState);
-      socketClient.off('room:config-changed', handleConfigChanged);
-      socketClient.off('room:deleted', handleDeleted);
-      socketClient.off('error', handleError);
-      socketClient.off('connect', handleReconnect);
-      attemptJoinRef.current = () =>
-        Promise.resolve({ ok: false, code: 'cancelled' });
-      if (!isSkipRoomLeaveEnabled()) {
-        socketClient.emit('room:leave', { roomId }, () => {});
-      }
+      socket.off('room:state', handleRoomState);
+      socket.off('room:timeline', handleTimeline);
+      socket.off('error', handleError);
     };
-  }, [roomId, t]);
-
-  const timelineDerived = useMemo(() => timeline.slice().reverse(), [timeline]);
-
-  const submitPassword = useCallback(
-    async (password: string): Promise<JoinAttemptResult> => {
-      const trimmed = typeof password === 'string' ? password.trim() : '';
-      joinCredentialsRef.current.password =
-        trimmed.length > 0 ? trimmed : null;
-      setLoading(true);
-      setError(null);
-      setPasswordPrompt({ required: false, error: null });
-      return attemptJoinRef.current({
-        password: trimmed.length > 0 ? trimmed : null,
-      });
-    },
-    [],
-  );
+  }, [roomId, joinRoom]);
 
   return {
     state,
     timeline,
-    reversedTimeline: timelineDerived,
     loading,
     error,
-    deletion,
-    deleted: Boolean(deletion),
-    authRequired,
-    passwordPrompt,
-    submitPassword,
-  } as const;
-}
-
-export function normalizeRoomStatePayload(
-  payload: RoomStatePayload | SyncBundlePayload,
-) {
-  if (
-    payload &&
-    typeof payload === 'object' &&
-    'room' in payload &&
-    payload.room &&
-    'room' in (payload as SyncBundlePayload).room
-  ) {
-    const bundle = payload as SyncBundlePayload;
-    const roomState = bundle.room;
-    const timeline = bundle.timeline ?? roomState.timeline ?? [];
-    return { state: roomState, timeline };
-  }
-
-  const roomState = payload as RoomStatePayload;
-  return {
-    state: roomState,
-    timeline: roomState.timeline ?? [],
+    joinRoom,
+    leaveRoom,
+    startGame,
+    updateConfig,
   };
 }

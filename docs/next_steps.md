@@ -1,6 +1,161 @@
-## Next Steps — обновлено 13.12.2025
+## Next Steps — обновлено 15.12.2025
 
-Этот укороченный трекер отражает текущий курс: полная переработка фронтенда для максимального качества, отзывчивости и доступности на мобильных устройствах.
+**WIP: Full frontend rewrite (desktop → mobile) — Started 13.12.2025**
+
+Этот трекер отражает текущий курс: полная переработка фронтенда для максимального качества, отзывчивости и доступности на мобильных устройствах.
+
+---
+
+### 🔐 API карточек, Admin-only редактор, Билингвальный UI, Настройки лобби (15.12.2025) ✅ ЗАВЕРШЕНО
+
+**Проблемы:**
+1. 403 Forbidden на `/api/cards` — все маршруты требовали admin
+2. Редактор карточек должен быть только для admin (ADMIN_EMAILS в .env)
+3. Карточки должны поддерживать RU/KZ с описаниями (body field)
+4. В лобби не было возможности изменить настройки комнаты
+5. Автоудаление комнат — нужна проверка
+
+**Исправления API карточек:**
+- `apps/backend/src/routes/cards.ts`: Удалён глобальный `requireAuth` + `requireCardAccess`
+- GET эндпоинты теперь публичные (`attachAuthUser` для опциональной авторизации)
+- POST/PUT/DELETE остаются `requireAdmin`
+
+**Новый endpoint `/api/auth/me`:**
+- `apps/backend/src/routes/auth.ts`: Добавлен endpoint для проверки admin статуса
+- Возвращает `{ id, email, isAdmin }` для frontend
+
+**Полная переработка редактора карточек:**
+- `apps/frontend/pages/cards/index.tsx`: Полностью переписан
+- Admin-only с экраном блокировки "🔒 Только для администраторов"
+- Переключение RU/KZ языков в модале редактирования
+- Фильтр локали (🌐/RU/KZ) в списке карточек
+- Использует `body` поле (не `description`)
+- CRUD операции с правильными API вызовами
+
+**Настройки лобби для хоста:**
+- `apps/frontend/lib/useRoomState.ts`: Добавлен `updateConfig()` + интерфейс `RoomConfig`
+- `apps/frontend/pages/game/[roomId].tsx`: Редактируемая панель настроек для хоста
+- Настройки: roundLimit, maxPlayers, turnTimerSec, voteTimerSec
+- Socket event: `room:config:update`
+- Не-хосты видят настройки только для чтения
+
+**Автоочистка комнат:**
+- Проверена существующая реализация в `roomCleanupService.ts`
+- Уже работает: `purgeStaleRooms()` + env переменные `ROOM_AUTOCLEAN_*`
+
+**Навигация:**
+- Удалён `/cards` из DesktopLayout (admin-only фича, не для общего доступа)
+
+**Верификация:**
+- ✅ `pnpm run build` — 7/7 пакетов, 22 страницы
+- ✅ `pnpm run test` — 47/47 тестов пройдено
+
+---
+
+### 📋 Правила, Профиль, Редактор карточек и Бот-режим (14.12.2025) ✅ ЗАВЕРШЕНО
+
+**Задачи:**
+1. Исправить аутентификацию профиля (не отображался)
+2. Создать страницу правил игры
+3. Создать редактор карточек
+4. Добавить возможность игры с ботом
+
+**Исправления профиля:**
+- Изменён ключ localStorage: `token` → `accessToken`
+- Исправлен парсинг ответа: `data.profile || data`
+- Обновлён интерфейс UserProfile (добавлены honestyPoints, fairnessPoints, responsibilityPoints, level, experiencePoints, reputation)
+- Переписан UI с virtue bars
+
+**Новые страницы:**
+- `/pages/rules.tsx` — полное описание правил игры с CTAs
+- `/pages/cards/index.tsx` — редактор карточек с фильтрами, поиском, модалом редактирования
+
+**Бот-режим:**
+- Добавлен `botEnabled` state в форму создания комнаты
+- Добавлен UI checkbox "🤖 Играть с ботом (FairBot)"
+- Backend уже поддерживает ботов (botService.ts)
+
+**Обновлена навигация:**
+- DesktopLayout: `/docs` → `/rules`, добавлено `/cards`
+- MobileLayout: обновлены ссылки и drawer
+
+**Верификация:**
+- ✅ `pnpm run build` — 7/7 пакетов, 22 страницы
+- ✅ `pnpm run test` — 47/47 тестов пройдено
+
+---
+
+### �🔧 Исправление создания комнат и очистка UI (14.12.2025) ✅ ЗАВЕРШЕНО
+
+**Проблема:** Бесконечная загрузка при создании комнаты из-за несоответствия userId между REST API и Socket.IO.
+
+**Причина:** 
+- REST API использовал JWT токен для userId
+- Socket.IO использовал `fairpath:userId` из localStorage (случайный UUID)
+- При создании комнаты через REST API и присоединении через Socket userId не совпадали
+
+**Исправления:**
+
+1. **`apps/frontend/pages/rooms/create.tsx`**:
+   - Заменён REST API fetch на socket `room:create` event
+   - Единый userId используется для создания и присоединения к комнате
+
+2. **`apps/frontend/lib/useRoomState.ts`**:
+   - Добавлена установка `setLoading(true)` при монтировании
+   - Улучшена обработка socket connection перед joinRoom
+
+3. **`apps/frontend/pages/game/[roomId].tsx`**:
+   - Исправлено чтение userId из localStorage (`fairpath:userId` вместо `userId`)
+
+4. **`apps/backend/src/socket/server.ts`**:
+   - `resolveOptionalHostUserId()` больше не требует email (только userId)
+
+5. **`apps/backend/src/services/roomService.ts`**:
+   - Добавлена функция `ensureGuestUser()` для автоматического создания гостевых пользователей
+   - `createRoom()` и `joinRoom()` теперь создают гостевого User если не существует
+
+**Удалённые файлы/папки:**
+- `apps/frontend-archive-20251212/` — старый архив frontend
+- `apps/frontend/components/game/` — старые game компоненты
+- Пустые папки: `room-v2`, `rooms`, `feedback`, `docs`, `admin`
+
+**Дополнительные исправления:**
+- Исправлены предупреждения title во всех страницах (использование template literals)
+- Добавлен ThemeToggle в header
+- Удалена нерабочая ссылка /docs
+
+**Верификация:**
+- ✅ `pnpm run build` — 7/7 пакетов успешно собраны
+- ✅ `pnpm run test` — 47/47 тестов пройдено
+
+---
+
+### 🎨 Система тем и GameFlow компоненты (14.12.2025) ✅ ЗАВЕРШЕНО
+
+**Новые файлы:**
+- `apps/frontend/lib/ThemeContext.tsx` — ThemeProvider, useTheme hook, system theme detection
+- `apps/frontend/components/ui/ThemeToggle.tsx` — переключатель тем (светлая/тёмная/системная)
+- `apps/frontend/components/game-flow/stages/AnswerStage.tsx` — стадия ответов с таймером
+- `apps/frontend/components/game-flow/stages/ReviewStage.tsx` — стадия оценок с virtue sliders
+- `apps/frontend/components/game-flow/stages/ResultsStage.tsx` — результаты раунда с подиумом
+- `apps/frontend/components/game-flow/stages/FinalStage.tsx` — финал игры с победителем
+- `apps/frontend/components/game-flow/stages/index.ts` — barrel exports
+- `apps/frontend/components/game-flow/GameFlowView.tsx` — унифицированный view компонент
+- `apps/frontend/components/game-flow/index.ts` — barrel exports
+
+**Обновлённые файлы:**
+- `apps/frontend/pages/_app.tsx` — добавлен ThemeProvider wrapper
+- `apps/frontend/pages/_document.tsx` — FOUC prevention script, lang="ru"
+- `apps/frontend/styles/globals.css` — расширенные CSS variables для тёмной темы
+- `apps/frontend/components/ui/Badge.tsx` — добавлены size="lg", variant="secondary", title prop
+- `apps/frontend/pages/game/[roomId].tsx` — исправлены типы props, упрощена game phase логика
+
+**Верификация:**
+- ✅ `pnpm run build` — 8/8 пакетов успешно собраны
+- ✅ `pnpm run test` — 47/47 тестов пройдено (8/8 задач)
+- ✅ Типы Frontend согласованы с компонентами
+
+---
 
 ### 🧹 Очистка репозитория (13.12.2025) ✅ ЗАВЕРШЕНО
 

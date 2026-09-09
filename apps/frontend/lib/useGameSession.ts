@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GameStatePayload } from '@fairpath/shared';
-import socketClient from './socket';
+import { getSocket, connectSocket } from './socket';
 
 type SocketAckSuccess<T> = { ok: true; data: T };
 type SocketAckError = { ok: false; error: { code: string; message?: string } };
 type GameAck = SocketAckSuccess<GameStatePayload> | SocketAckError | undefined;
 
-function isGameAck(ack: GameAck): ack is SocketAckSuccess<GameStatePayload> {
-  return Boolean(ack && ack.ok === true);
+export interface UseGameSessionReturn {
+  state: GameStatePayload['state'] | null;
+  loading: boolean;
+  error: string | null;
 }
 
-export function useGameSession(roomId?: string | null) {
+export function useGameSession(roomId?: string | null): UseGameSessionReturn {
   const [state, setState] = useState<GameStatePayload['state'] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -22,25 +24,24 @@ export function useGameSession(roomId?: string | null) {
       setState(null);
       setError(null);
       setLoading(false);
-      return () => {};
+      return;
     }
 
     activeRoomId.current = roomId;
     setLoading(true);
     setError(null);
 
+    const socket = getSocket();
+    connectSocket();
+
     const handleGameState = (payload: GameStatePayload) => {
-      if (activeRoomId.current !== payload.roomId) {
-        return;
-      }
+      if (activeRoomId.current !== payload.roomId) return;
       setState(payload.state);
       setLoading(false);
     };
 
     const handleError = (payload: { code: string; message?: string }) => {
-      if (!payload.code.startsWith('game_')) {
-        return;
-      }
+      if (!payload.code.startsWith('game_')) return;
 
       if (payload.code === 'game_not_started') {
         setError(null);
@@ -52,28 +53,28 @@ export function useGameSession(roomId?: string | null) {
       setLoading(false);
     };
 
-    socketClient.on('game:state', handleGameState);
-    socketClient.on('error', handleError);
+    socket.on('game:state', handleGameState);
+    socket.on('error', handleError);
 
-    socketClient.emit('game:sync', { roomId }, (ack: GameAck) => {
-      if (ack && isGameAck(ack)) {
+    // Sync game state on mount
+    socket.emit('game:sync', { roomId }, (ack: GameAck) => {
+      if (ack && ack.ok && ack.data) {
         handleGameState(ack.data);
-        return;
-      }
-      if (ack?.error) {
-        if (ack.error.code === 'game_not_started') {
+      } else if (ack && !ack.ok) {
+        const errorAck = ack as { ok: false; error: { code: string; message?: string } };
+        if (errorAck.error.code === 'game_not_started') {
           setError(null);
           setState(null);
         } else {
-          setError(ack.error.message ?? ack.error.code);
+          setError(errorAck.error.message ?? errorAck.error.code);
         }
       }
       setLoading(false);
     });
 
     return () => {
-      socketClient.off('game:state', handleGameState);
-      socketClient.off('error', handleError);
+      socket.off('game:state', handleGameState);
+      socket.off('error', handleError);
     };
   }, [roomId]);
 
@@ -81,5 +82,5 @@ export function useGameSession(roomId?: string | null) {
     state,
     loading,
     error,
-  } as const;
+  };
 }

@@ -1605,8 +1605,10 @@ function requireUserId(socket: TypedSocket): string {
 }
 
 function resolveOptionalHostUserId(socket: TypedSocket): string | null {
-  const { userId, email } = socket.data ?? {};
-  if (!userId || !email) {
+  const { userId } = socket.data ?? {};
+  // Allow room creation with just userId (legacy auth or JWT auth)
+  // Email is not required for creating a room
+  if (!userId) {
     return null;
   }
   return userId;

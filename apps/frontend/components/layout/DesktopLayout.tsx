@@ -1,100 +1,104 @@
-import { type ReactNode } from 'react';
+import React from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/router';
+import { useTranslation } from 'next-i18next';
 import clsx from 'clsx';
-import { Header } from '../ui/Header';
-import { useIsMobile } from '../../hooks/useIsMobile';
 
 export interface DesktopLayoutProps {
-  children: ReactNode;
-  sidebar?: ReactNode;
-  header?: ReactNode;
-  footer?: ReactNode;
-  sidebarPosition?: 'left' | 'right';
-  sidebarWidth?: 'sm' | 'md' | 'lg';
-  sidebarCollapsible?: boolean;
-  showHeader?: boolean;
-  fullBleed?: boolean;
-  className?: string;
+  children: React.ReactNode;
 }
 
-const sidebarWidths = {
-  sm: 'w-64',
-  md: 'w-80',
-  lg: 'w-96',
-};
-
-export function DesktopLayout({
-  children,
-  sidebar,
-  header,
-  footer,
-  sidebarPosition = 'left',
-  sidebarWidth = 'md',
-  sidebarCollapsible = false,
-  showHeader = true,
-  fullBleed = false,
-  className,
-}: DesktopLayoutProps) {
-  const isMobile = useIsMobile();
-
-  // Don't render sidebar on mobile
-  const showSidebar = sidebar && !isMobile;
-
+export function DesktopLayout({ children }: DesktopLayoutProps) {
+  const { t } = useTranslation('common');
+  const router = useRouter();
+  
+  const navigation = [
+    { name: t('nav.rooms'), href: '/rooms', icon: '🏠' },
+    { name: t('nav.rules'), href: '/rules', icon: '📖' },
+    { name: t('nav.profile'), href: '/profile', icon: '👤' },
+  ];
+  
   return (
-    <div className={clsx('flex flex-col min-h-screen bg-surface-base', className)}>
-      {/* Header */}
-      {showHeader && (header || <Header />)}
-
-      {/* Main content with sidebar */}
-      <div className="flex flex-1 overflow-hidden">
-        {/* Left sidebar */}
-        {showSidebar && sidebarPosition === 'left' && (
-          <aside
-            className={clsx(
-              'flex-shrink-0 border-r border-white/5',
-              'bg-surface-elevated/50 backdrop-blur-sm',
-              'overflow-y-auto scrollbar-thin',
-              sidebarWidths[sidebarWidth]
-            )}
-          >
-            {sidebar}
-          </aside>
-        )}
-
-        {/* Main content */}
-        <main
-          className={clsx(
-            'flex-1 overflow-y-auto scrollbar-thin',
-            !fullBleed && 'px-4 py-6 lg:px-8 lg:py-8'
-          )}
-        >
-          <div className={clsx(!fullBleed && 'max-w-7xl mx-auto')}>
-            {children}
+    <div className="flex h-screen bg-background">
+      {/* Sidebar */}
+      <aside className="flex-none w-64 border-r border-border bg-background">
+        <div className="flex flex-col h-full">
+          {/* Logo */}
+          <div className="flex-none p-6 border-b border-border">
+            <Link href="/" className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-primary flex items-center justify-center text-white font-bold">
+                F
+              </div>
+              <span className="font-bold text-lg">FairPathAdam</span>
+            </Link>
           </div>
+          
+          {/* Navigation */}
+          <nav className="flex-1 p-4 space-y-2 overflow-y-auto custom-scrollbar">
+            {navigation.map((item) => {
+              const isActive = router.pathname === item.href || router.pathname.startsWith(item.href + '/');
+              
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={clsx(
+                    'flex items-center gap-3 px-4 py-3 rounded-lg transition-colors',
+                    isActive
+                      ? 'text-primary bg-primary/10 font-medium'
+                      : 'text-secondary hover:text-foreground hover:bg-muted'
+                  )}
+                >
+                  <span className="text-xl">{item.icon}</span>
+                  <span>{item.name}</span>
+                </Link>
+              );
+            })}
+            
+            <div className="border-t border-border my-4" />
+            
+            <Link
+              href="/rooms/create"
+              className="flex items-center gap-3 px-4 py-3 rounded-lg bg-primary text-white hover:bg-primary/90 transition-colors font-medium"
+            >
+              <span className="text-xl">➕</span>
+              <span>Создать комнату</span>
+            </Link>
+          </nav>
+          
+          {/* User section */}
+          <div className="flex-none p-4 border-t border-border">
+            <Link
+              href="/auth/login"
+              className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-muted transition-colors"
+            >
+              <span className="text-xl">👤</span>
+              <span>{t('nav.login')}</span>
+            </Link>
+          </div>
+        </div>
+      </aside>
+      
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col overflow-hidden">
+        {/* Header */}
+        <header className="flex-none h-16 border-b border-border bg-background/95 backdrop-blur">
+          <div className="flex items-center justify-between h-full px-6">
+            <div className="flex items-center gap-4">
+              {/* Breadcrumbs or page title can go here */}
+            </div>
+            
+            <div className="flex items-center gap-2">
+              {/* Actions, notifications, etc. */}
+            </div>
+          </div>
+        </header>
+        
+        {/* Main Content Area */}
+        <main className="flex-1 overflow-y-auto custom-scrollbar">
+          {children}
         </main>
-
-        {/* Right sidebar */}
-        {showSidebar && sidebarPosition === 'right' && (
-          <aside
-            className={clsx(
-              'flex-shrink-0 border-l border-white/5',
-              'bg-surface-elevated/50 backdrop-blur-sm',
-              'overflow-y-auto scrollbar-thin',
-              sidebarWidths[sidebarWidth]
-            )}
-          >
-            {sidebar}
-          </aside>
-        )}
       </div>
-
-      {/* Footer */}
-      {footer && (
-        <footer className="flex-shrink-0 border-t border-white/5 bg-surface-elevated/50">
-          {footer}
-        </footer>
-      )}
     </div>
   );
 }
-
-export default DesktopLayout;

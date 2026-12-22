@@ -1,4 +1,3 @@
-import bcrypt from 'bcryptjs';
 import type {
   RoundAssignmentsMap,
   RoundState,
@@ -12,8 +11,6 @@ export const BOT_USER_ID = 'fairpath-bot';
 export const BOT_DISPLAY_NAME = 'FairBot';
 const BOT_EMAIL = 'fairbot@system.local';
 const BOT_NICKNAME = 'fairbot';
-const BOT_PASSWORD = process.env.BOT_USER_SEED_PASSWORD ?? 'play-fair';
-const SALT_ROUNDS = Number(process.env.SALT_ROUNDS ?? 10);
 const BOT_SCORE_MIN = 1;
 const BOT_SCORE_MAX = 5;
 
@@ -23,11 +20,13 @@ export async function ensureBotUser(): Promise<void> {
     update: {
       displayName: BOT_DISPLAY_NAME,
       nickname: BOT_NICKNAME,
+      passwordHash: '',
     },
     create: {
       id: BOT_USER_ID,
       email: BOT_EMAIL,
-      passwordHash: await bcrypt.hash(BOT_PASSWORD, SALT_ROUNDS),
+      // No password: nobody can sign in as the bot.
+      passwordHash: '',
       displayName: BOT_DISPLAY_NAME,
       nickname: BOT_NICKNAME,
     },

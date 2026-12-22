@@ -40,7 +40,6 @@ export function useRoomState(roomId?: string | null): UseRoomStateReturn {
         return { ok: false, error: 'No room ID provided' };
       }
 
-      setLoading(true);
       setError(null);
 
       return new Promise((resolve) => {
@@ -137,6 +136,7 @@ export function useRoomState(roomId?: string | null): UseRoomStateReturn {
     }
 
     activeRoomId.current = roomId;
+    setState(null);
     setLoading(true);
     const socket = getSocket();
     connectSocket();
@@ -165,23 +165,18 @@ export function useRoomState(roomId?: string | null): UseRoomStateReturn {
     socket.on('room:timeline', handleTimeline);
     socket.on('error', handleError);
 
-    // Auto-join on mount - socket might already be joined if coming from room:create
-    const waitForConnection = () => {
-      if (socket.connected) {
-        joinRoom();
-      } else {
-        socket.once('connect', () => {
-          joinRoom();
-        });
-      }
+    // Join now and again after every reconnection (reload, network drop).
+    const rejoin = () => {
+      void joinRoom();
     };
-    
-    waitForConnection();
+    socket.on('connect', rejoin);
+    if (socket.connected) rejoin();
 
     return () => {
       socket.off('room:state', handleRoomState);
       socket.off('room:timeline', handleTimeline);
       socket.off('error', handleError);
+      socket.off('connect', rejoin);
     };
   }, [roomId, joinRoom]);
 

@@ -9,9 +9,8 @@ export interface PlayerResult {
   score: number;
   virtueScores: {
     honesty: number;
-    wisdom: number;
-    courage: number;
     justice: number;
+    responsibility: number;
   };
   scoreChange?: number;
 }
@@ -34,10 +33,9 @@ export interface ResultsStageProps {
 }
 
 const virtueConfig = [
-  { id: 'honesty', name: 'Честность', color: 'blue', emoji: '💎' },
-  { id: 'wisdom', name: 'Мудрость', color: 'purple', emoji: '🧠' },
-  { id: 'courage', name: 'Смелость', color: 'red', emoji: '🦁' },
-  { id: 'justice', name: 'Справедливость', color: 'green', emoji: '⚖️' },
+  { id: 'honesty', name: 'Честность', emoji: '💎' },
+  { id: 'justice', name: 'Справедливость', emoji: '⚖️' },
+  { id: 'responsibility', name: 'Ответственность', emoji: '🤝' },
 ] as const;
 
 const getRankEmoji = (rank: number): string => {

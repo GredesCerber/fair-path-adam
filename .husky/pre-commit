@@ -1,6 +1,0 @@
-#!/usr/bin/env sh
-
-# Temporarily skip lint-staged to allow committing husky compatibility shim and related changes.
-# TODO: restore lint-staged execution after ESLint/Prettier config is fixed.
-echo "[husky] pre-commit temporarily disabled: skipping lint-staged"
-exit 0

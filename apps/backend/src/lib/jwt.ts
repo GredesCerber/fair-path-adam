@@ -1,4 +1,29 @@
 import jwt from 'jsonwebtoken';
+import type { SignOptions } from 'jsonwebtoken';
+
+const MIN_SECRET_LENGTH = 16;
+/** Reserved for guest identities; accounts cannot be registered under it. */
+export const GUEST_EMAIL_DOMAIN = '@guest.local';
+
+/** There is no fallback: a built-in secret would let anyone forge tokens. */
+export function getJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || secret.length < MIN_SECRET_LENGTH) {
+    throw new Error(
+      `JWT_SECRET must be set to at least ${MIN_SECRET_LENGTH} characters`,
+    );
+  }
+  return secret;
+}
+
+export function signAccessToken(payload: {
+  sub: string;
+  email: string;
+}): string {
+  const expiresIn = (process.env.JWT_EXPIRES_IN ??
+    '7d') as SignOptions['expiresIn'];
+  return jwt.sign(payload, getJwtSecret(), { expiresIn });
+}
 
 export interface AccessTokenClaims {
   userId: string;
@@ -15,8 +40,7 @@ export function verifyAccessToken(token: string): AccessTokenClaims {
     throw unauthorizedError('token_missing');
   }
 
-  const jwtSecret = process.env.JWT_SECRET ?? 'dev-secret';
-  const payload = jwt.verify(token, jwtSecret);
+  const payload = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
 
   if (!payload || typeof payload !== 'object') {
     throw unauthorizedError('invalid_token_payload');

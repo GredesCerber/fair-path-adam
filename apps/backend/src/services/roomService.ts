@@ -62,7 +62,6 @@ async function ensureGuestUser(
       email: guestEmail,
       passwordHash: '', // Guest users can't login with password
       displayName: guestDisplayName,
-      nickname: guestDisplayName.toLowerCase().replace(/\s+/g, '_'),
     },
   });
 
@@ -444,7 +443,12 @@ export async function joinRoom(input: JoinRoomInput): Promise<SharedRoom> {
   const activePlayers = room.players.filter(
     (player: PlayerSnapshot) => player.status !== 'LEFT',
   );
-  if (config.maxPlayers && activePlayers.length >= config.maxPlayers) {
+  const isJoiningAnew = !existingPlayer || existingPlayerStatus === 'LEFT';
+  if (
+    isJoiningAnew &&
+    config.maxPlayers &&
+    activePlayers.length >= config.maxPlayers
+  ) {
     throw withStatus(new Error('room_full'), 409);
   }
 
@@ -466,6 +470,11 @@ export async function joinRoom(input: JoinRoomInput): Promise<SharedRoom> {
       },
     });
     playerJustCreated = true;
+  } else if (existingPlayerStatus === 'DISCONNECTED') {
+    await prisma.player.update({
+      where: { id: existingPlayer.id },
+      data: { status: 'ACTIVE', lastActiveAt: new Date() },
+    });
   } else if (existingPlayerStatus === 'LEFT') {
     await prisma.player.update({
       where: { id: existingPlayer.id },
@@ -572,13 +581,16 @@ export async function leaveRoom(
 
   const room = await prisma.room.findUnique({ where: { id: roomId } });
   if (room && room.hostId === userId) {
-    const nextHost = await prisma.player.findFirst({
+    const candidates = await prisma.player.findMany({
       where: {
         roomId,
         status: { not: 'LEFT' },
+        userId: { not: BOT_USER_ID },
       },
       orderBy: { joinedAt: 'asc' },
     });
+    const nextHost =
+      candidates.find((entry) => entry.status === 'ACTIVE') ?? candidates[0];
     await prisma.room.update({
       where: { id: roomId },
       data: {
@@ -907,6 +919,10 @@ export async function startRoom(input: StartRoomInput): Promise<SharedRoom> {
     throw withStatus(new Error('forbidden'), 403);
   }
 
+  if (mapRoomStatus(roomRecord.status) !== 'LOBBY') {
+    throw withStatus(new Error('room_already_started'), 409);
+  }
+
   let typedRoom = roomRecord as unknown as RoomWithRelations;
 
   const previousPhase = mapRoomPhase(typedRoom.currentPhase);
@@ -922,18 +938,6 @@ export async function startRoom(input: StartRoomInput): Promise<SharedRoom> {
   if (readyPlayers.length < config.minPlayers) {
     throw withStatus(new Error('not_enough_ready_players'), 409);
   }
-
-  const previousRoomState = {
-    status: typedRoom.status,
-    currentPhase: typedRoom.currentPhase ?? 'LOBBY',
-    currentRound: typedRoom.currentRound,
-    currentPlayerId: typedRoom.currentPlayerId,
-  };
-
-  const previousReadyMap = typedRoom.players.map((player: PlayerSnapshot) => ({
-    id: player.id,
-    isReady: player.isReady,
-  }));
 
   const nextPlayerId = readyPlayers[0]?.id ?? typedRoom.players[0]?.id ?? null;
 
@@ -952,41 +956,6 @@ export async function startRoom(input: StartRoomInput): Promise<SharedRoom> {
     data: { isReady: false },
   });
 
-  let roundState: import('@fairpath/shared').RoundState | null = null;
-
-  try {
-    const { ensureRoundSession } = await import('./roundSessionService');
-    roundState = await ensureRoundSession(roomId);
-  } catch (error) {
-    await prisma.room.update({
-      where: { id: roomId },
-      data: {
-        status: previousRoomState.status,
-        currentPhase: previousRoomState.currentPhase,
-        currentRound: previousRoomState.currentRound,
-        currentPlayerId: previousRoomState.currentPlayerId,
-      },
-    });
-
-    await Promise.all(
-      previousReadyMap.map((entry) =>
-        prisma.player.update({
-          where: { id: entry.id },
-          data: { isReady: entry.isReady },
-        }),
-      ),
-    );
-
-    const reverted = await fetchRoomWithRelations(roomId);
-    if (!reverted) {
-      await roomManager.deleteSnapshot(roomId);
-    } else {
-      await persistRoomSnapshot(reverted);
-    }
-
-    throw error;
-  }
-
   const refreshed = await fetchRoomWithRelations(roomId);
   if (!refreshed) {
     await roomManager.deleteSnapshot(roomId);
@@ -1000,8 +969,6 @@ export async function startRoom(input: StartRoomInput): Promise<SharedRoom> {
     triggeredBy: userId,
     round: 1,
     nextPlayerId,
-    roundId: roundState?.roundId ?? null,
-    scenarioId: roundState?.scenario.id ?? null,
   });
   return serializeRoom(refreshed);
 }
@@ -1487,8 +1454,6 @@ export async function commitFinalScoreboard(
     });
     const playerMap = new Map(players.map((p) => [p.id, p.userId]));
 
-    const roundsToAdd = current.currentRound ?? current.roundLimit ?? 0;
-
     // Determine max total to mark winners.
     const maxTotal = scoreboard.reduce(
       (acc, entry) => Math.max(acc, normalizeScoreDelta(entry.totalPoints)),
@@ -1537,6 +1502,7 @@ export async function commitFinalScoreboard(
         }
 
         userData.gamesPlayed = { increment: 1 };
+        const roundsToAdd = entry.rounds?.length ?? 0;
         if (roundsToAdd > 0) {
           userData.roundsPlayed = { increment: roundsToAdd };
         }
@@ -1554,9 +1520,17 @@ export async function commitFinalScoreboard(
       }
     }
 
-    if (txOps.length > 0) {
-      await prisma.$transaction(txOps);
-    }
+    txOps.push(
+      prisma.room.update({
+        where: { id: roomId },
+        data: {
+          status: 'FINISHED',
+          currentPhase: 'FINISHED',
+          currentPlayerId: null,
+        },
+      }),
+    );
+    await prisma.$transaction(txOps);
 
     const refreshed = await fetchRoomWithRelations(roomId);
     if (!refreshed) {
@@ -1579,6 +1553,25 @@ export async function commitFinalScoreboard(
 
     return buildRoomState(refreshed);
   });
+}
+
+/** Records that a player's last connection to a room closed. */
+export async function markPlayerDisconnected(
+  roomId: string,
+  userId: string,
+): Promise<boolean> {
+  const { count } = await prisma.player.updateMany({
+    where: { roomId, userId, status: { in: ['ACTIVE'] } },
+    data: { status: 'DISCONNECTED', lastActiveAt: new Date() },
+  });
+  if (count === 0) {
+    return false;
+  }
+  const room = await fetchRoomWithRelations(roomId);
+  if (room) {
+    await persistRoomSnapshot(room);
+  }
+  return true;
 }
 
 async function syncBotParticipant(
@@ -2022,6 +2015,32 @@ function buildRoomConfig(room: PrismaRoomRecord): RoomConfig {
   return mergeConfig(base, configOverrides);
 }
 
+const CONFIG_BOUNDS: Array<[keyof RoomConfig, number, number]> = [
+  ['roundLimit', 1, 20],
+  ['minPlayers', 1, 16],
+  ['maxPlayers', 2, 16],
+  ['turnTimerSec', 10, 600],
+  ['collectTimerSec', 10, 600],
+  ['reviewTimerSec' as keyof RoomConfig, 10, 600],
+  ['voteTimerSec', 10, 600],
+  ['readyTimerSec', 10, 600],
+  ['breakTimerSec', 10, 600],
+];
+
+/** Settings come from the client: keep numbers sane (huge timers overflow). */
+function clampConfig(config: RoomConfig): RoomConfig {
+  const values = config as unknown as Record<string, unknown>;
+  for (const [key, min, max] of CONFIG_BOUNDS) {
+    const value = values[key];
+    if (value === undefined || value === null) continue;
+    const numeric = Math.round(Number(value));
+    values[key] = Number.isFinite(numeric)
+      ? Math.min(max, Math.max(min, numeric))
+      : min;
+  }
+  return config;
+}
+
 function mergeConfig(
   base: RoomConfig,
   patch: Partial<RoomConfigPatch | RoomConfig>,
@@ -2179,7 +2198,7 @@ function mergeConfig(
     delete (next as Partial<ExtendedRoomConfig>).showcaseTimerSec;
   }
 
-  return next as RoomConfig;
+  return clampConfig(next as RoomConfig);
 }
 
 function mapRoomStatus(status: string): RoomStatus {

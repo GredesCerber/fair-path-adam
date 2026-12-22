@@ -402,6 +402,13 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     const session = this.ensureSession(room, configOverride);
 
     const round = this.ensureActiveRound(session);
+    if (session.phase === 'finalPhase') {
+      // Finalizing twice would commit the statistics twice.
+      throw Object.assign(new Error('game_finished'), {
+        code: 'game_finished',
+        statusCode: 409,
+      });
+    }
     if (round.phase !== 'results' && round.phase !== 'complete') {
       throw Object.assign(new Error('round_not_completed'), {
         code: 'round_not_completed',
@@ -673,6 +680,15 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     }
 
     return snapshot;
+  }
+
+  getPlayerId(roomId: string, userId: string): string | null {
+    for (const player of this.sessions.get(roomId)?.players.values() ?? []) {
+      if (player.userId === userId) {
+        return player.id;
+      }
+    }
+    return null;
   }
 
   getState(roomId: string): GameFlowState | null {
@@ -1943,17 +1959,12 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       const candidateIndex = answersPool.findIndex(
         (answer) => answer.playerId !== player.id,
       );
-      let assigned: RoundAnswerInternal | undefined;
-
-      if (candidateIndex >= 0) {
-        assigned = answersPool.splice(candidateIndex, 1)[0];
-      } else if (answersPool.length > 0) {
-        assigned = answersPool.shift();
-      } else {
-        assigned = round.answers.find(
-          (answer) => answer.playerId !== player.id,
-        );
-      }
+      // Nobody rates their own answer; reuse another one if the pool only
+      // has the reviewer's own left.
+      const assigned =
+        candidateIndex >= 0
+          ? answersPool.splice(candidateIndex, 1)[0]
+          : round.answers.find((answer) => answer.playerId !== player.id);
 
       if (!assigned) {
         return;

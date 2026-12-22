@@ -13,11 +13,8 @@ coverage/
 .env
 .env.*
 !.env.example
-!prisma/dev.db
 
-.husky
 # Tooling
-.husky
 .idea/
 .vscode/
 .DS_Store
@@ -42,3 +39,11 @@ prisma/migrations/
 
 # Misc
 *.swp
+
+# Local databases are created with `prisma db push` and never committed
+*.db
+*.db-journal
+*.tsbuildinfo
+
+# Local demo recording
+.demo/

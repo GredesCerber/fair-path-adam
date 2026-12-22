@@ -10,43 +10,56 @@
     "build": "turbo run build",
     "build:packages": "turbo run build --filter='./packages/*' --filter='./packages/plugins/*'",
     "lint": "turbo run lint",
-    "test": "turbo run test",
+    "test": "jest",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
-    "prepare": "node scripts/postinstall.js",
     "db:seed": "pnpm prisma db seed",
     "clean": "turbo run clean && rimraf node_modules/.cache .turbo",
-    "typecheck": "turbo run typecheck"
+    "typecheck": "turbo run typecheck",
+    "db:push": "prisma db push",
+    "check": "pnpm typecheck && pnpm lint && pnpm test",
+    "setup": "node scripts/generate-env.mjs && prisma db push && prisma db seed",
+    "demo:record": "node scripts/record-demo.mjs"
   },
   "dependencies": {
     "@prisma/client": "5.18.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.48.0",
     "@types/jest": "^29.5.12",
     "@types/node": "^20.11.30",
-    "concurrently": "^9.2.1",
     "eslint": "^8.57.0",
     "eslint-config-next": "^14.2.5",
     "eslint-config-prettier": "^9.1.0",
-    "husky": "^9.1.6",
     "jest": "^29.7.0",
-    "jest-environment-jsdom": "^30.2.0",
-    "lint-staged": "^15.2.10",
     "prettier": "^3.3.3",
     "prisma": "5.18.0",
     "rimraf": "^5.0.5",
     "ts-jest": "^29.4.5",
     "tsx": "^4.17.0",
     "turbo": "^2.6.1",
-    "typescript": "^5.6.2"
+    "typescript": "^5.6.2",
+    "jest-environment-jsdom": "^30.2.0"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
-  "lint-staged": {
-    "*.{ts,tsx,js,jsx,json,md}": [
-      "prettier --write",
-      "eslint --fix"
-    ]
+  "engines": {
+    "node": ">=22 <23"
+  },
+  "pnpm": {
+    "overrides": {
+      "jws@<3.2.3": "^3.2.3",
+      "qs@<6.16.1": "^6.16.1",
+      "path-to-regexp@<0.1.13": "~0.1.13",
+      "body-parser@<1.20.9": "^1.20.9",
+      "proxy-addr@<2.0.8": "^2.0.8",
+      "socket.io-parser@<4.2.7": "^4.2.7",
+      "ws@>=8.0.0 <8.23.0": "^8.23.0",
+      "engine.io@<6.6.13": "^6.6.13",
+      "i18next-fs-backend@<2.6.6": "^2.6.6",
+      "nanoid@<3.3.18": "^3.3.18",
+      "browserslist@<4.28.7": "^4.28.7",
+      "source-map-js@<1.2.2": "^1.2.2",
+      "postcss@<8.5.23": "^8.5.23"
+    }
   }
 }

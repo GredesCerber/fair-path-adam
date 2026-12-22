@@ -31,7 +31,8 @@ export const userProfileSelect = {
 } as const;
 
 export async function createUser(input: CreateUserInput) {
-  const { email, password, displayName } = input;
+  const { password, displayName } = input;
+  const email = input.email.trim().toLowerCase();
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
@@ -41,7 +42,10 @@ export async function createUser(input: CreateUserInput) {
   const saltRounds = Number(process.env.SALT_ROUNDS ?? 10);
   const passwordHash = await bcrypt.hash(password, saltRounds);
 
-  const resolvedDisplayName = (displayName ?? email.split('@')[0]).trim();
+  const resolvedDisplayName = (displayName?.trim() || email.split('@')[0]).slice(
+    0,
+    40,
+  );
 
   const user = await prisma.user.create({
     data: {
@@ -57,7 +61,9 @@ export async function createUser(input: CreateUserInput) {
 }
 
 export async function authenticateUser(email: string, password: string) {
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await prisma.user.findUnique({
+    where: { email: email.trim().toLowerCase() },
+  });
   if (!user) return null;
 
   const match = await bcrypt.compare(password, user.passwordHash || '');

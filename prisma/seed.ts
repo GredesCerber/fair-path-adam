@@ -1,22 +1,7 @@
-import bcrypt from 'bcryptjs';
 import { PrismaClient } from '@prisma/client';
 import { cards } from './data/cards';
 
 const prisma = new PrismaClient();
-
-
-const devAccounts = [
-  {
-    email: 'admin@example.com',
-    password: 'admin123',
-    displayName: 'Admin Demo',
-  },
-  {
-    email: 'player@example.com',
-    password: 'player123',
-    displayName: 'Player Demo',
-  },
-];
 
 async function seedCards() {
   const desiredKeys = new Set(cards.map((card) => card.key));
@@ -79,51 +64,10 @@ async function seedCards() {
   return { total: cards.length, removed: cardsToRemove.length };
 }
 
-async function seedDevAccounts() {
-  const saltRounds = Number(process.env.SALT_ROUNDS ?? 10);
-  let created = 0;
-  let updated = 0;
-
-  for (const account of devAccounts) {
-    const passwordHash = await bcrypt.hash(account.password, saltRounds);
-
-    const existing = await prisma.user.findUnique({
-      where: { email: account.email },
-    });
-
-    if (existing) {
-      await prisma.user.update({
-        where: { id: existing.id },
-        data: {
-          passwordHash,
-          displayName: account.displayName,
-        },
-      });
-      updated += 1;
-    } else {
-      await prisma.user.create({
-        data: {
-          email: account.email,
-          passwordHash,
-          displayName: account.displayName,
-          nickname: null,
-        },
-      });
-      created += 1;
-    }
-  }
-
-  return { created, updated };
-}
-
 async function main() {
   try {
     const { total, removed } = await seedCards();
     console.log(`✅ Seeded ${total} cards (${removed} removed)`);
-    const accounts = await seedDevAccounts();
-    console.log(
-      `✅ Seeded dev accounts (created: ${accounts.created}, updated: ${accounts.updated})`,
-    );
   } catch (error) {
     console.error('❌ Failed to seed cards');
     console.error(error);

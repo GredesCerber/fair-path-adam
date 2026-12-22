@@ -3,7 +3,7 @@ export { AnswerStage } from './AnswerStage';
 export type { AnswerStageProps } from './AnswerStage';
 
 export { ReviewStage } from './ReviewStage';
-export type { ReviewStageProps, PlayerAnswer, VirtueRating } from './ReviewStage';
+export type { ReviewStageProps, ReviewItem, VirtueRating } from './ReviewStage';
 
 export { ResultsStage } from './ResultsStage';
 export type { ResultsStageProps, PlayerResult } from './ResultsStage';

@@ -94,7 +94,7 @@ export function offGameFlowEvent<K extends keyof GameFlowEvents>(
 function resolveConfig(room: Room, override?: Partial<GameConfig>): GameConfig {
   const roundLimit = override?.totalRounds ?? room.config?.roundLimit ?? 3;
   const answerDurationSec =
-    override?.answerDurationSec ?? room.config?.collectTimerSec ?? 60;
+    override?.answerDurationSec ?? room.config?.turnTimerSec ?? 60;
   const reviewDurationSec =
     override?.reviewDurationSec ?? room.config?.voteTimerSec ?? 45;
   const locale =
@@ -168,6 +168,17 @@ function buildResultsPayload(
     scoreboard,
     roundScoreboard,
   };
+}
+
+export function getFlowPlayerId(
+  roomId: string,
+  userId: string,
+): string | null {
+  return manager.getPlayerId(roomId, userId);
+}
+
+export function getFlowState(roomId: string) {
+  return manager.getState(roomId);
 }
 
 export async function startGameFlowRound(

@@ -4,7 +4,30 @@ Updated 2026-12-22.
 
 ## Goal
 
-Bring the project to portfolio level without new features or a redesign. Work is on branch `chore/portfolio` (draft pull request).
+A finished-looking portfolio product in three languages (EN, RU, KK), usable on a phone, with the known functional gaps closed. Branch `feat/ui-i18n`, one draft pull request; merging needs the owner's yes.
+
+## UX problems found (ranked)
+
+Found by reading the code and the committed 1280 px screenshots before any change (no free memory for a browser at that moment).
+
+1. No English and no language switch; round screens, rules, room settings and errors are Russian only.
+2. The layout is swapped by JavaScript at 768 px, which remounts the page: a typed answer is lost on rotating or resizing.
+3. Tailwind cannot apply opacity to the `var()` colours, so selected rows, the active menu item and hover states render with no colour.
+4. Ratings 0-3 are sliders: hard to hit on a phone and they look set when nothing was chosen.
+5. The round does not say what to do now, who is still answering or rating, or what the virtues mean.
+6. A private room shows a bare error instead of asking for the password.
+7. Emoji serve as icons; "pts" appears in Russian text; the rules page states a wrong scoring formula.
+8. Registration drops the chosen name and accepts passwords the server refuses; sign-in errors are English "Login failed".
+9. White text on the primary colour is below AA contrast in both themes; small buttons are under 44 px; inputs are not linked to their labels.
+10. Long empty areas: a 64 px blank header bar, sparse result screens.
+
+## Done
+
+- Functional gaps, each with a test that failed first: private-room password, host transfer after a 15 s grace period, attempt limits, administrator role in the database. Server errors are codes. Cards and bot answers in three languages.
+
+## Next
+
+- Interface languages and round screens, then the UX list, README, screenshots and GIFs, reviews.
 
 ## Audit findings (clean install, before the fixes)
 
@@ -20,7 +43,7 @@ All of these are fixed, with tests in `apps/backend/src/__tests__/security.socke
 2. The earlier round engine, board game, appeals and `packages/plugins`, `packages/ui`, `packages/game-engine` are not reachable from the app. Delete them or wire them in.
 3. Upgrade Next.js 14 and the other dependencies with open advisories (needs migration).
 4. Check `.env.example` by hand: it was not read or changed during the clean-up. The README uses `pnpm run setup` instead.
-5. Ideas not done: password prompt for private rooms, Kazakh strings on the round screens, saving running games, rate limiting, token revocation, an administrator role in the database.
+5. Ideas not done: saving running games, token revocation.
 
 ## Before making this public
 
@@ -33,4 +56,6 @@ All of these are fixed, with tests in `apps/backend/src/__tests__/security.socke
 ## Decisions
 
 - 2026-12-22: new private repository with a clean history; the old one is left untouched.
+- 2026-12-22: the Kazakh locale code is `kk` (was `kz`); English is the default for unknown languages.
+- 2026-12-22: GitHub Actions does not start in private repositories (billing), so the full CI runs locally in WSL.
 - 2026-12-22: `GameManager` is the only live game flow; events of the earlier engine answer `not_supported`.

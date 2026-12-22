@@ -90,7 +90,7 @@ const SAMPLE_CARDS = [
         body: 'Describe how you handle a lost wallet.',
       },
       {
-        locale: 'kz',
+        locale: 'kk',
         title: 'Adaldyk Scenario',
         body: 'Aitynyz, jogalgan amiyan kalai kaitarasyz.',
       },
@@ -111,7 +111,7 @@ const SAMPLE_CARDS = [
         body: 'Describe how you help your team meet a deadline.',
       },
       {
-        locale: 'kz',
+        locale: 'kk',
         title: 'Zhauapkershilik Scenario',
         body: 'Komandaga merzimge ulgeruge kalai komektesiz?',
       },

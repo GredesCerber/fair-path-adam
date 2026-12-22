@@ -1,33 +1,17 @@
-import React from 'react';
 import clsx from 'clsx';
 
-export interface SpinnerProps {
-  size?: 'sm' | 'md' | 'lg';
-  className?: string;
-}
-
-export function Spinner({ size = 'md', className }: SpinnerProps) {
-  const sizeStyles = {
-    sm: 'w-4 h-4',
-    md: 'w-6 h-6',
-    lg: 'w-8 h-8',
-  };
-  
+export function Spinner({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
   return (
     <svg
-      className={clsx('animate-spin', sizeStyles[size], className)}
-      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden
+      className={clsx(
+        'animate-spin',
+        { sm: 'h-4 w-4', md: 'h-6 w-6', lg: 'h-8 w-8' }[size],
+      )}
       fill="none"
       viewBox="0 0 24 24"
     >
-      <circle
-        className="opacity-25"
-        cx="12"
-        cy="12"
-        r="10"
-        stroke="currentColor"
-        strokeWidth="4"
-      />
+      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
       <path
         className="opacity-75"
         fill="currentColor"
@@ -37,13 +21,11 @@ export function Spinner({ size = 'md', className }: SpinnerProps) {
   );
 }
 
-export function LoadingOverlay({ children }: { children?: React.ReactNode }) {
+export function Loading({ text }: { text: string }) {
   return (
-    <div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-50">
-      <div className="flex flex-col items-center gap-4">
-        <Spinner size="lg" />
-        {children && <p className="text-secondary">{children}</p>}
-      </div>
+    <div role="status" className="flex flex-col items-center gap-3 py-16 text-secondary">
+      <Spinner size="lg" />
+      <p>{text}</p>
     </div>
   );
 }

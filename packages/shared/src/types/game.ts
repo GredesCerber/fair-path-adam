@@ -95,8 +95,8 @@ export interface GameVirtueCard {
   responsibility: number;
   category?: string;
   locale?: string;
-  guidance?: string | null;
-  followUpQuestions?: string[];
+  /** What the bot answers to this card; never sent to players. */
+  botAnswer?: Record<string, string>;
   translations?: GameVirtueCardTranslation[];
 }
 
@@ -107,6 +107,8 @@ export interface GameRoundAssignment {
 
 export interface GameRoundAnswer {
   id: string;
+  /** Set for the bot only: each player reads it in their own language. */
+  translations?: Record<string, string>;
   roundNumber: number;
   playerId: string;
   cardId: string;
@@ -155,6 +157,8 @@ export interface GameRoundScore {
 }
 
 export interface GameRoundSnapshot {
+  /** Players who have rated everything they were asked to. */
+  ratedBy?: string[];
   roundNumber: number;
   phase: GameRoundPhase;
   startedAt: string;

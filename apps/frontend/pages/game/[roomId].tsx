@@ -1,515 +1,323 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'next-i18next';
-import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
-import type { GetServerSideProps } from 'next';
-import Head from 'next/head';
 import { useRouter } from 'next/router';
-import { ResponsiveLayout } from '../../components/layout';
-import { Card, CardContent, CardHeader, CardTitle, Button, Spinner, Badge, Avatar, Input } from '../../components/ui';
-import { useRoomState } from '../../lib/useRoomState';
-import { useGameFlow } from '../../lib/useGameFlow';
+import Link from 'next/link';
+import { AppLayout } from '../../components/layout/AppLayout';
+import { Alert, Badge, Button, Card, Loading, buttonClass } from '../../components/ui';
+import { Lobby } from '../../components/game-flow/Lobby';
+import { PasswordForm } from '../../components/game-flow/PasswordForm';
+import { RoundHeader } from '../../components/game-flow/RoundHeader';
+import { WhoIsReady } from '../../components/game-flow/WhoIsReady';
+import { AnswerStage } from '../../components/game-flow/stages/AnswerStage';
+import { ReviewStage, type ReviewItem } from '../../components/game-flow/stages/ReviewStage';
+import { ResultsStage } from '../../components/game-flow/stages/ResultsStage';
+import { FinalStage } from '../../components/game-flow/stages/FinalStage';
+import { cardText } from '../../lib/cardText';
 import { getUserId } from '../../lib/identity';
-import { AnswerStage, ReviewStage, ResultsStage, FinalStage } from '../../components/game-flow';
+import { translationProps } from '../../lib/pageProps';
+import { useErrorText } from '../../lib/useErrorText';
+import { useGameFlow } from '../../lib/useGameFlow';
+import { useRoomState } from '../../lib/useRoomState';
 
-const round1 = (value: number) => Math.round(value * 10) / 10;
+const STATUS_TONES = { LOBBY: 'info', IN_PROGRESS: 'warning' } as const;
 
-function Waiting({ text }: { text: string }) {
-  return (
-    <Card className="max-w-md mx-auto">
-      <CardContent className="py-12 text-center">
-        <Spinner size="lg" />
-        <p className="mt-4 text-secondary">{text}</p>
-      </CardContent>
-    </Card>
+// The server keeps running games in memory: after a restart there is no round to
+// wait for, so say it instead of spinning for ever.
+function Starting() {
+  const { t } = useTranslation('common');
+  const [lost, setLost] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLost(true), 8000);
+    return () => clearTimeout(timer);
+  }, []);
+  return lost ? (
+    <Alert>{t('game.lost')}</Alert>
+  ) : (
+    <Loading text={t('common.loading')} />
   );
 }
 
 export default function GameRoomPage() {
-  const { t, i18n } = useTranslation('common');
+  const { t } = useTranslation('common');
+  const errorText = useErrorText();
   const router = useRouter();
-  const { roomId } = router.query;
+  const { locale = 'en' } = router;
+  const roomId = typeof router.query.roomId === 'string' ? router.query.roomId : null;
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  const [showSettings, setShowSettings] = useState(false);
-  const [localConfig, setLocalConfig] = useState({
-    roundLimit: 5,
-    maxPlayers: 8,
-    turnTimerSec: 120,
-    voteTimerSec: 60,
-  });
-  
+  const [actionError, setActionError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     getUserId()
       .then(setCurrentUserId)
       .catch(() => setCurrentUserId(null));
-  }, []);
-
-  // Drives the countdowns.
-  useEffect(() => {
+    // Drives the countdowns.
     const timer = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(timer);
   }, []);
 
-  const {
-    state: roomState,
-    loading: roomLoading,
-    error: roomError,
-    leaveRoom,
-    startGame,
-    updateConfig,
-  } = useRoomState(typeof roomId === 'string' ? roomId : null);
+  const room = useRoomState(roomId);
+  const game = useGameFlow(roomId);
+  const { flow } = game;
 
-  // Sync local config with room state
+  // A message about one stage must not follow the player into the next.
+  const stage = `${flow?.currentRound?.roundNumber} ${flow?.currentRound?.phase}`;
+  const { clearError } = game;
   useEffect(() => {
-    if (roomState?.room?.config) {
-      setLocalConfig({
-        roundLimit: roomState.room.config.roundLimit || 5,
-        maxPlayers: roomState.room.config.maxPlayers || 8,
-        turnTimerSec: roomState.room.config.turnTimerSec || 120,
-        voteTimerSec: roomState.room.config.voteTimerSec || 60,
-      });
-    }
-  }, [roomState?.room?.config]);
+    setActionError(null);
+    clearError();
+  }, [stage, clearError]);
 
-  const {
-    flow,
-    error: gameError,
-    submitAnswer,
-    submitRating,
-    nextRound,
-  } = useGameFlow(typeof roomId === 'string' ? roomId : null);
-
-  const handleLeave = () => {
-    leaveRoom();
-    router.push('/rooms');
+  const report = async (action: Promise<{ ok: boolean; error?: string }>) => {
+    const result = await action;
+    setActionError(result.ok ? null : (result.error ?? 'unknown'));
+    return result;
   };
 
-  const handleStart = async () => {
-    const result = await startGame();
-    if (!result.ok) {
-      alert(result.error || 'Failed to start game');
-    }
-  };
-
-  if (roomLoading) {
+  if (room.passwordPrompt) {
     return (
-      <ResponsiveLayout>
-        <div className="flex items-center justify-center min-h-screen">
-          <Spinner size="lg" />
+      <AppLayout title={t('rooms.password.title')}>
+        <div className="px-3 py-8">
+          <PasswordForm error={room.passwordPrompt.error} onSubmit={room.joinRoom} />
         </div>
-      </ResponsiveLayout>
+      </AppLayout>
     );
   }
 
-  if (roomError || !roomState) {
+  if (!room.state) {
     return (
-      <ResponsiveLayout>
-        <div className="container mx-auto px-4 py-16 max-w-md text-center">
-          <Card>
-            <CardContent className="py-8">
-              <p className="text-red-500 mb-4">{roomError || t('rooms.errors.notFound')}</p>
-              <Button onClick={() => router.push('/rooms')}>{t('common.back')}</Button>
-            </CardContent>
-          </Card>
-        </div>
-      </ResponsiveLayout>
-    );
-  }
-
-  const isHost = currentUserId && roomState.room.hostId === currentUserId;
-  const players = roomState.room.players || [];
-  const me = players.find((player) => player.userId === currentUserId);
-  const isInGame = roomState.room.status === 'IN_PROGRESS';
-  const isFinished = roomState.room.status === 'FINISHED';
-
-  // Render game stage based on room/game phase
-  const renderGameContent = () => {
-    if (!isInGame && !isFinished) {
-      // Show lobby
-      return (
-        <div className="grid lg:grid-cols-3 gap-6">
-          {/* Players List */}
-          <Card className="lg:col-span-2">
-            <CardHeader>
-              <CardTitle>
-                {t('rooms.players')} ({players.length}/{roomState.room.config?.maxPlayers || 8})
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                {players.map((player) => (
-                  <div
-                    key={player.id}
-                    className="flex items-center gap-3 p-3 rounded-lg bg-muted"
-                  >
-                    <Avatar
-                      name={player.displayName || 'P'}
-                      size="md"
-                      status={player.status === 'ACTIVE' ? 'online' : 'offline'}
-                    />
-                    <div className="flex-1">
-                      <p className="font-medium">{player.displayName || 'Player'}</p>
-                      {player.isHost && (
-                        <Badge size="sm" variant="info">
-                          {t('rooms.host')}
-                        </Badge>
-                      )}
-                    </div>
-                    {player.role === 'BOT' && (
-                      <Badge size="sm" variant="default">
-                        BOT
-                      </Badge>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Room Info & Controls */}
-          <div className="space-y-4">
-            {/* Room Settings */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle>{t('rooms.settings')}</CardTitle>
-                  {isHost && roomState.room.status === 'LOBBY' && (
-                    <Button 
-                      size="sm" 
-                      variant="ghost"
-                      onClick={() => setShowSettings(!showSettings)}
-                    >
-                      ⚙️ {showSettings ? (i18n.language === 'kz' ? 'Жасыру' : 'Скрыть') : (i18n.language === 'kz' ? 'Өзгерту' : 'Изменить')}
-                    </Button>
-                  )}
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {showSettings && isHost ? (
-                  /* Editable settings for host */
-                  <>
-                    <div>
-                      <label className="text-sm text-secondary">{t('rooms.form.roundLimit')}</label>
-                      <Input
-                        type="number"
-                        min={1}
-                        max={20}
-                        value={localConfig.roundLimit}
-                        onChange={(e) => setLocalConfig({...localConfig, roundLimit: parseInt(e.target.value) || 5})}
-                      />
-                    </div>
-                    <div>
-                      <label className="text-sm text-secondary">{t('rooms.form.maxPlayers')}</label>
-                      <Input
-                        type="number"
-                        min={2}
-                        max={16}
-                        value={localConfig.maxPlayers}
-                        onChange={(e) => setLocalConfig({...localConfig, maxPlayers: parseInt(e.target.value) || 8})}
-                      />
-                    </div>
-                    <div>
-                      <label className="text-sm text-secondary">
-                        {i18n.language === 'kz' ? 'Жауап уақыты (сек)' : 'Время ответа (сек)'}
-                      </label>
-                      <Input
-                        type="number"
-                        min={30}
-                        max={300}
-                        value={localConfig.turnTimerSec}
-                        onChange={(e) => setLocalConfig({...localConfig, turnTimerSec: parseInt(e.target.value) || 120})}
-                      />
-                    </div>
-                    <div>
-                      <label className="text-sm text-secondary">
-                        {i18n.language === 'kz' ? 'Дауыс беру уақыты (сек)' : 'Время голосования (сек)'}
-                      </label>
-                      <Input
-                        type="number"
-                        min={30}
-                        max={180}
-                        value={localConfig.voteTimerSec}
-                        onChange={(e) => setLocalConfig({...localConfig, voteTimerSec: parseInt(e.target.value) || 60})}
-                      />
-                    </div>
-                    <Button 
-                      fullWidth 
-                      variant="secondary"
-                      onClick={async () => {
-                        await updateConfig(localConfig);
-                        setShowSettings(false);
-                      }}
-                    >
-                      {i18n.language === 'kz' ? 'Сақтау' : 'Сохранить настройки'}
-                    </Button>
-                  </>
-                ) : (
-                  /* Read-only settings display */
-                  <>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-secondary">{t('rooms.form.roundLimit')}:</span>
-                      <span className="font-medium">{roomState.room.config?.roundLimit || 5}</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-secondary">{t('rooms.form.maxPlayers')}:</span>
-                      <span className="font-medium">{roomState.room.config?.maxPlayers || 8}</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-secondary">{i18n.language === 'kz' ? 'Жауап уақыты' : 'Время ответа'}:</span>
-                      <span className="font-medium">{roomState.room.config?.turnTimerSec || 120}{i18n.language === 'kz' ? ' сек' : ' сек'}</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-secondary">{i18n.language === 'kz' ? 'Дауыс беру' : 'Голосование'}:</span>
-                      <span className="font-medium">{roomState.room.config?.voteTimerSec || 60}{i18n.language === 'kz' ? ' сек' : ' сек'}</span>
-                    </div>
-                    {roomState.room.isPrivate && (
-                      <div className="flex justify-between text-sm">
-                        <span className="text-secondary">{t('rooms.visibility')}:</span>
-                        <Badge size="sm">{t('rooms.private')}</Badge>
-                      </div>
-                    )}
-                  </>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Game Controls */}
-            {roomState.room.status === 'LOBBY' && isHost && (
-              <Card>
-                <CardContent className="pt-6">
-                  <Button
-                    fullWidth
-                    size="lg"
-                    onClick={handleStart}
-                    disabled={players.length < 2}
-                  >
-                    {t('rooms.startGame')}
-                  </Button>
-                  {players.length < 2 && (
-                    <p className="text-xs text-secondary text-center mt-2">
-                      {t('rooms.needMorePlayers')}
-                    </p>
-                  )}
-                </CardContent>
-              </Card>
-            )}
+      <AppLayout>
+        {room.error ? (
+          <div className="mx-auto max-w-md space-y-4 px-3 py-16 text-center">
+            <Alert>{errorText(room.error)}</Alert>
+            <Link href="/rooms" className={buttonClass()}>
+              {t('game.toRooms')}
+            </Link>
           </div>
-        </div>
+        ) : (
+          <Loading text={t('common.loading')} />
+        )}
+      </AppLayout>
+    );
+  }
+
+  const { room: info } = room.state;
+  const isHost = Boolean(currentUserId) && info.hostId === currentUserId;
+  const players = info.players ?? [];
+  const me = players.find((player) => player.userId === currentUserId);
+  const inLobby = info.status !== 'IN_PROGRESS' && info.status !== 'FINISHED';
+  const error = actionError ?? game.error ?? room.error;
+
+  const nameOf = (playerId: string) =>
+    flow?.scoreboard.find((entry) => entry.playerId === playerId)?.displayName ??
+    players.find((player) => player.id === playerId)?.displayName ??
+    t('game.player');
+  const secondsLeft = (deadline?: string) =>
+    deadline ? Math.max(0, Math.ceil((Date.parse(deadline) - now) / 1000)) : 0;
+
+  const content = () => {
+    if (inLobby) {
+      return (
+        <Lobby
+          room={info}
+          isHost={isHost}
+          onStart={() => report(room.startGame())}
+          onSave={(config) => report(room.updateConfig(config))}
+        />
       );
     }
-
-    const nameOf = (playerId: string) =>
-      flow?.scoreboard.find((entry) => entry.playerId === playerId)
-        ?.displayName ??
-      players.find((player) => player.id === playerId)?.displayName ??
-      'Player';
-    const virtues = (entry: {
-      honestyTotal: number;
-      justiceTotal: number;
-      responsibilityTotal: number;
-    }) => ({
-      honesty: round1(entry.honestyTotal),
-      justice: round1(entry.justiceTotal),
-      responsibility: round1(entry.responsibilityTotal),
-    });
-    const secondsLeft = (deadline?: string) =>
-      deadline
-        ? Math.max(0, Math.ceil((Date.parse(deadline) - now) / 1000))
-        : 0;
 
     if (flow?.finalResults) {
-      const ranking = flow.finalResults.scoreboard.map((entry, index) => ({
-        playerId: entry.playerId,
-        playerName: nameOf(entry.playerId),
-        rank: index + 1,
-        totalScore: round1(entry.totalPoints),
-        virtueScores: virtues(entry),
-      }));
-      const minutes = Math.floor(
-        (Date.parse(flow.updatedAt) - Date.parse(flow.startedAt)) / 1000,
-      );
+      const ranking = [...flow.finalResults.scoreboard]
+        .sort((a, b) => b.totalPoints - a.totalPoints)
+        .map((entry) => ({
+          playerId: entry.playerId,
+          playerName: nameOf(entry.playerId),
+          score: entry.totalPoints,
+          virtueScores: {
+            honesty: entry.honestyTotal,
+            justice: entry.justiceTotal,
+            responsibility: entry.responsibilityTotal,
+          },
+        }));
       return (
         <FinalStage
-          winner={ranking[0]}
-          allPlayers={ranking}
+          players={ranking}
+          rounds={flow.finalResults.rounds.length}
+          answers={flow.finalResults.rounds.reduce(
+            (sum, item) => sum + item.answers.length,
+            0,
+          )}
+          durationSec={Math.max(
+            0,
+            Math.floor((Date.parse(flow.updatedAt) - Date.parse(flow.startedAt)) / 1000),
+          )}
           currentUserId={me?.id}
-          gameStats={{
-            totalRounds: flow.finalResults.rounds.length,
-            totalQuestions: flow.finalResults.rounds.reduce(
-              (sum, round) => sum + round.assignments.length,
-              0,
-            ),
-            duration: `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`,
-          }}
-          onPlayAgain={() => router.push('/rooms/create')}
-          onReturnToLobby={() => router.push('/rooms')}
         />
       );
     }
 
     const round = flow?.currentRound;
     if (!flow || !round) {
-      return <Waiting text={t('common.loading')} />;
+      return <Starting />;
     }
-    const totalRounds = flow.config.totalRounds;
+    const header = { round: round.roundNumber, totalRounds: flow.config.totalRounds };
 
     if (round.phase === 'answer') {
       const mine = round.assignments.find((item) => item.playerId === me?.id);
-      if (!me || !mine) {
-        return <Waiting text={t('game.inProgress')} />;
-      }
+      const sent = round.answers.some((item) => item.playerId === me?.id);
+      const card = mine ? cardText(mine.card, locale) : null;
       return (
-        <AnswerStage
-          key={round.roundNumber}
-          question={mine.card.description}
-          category={mine.card.title}
-          timeRemaining={secondsLeft(round.answerDeadline)}
-          totalTime={flow.config.answerDurationSec}
-          currentRound={round.roundNumber}
-          totalRounds={totalRounds}
-          hasSubmitted={round.answers.some((item) => item.playerId === me.id)}
-          onSubmit={(text) => submitAnswer(me.id, text)}
-        />
+        <div className="mx-auto max-w-3xl space-y-4">
+          <RoundHeader
+            {...header}
+            step="answer"
+            heading={t('game.yourAnswer')}
+            instruction={mine && !sent ? t('game.answerNow') : undefined}
+            secondsLeft={secondsLeft(round.answerDeadline)}
+            totalSeconds={flow.config.answerDurationSec}
+          />
+          {me && card ? (
+            <AnswerStage
+              key={round.roundNumber}
+              title={card.title}
+              situation={card.description}
+              sent={sent}
+              onSubmit={(text) => game.submitAnswer(me.id, text)}
+            />
+          ) : (
+            <p role="status" className="text-secondary">{t('game.watching')}</p>
+          )}
+          <WhoIsReady
+            stage="answer"
+            players={flow.scoreboard.map((entry) => ({
+              id: entry.playerId,
+              name: nameOf(entry.playerId),
+              done: round.answers.some((item) => item.playerId === entry.playerId),
+            }))}
+          />
+        </div>
       );
     }
 
     if (round.phase === 'review') {
-      const pending = round.reviewAssignments.filter(
-        (item) =>
-          item.reviewerId === me?.id &&
-          !round.ratings.some(
-            (rating) =>
-              rating.reviewerId === item.reviewerId &&
-              rating.answerId === item.answerId,
-          ),
-      );
-      const items = pending.flatMap((item) => {
-        const answer = round.answers.find((a) => a.id === item.answerId);
-        const card = round.assignments.find(
-          (a) => a.card.id === item.cardId,
-        )?.card;
-        if (!answer || !card) return [];
-        return [
-          {
-            answerId: answer.id,
-            playerName: nameOf(answer.playerId),
-            answer: answer.text,
-            question: card.description,
-            max: {
-              honesty: card.honesty,
-              justice: card.justice,
-              responsibility: card.responsibility,
+      const items: ReviewItem[] = round.reviewAssignments
+        .filter(
+          (item) =>
+            item.reviewerId === me?.id &&
+            !round.ratings.some(
+              (rating) =>
+                rating.reviewerId === item.reviewerId && rating.answerId === item.answerId,
+            ),
+        )
+        .flatMap((item) => {
+          const answer = round.answers.find((entry) => entry.id === item.answerId);
+          const card = round.assignments.find((entry) => entry.card.id === item.cardId)?.card;
+          if (!answer || !card) return [];
+          return [
+            {
+              answerId: answer.id,
+              playerName: nameOf(answer.playerId),
+              answer: answer.translations?.[locale] ?? answer.text,
+              question: cardText(card, locale).description,
+              max: {
+                honesty: card.honesty,
+                justice: card.justice,
+                responsibility: card.responsibility,
+              },
             },
-          },
-        ];
-      });
-      if (!me || items.length === 0) {
-        return <Waiting text={t('game.waitingForRatings')} />;
-      }
+          ];
+        });
+      const reviewers = [...new Set(round.reviewAssignments.map((item) => item.reviewerId))];
       return (
-        <ReviewStage
-          key={round.roundNumber}
-          answers={items}
-          timeRemaining={secondsLeft(round.reviewDeadline)}
-          totalTime={flow.config.reviewDurationSec}
-          currentRound={round.roundNumber}
-          totalRounds={totalRounds}
-          onSubmitRatings={(ratings) => {
-            for (const item of items) {
-              submitRating(
-                me.id,
-                item.answerId,
-                ratings[item.answerId] ?? {
-                  honesty: 0,
-                  justice: 0,
-                  responsibility: 0,
-                },
-              );
-            }
-          }}
-        />
+        <div className="mx-auto max-w-3xl space-y-4">
+          <RoundHeader
+            {...header}
+            step="review"
+            heading={t('game.steps.review')}
+            instruction={items.length ? t('game.reviewNow') : undefined}
+            secondsLeft={secondsLeft(round.reviewDeadline)}
+            totalSeconds={flow.config.reviewDurationSec}
+          />
+          {me && items.length ? (
+            <ReviewStage
+              key={round.roundNumber}
+              items={items}
+              onSubmit={(ratings) =>
+                items.forEach((item) =>
+                  game.submitRating(me.id, item.answerId, ratings[item.answerId]),
+                )
+              }
+            />
+          ) : (
+            <p role="status" className="rounded-lg bg-muted p-4">{t('game.waitingRatings')}</p>
+          )}
+          <WhoIsReady
+            stage="review"
+            players={reviewers.map((id) => ({
+              id,
+              name: nameOf(id),
+              done: round.ratedBy?.includes(id) ?? false,
+            }))}
+          />
+        </div>
       );
     }
 
-    const results = [...round.scores]
-      .sort((a, b) => b.totalPoints - a.totalPoints)
-      .map((score, index) => ({
-        playerId: score.playerId,
-        playerName: nameOf(score.playerId),
-        rank: index + 1,
-        score: round1(score.totalPoints),
-        virtueScores: {
-          honesty: round1(score.honestyScore),
-          justice: round1(score.justiceScore),
-          responsibility: round1(score.responsibilityScore),
-        },
-      }));
     return (
-      <ResultsStage
-        results={results}
-        roundNumber={round.roundNumber}
-        totalRounds={totalRounds}
-        currentUserId={me?.id}
-        isHost={Boolean(isHost)}
-        onContinue={nextRound}
-      />
+      <div className="mx-auto max-w-3xl space-y-4">
+        <RoundHeader
+          {...header}
+          step="results"
+          heading={t('game.resultsTitle', { round: round.roundNumber })}
+        />
+        <ResultsStage
+          results={[...round.scores]
+            .sort((a, b) => b.totalPoints - a.totalPoints)
+            .map((score) => ({
+              playerId: score.playerId,
+              playerName: nameOf(score.playerId),
+              score: score.totalPoints,
+              virtueScores: {
+                honesty: score.honestyScore,
+                justice: score.justiceScore,
+                responsibility: score.responsibilityScore,
+              },
+            }))}
+          isLastRound={round.roundNumber >= flow.config.totalRounds}
+          isHost={isHost}
+          onContinue={game.nextRound}
+          currentUserId={me?.id}
+        />
+      </div>
     );
   };
 
-  const pageTitle = `${roomState.room.name} - FairPathAdam`;
-
   return (
-    <>
-      <Head>
-        <title>{pageTitle}</title>
-      </Head>
-
-      <ResponsiveLayout>
-        <div className="container mx-auto px-4 py-8 max-w-6xl">
-          {/* Room Header */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
-            <div>
-              <div className="flex items-center gap-3">
-                <h1 className="text-3xl font-bold">{roomState.room.name}</h1>
-                <Badge variant={
-                  roomState.room.status === 'LOBBY' ? 'info' : 
-                  roomState.room.status === 'IN_PROGRESS' ? 'warning' : 
-                  'success'
-                }>
-                  {t(`rooms.status.${roomState.room.status.toLowerCase()}`)}
-                </Badge>
-              </div>
-              {isInGame && flow?.currentRound && (
-                <p className="text-secondary mt-1">
-                  {t('game.round')} {flow.currentRound.roundNumber} /{' '}
-                  {flow.config.totalRounds}
-                </p>
-              )}
-            </div>
-            <Button variant="outline" onClick={handleLeave}>
-              {t('rooms.leave')}
-            </Button>
+    <AppLayout title={info.name}>
+      <div className="mx-auto max-w-5xl space-y-4 px-3 py-4 sm:px-6">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="break-words text-2xl font-bold sm:text-3xl">{info.name}</h1>
+            <Badge tone={STATUS_TONES[info.status as keyof typeof STATUS_TONES] ?? 'success'}>
+              {t(`rooms.status.${info.status.toLowerCase()}`)}
+            </Badge>
           </div>
-
-          {gameError && (
-            <p role="alert" className="mb-4 text-red-500">
-              {gameError}
-            </p>
-          )}
-
-          {/* Game Content */}
-          {renderGameContent()}
+          <Button
+            variant="secondary"
+            onClick={() => {
+              room.leaveRoom();
+              void router.push('/rooms');
+            }}
+          >
+            {t('rooms.leave')}
+          </Button>
         </div>
-      </ResponsiveLayout>
-    </>
+        {error && <Alert>{errorText(error)}</Alert>}
+        {content()}
+      </div>
+    </AppLayout>
   );
 }
 
-export const getServerSideProps: GetServerSideProps = async ({ locale }) => {
-  return {
-    props: {
-      ...(await serverSideTranslations(locale ?? 'ru', ['common'])),
-    },
-  };
-};
+export const getServerSideProps = translationProps;

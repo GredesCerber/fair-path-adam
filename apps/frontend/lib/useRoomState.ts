@@ -1,22 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useTranslation } from 'next-i18next';
-import type { RoomStatePayload, RoomTimelineEvent } from '@fairpath/shared';
+import type { RoomStatePayload } from '@fairpath/shared';
 import { getSocket, connectSocket } from './socket';
 
-type SocketAckSuccess<T> = { ok: true; data: T };
-type SocketAckError = { ok: false; error: { code: string; message?: string } };
-type SocketAck<T> = SocketAckSuccess<T> | SocketAckError | undefined;
+type SocketAck<T> =
+  | { ok: true; data: T }
+  | { ok: false; error?: { code?: string } }
+  | undefined;
 
-export interface UseRoomStateReturn {
-  state: RoomStatePayload | null;
-  timeline: RoomTimelineEvent[];
-  loading: boolean;
-  error: string | null;
-  joinRoom: (password?: string) => Promise<{ ok: boolean; error?: string }>;
-  leaveRoom: () => void;
-  startGame: () => Promise<{ ok: boolean; error?: string }>;
-  updateConfig: (config: Partial<RoomConfig>) => Promise<{ ok: boolean; error?: string }>;
-}
+export type ActionResult = { ok: boolean; error?: string };
 
 export interface RoomConfig {
   roundLimit?: number;
@@ -26,165 +17,149 @@ export interface RoomConfig {
   botEnabled?: boolean;
 }
 
+export interface UseRoomStateReturn {
+  state: RoomStatePayload | null;
+  loading: boolean;
+  /** Server error code; translate with `errorText`. */
+  error: string | null;
+  /** Set while the room wants a password; `error` is why the last one failed. */
+  passwordPrompt: { error: string | null } | null;
+  joinRoom: (password?: string) => Promise<ActionResult>;
+  leaveRoom: () => void;
+  startGame: () => Promise<ActionResult>;
+  updateConfig: (config: Partial<RoomConfig>) => Promise<ActionResult>;
+}
+
+function request(event: string, payload: object): Promise<SocketAck<unknown>> {
+  return new Promise((resolve) => {
+    // The event names and payloads are typed on the server side.
+    (getSocket().emit as (...args: unknown[]) => void)(event, payload, resolve);
+  });
+}
+
 export function useRoomState(roomId?: string | null): UseRoomStateReturn {
-  const { t } = useTranslation('common');
   const [state, setState] = useState<RoomStatePayload | null>(null);
-  const [timeline, setTimeline] = useState<RoomTimelineEvent[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(roomId));
   const [error, setError] = useState<string | null>(null);
+  const [passwordPrompt, setPasswordPrompt] =
+    useState<UseRoomStateReturn['passwordPrompt']>(null);
   const activeRoomId = useRef<string | null>(null);
 
   const joinRoom = useCallback(
-    async (password?: string): Promise<{ ok: boolean; error?: string }> => {
-      if (!roomId) {
-        return { ok: false, error: 'No room ID provided' };
-      }
-
+    async (password?: string): Promise<ActionResult> => {
+      if (!roomId) return { ok: false, error: 'room_not_found' };
       setError(null);
-
-      return new Promise((resolve) => {
-        const socket = getSocket();
-        connectSocket();
-
-        socket.emit(
-          'room:join',
-          { roomId, password },
-          (ack: SocketAck<RoomStatePayload>) => {
-            if (ack && ack.ok && ack.data) {
-              setState(ack.data);
-              setLoading(false);
-              resolve({ ok: true });
-            } else {
-              const errorAck = ack as { ok: false; error?: { message?: string } };
-              const errorMessage = errorAck?.error?.message || t('rooms.errors.joinFailed');
-              setError(errorMessage);
-              setLoading(false);
-              resolve({ ok: false, error: errorMessage });
-            }
-          }
-        );
-      });
+      connectSocket();
+      const ack = await request('room:join', { roomId, password });
+      setLoading(false);
+      if (ack?.ok) {
+        setPasswordPrompt(null);
+        setState(ack.data as RoomStatePayload);
+        return { ok: true };
+      }
+      const code = ack?.error?.code ?? 'join_failed';
+      if (code === 'password_required') {
+        setPasswordPrompt({ error: null });
+      } else if (
+        password &&
+        (code === 'invalid_password' || code === 'too_many_attempts')
+      ) {
+        setPasswordPrompt({ error: code });
+      } else {
+        setPasswordPrompt(null);
+        setError(code);
+      }
+      return { ok: false, error: code };
     },
-    [roomId, t]
+    [roomId],
   );
 
   const leaveRoom = useCallback(() => {
     if (!roomId) return;
-
-    const socket = getSocket();
-    socket.emit('room:leave', { roomId });
+    getSocket().emit('room:leave', { roomId }, () => undefined);
     setState(null);
-    setTimeline([]);
     setError(null);
   }, [roomId]);
 
-  const startGame = useCallback(
-    async (): Promise<{ ok: boolean; error?: string }> => {
-      if (!roomId) {
-        return { ok: false, error: 'No room ID' };
-      }
-
-      return new Promise((resolve) => {
-        const socket = getSocket();
-        socket.emit('room:start', { roomId }, (ack: SocketAck<unknown>) => {
-          if (ack && ack.ok) {
-            resolve({ ok: true });
-          } else {
-            const errorAck = ack as { ok: false; error?: { message?: string } };
-            const errorMessage = errorAck?.error?.message || t('rooms.errors.startFailed');
-            setError(errorMessage);
-            resolve({ ok: false, error: errorMessage });
-          }
-        });
-      });
+  const act = useCallback(
+    async (
+      event: string,
+      payload: object,
+      fallback: string,
+    ): Promise<ActionResult> => {
+      const ack = await request(event, payload);
+      return ack?.ok
+        ? { ok: true }
+        : { ok: false, error: ack?.error?.code ?? fallback };
     },
-    [roomId, t]
+    [],
   );
 
+  const startGame = useCallback(
+    () => act('room:start', { roomId }, 'start_failed'),
+    [act, roomId],
+  );
   const updateConfig = useCallback(
-    async (config: Partial<RoomConfig>): Promise<{ ok: boolean; error?: string }> => {
-      if (!roomId) {
-        return { ok: false, error: 'No room ID' };
-      }
-
-      return new Promise((resolve) => {
-        const socket = getSocket();
-        socket.emit('room:config:update', { roomId, patch: config }, (ack: SocketAck<unknown>) => {
-          if (ack && ack.ok) {
-            // Config update triggers room:state event from server
-            resolve({ ok: true });
-          } else {
-            const errorAck = ack as { ok: false; error?: { message?: string } };
-            const errorMessage = errorAck?.error?.message || t('rooms.errors.updateFailed');
-            setError(errorMessage);
-            resolve({ ok: false, error: errorMessage });
-          }
-        });
-      });
-    },
-    [roomId, t]
+    (config: Partial<RoomConfig>) =>
+      act(
+        'room:config:update',
+        { roomId, patch: config },
+        'config_update_failed',
+      ),
+    [act, roomId],
   );
 
   useEffect(() => {
-    if (!roomId) {
-      activeRoomId.current = null;
-      setState(null);
-      setTimeline([]);
-      setError(null);
-      setLoading(false);
-      return;
-    }
-
-    activeRoomId.current = roomId;
+    activeRoomId.current = roomId ?? null;
     setState(null);
-    setLoading(true);
+    setError(null);
+    setPasswordPrompt(null);
+    setLoading(Boolean(roomId));
+    if (!roomId) return;
+
     const socket = getSocket();
     connectSocket();
 
-    // Handle room state updates
     const handleRoomState = (payload: RoomStatePayload) => {
       if (activeRoomId.current !== payload.room.id) return;
       setState(payload);
       setLoading(false);
     };
-
-    // Handle timeline events
-    const handleTimeline = (events: RoomTimelineEvent[]) => {
-      setTimeline((prev) => [...prev, ...events]);
+    const handleDeleted = () => {
+      setState(null);
+      setError('room_deleted');
     };
-
-    // Handle errors
-    const handleError = (payload: { code: string; message?: string }) => {
-      if (payload.code.startsWith('room_')) {
-        setError(payload.message || payload.code);
-        setLoading(false);
-      }
-    };
-
-    socket.on('room:state', handleRoomState);
-    socket.on('room:timeline', handleTimeline);
-    socket.on('error', handleError);
-
     // Join now and again after every reconnection (reload, network drop).
     const rejoin = () => {
       void joinRoom();
     };
+
+    const handleOffline = () => {
+      setLoading(false);
+      setError('network');
+    };
+
+    socket.on('connect_error', handleOffline);
+    socket.on('disconnect', handleOffline);
+    socket.on('room:state', handleRoomState);
+    socket.on('room:deleted', handleDeleted);
     socket.on('connect', rejoin);
     if (socket.connected) rejoin();
 
     return () => {
+      socket.off('connect_error', handleOffline);
+      socket.off('disconnect', handleOffline);
       socket.off('room:state', handleRoomState);
-      socket.off('room:timeline', handleTimeline);
-      socket.off('error', handleError);
+      socket.off('room:deleted', handleDeleted);
       socket.off('connect', rejoin);
     };
   }, [roomId, joinRoom]);
 
   return {
     state,
-    timeline,
     loading,
     error,
+    passwordPrompt,
     joinRoom,
     leaveRoom,
     startGame,

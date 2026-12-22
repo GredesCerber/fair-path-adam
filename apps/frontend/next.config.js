@@ -4,6 +4,11 @@ const { i18n } = require('./next-i18next.config');
 const nextConfig = {
   reactStrictMode: true,
   i18n,
+  // Kazakh used to live under the country code.
+  redirects: async () => [
+    { source: '/kz', destination: '/kk', permanent: false, locale: false },
+    { source: '/kz/:path*', destination: '/kk/:path*', permanent: false, locale: false },
+  ],
   poweredByHeader: false,
   compress: true,
   

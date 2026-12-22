@@ -2,27 +2,37 @@
 
 # FairPathAdam
 
-A multiplayer browser game about honest choices, made for the "Adal Azamat" (honest citizen) values programme. Every player gets an everyday dilemma, writes what they would do, and then rates another player's answer for honesty, justice and responsibility. The interface is in Russian, with Kazakh translations for the menus and lobby.
+A multiplayer browser game about honest choices, made for the "Adal Azamat" (honest citizen) values programme. Every player gets an everyday dilemma, writes what they would do, and then rates another player's answer for honesty, justice and responsibility. The whole game is in English, Russian and Kazakh.
 
-![A three-player game seen from the host's screen](docs/demo/demo-ru.gif)
+![A three-player game seen from the host's screen](docs/demo/demo-en.gif)
 
 *A real two-round game in three browser contexts, recorded from the host's screen; waiting time is cut. All names and answers are fictional.*
 
 | Lobby | Rating an answer |
 | --- | --- |
-| ![Lobby](docs/screenshots/lobby.png) | ![Review](docs/screenshots/review.png) |
+| ![Lobby](docs/screenshots/lobby-en.png) | ![Review](docs/screenshots/review-en.png) |
 
 | Round results | Final table |
 | --- | --- |
-| ![Results](docs/screenshots/results.png) | ![Final](docs/screenshots/final.png) |
+| ![Results](docs/screenshots/results-en.png) | ![Final](docs/screenshots/final-en.png) |
 
 ## Features
 
 - Rooms: public or password-protected, 1–20 rounds, optional bot player.
-- Rounds with server-side timers: answer → rate → results → final table.
+- Rounds with server-side timers: answer → rate → results → final table. Each screen says what to do now and who is still busy.
 - Each player receives only what they may see: nobody else's answer while writing, only their own ratings while reviewing.
+- If the host drops out for more than 15 seconds, the role passes to a connected player.
 - Play as a guest or with an account; a profile collects statistics across games.
-- 23 situation cards in Russian and Kazakh, seeded into the database; administrators can manage cards.
+- 23 situation cards in three languages, seeded into the database; administrators can manage cards.
+- Light and dark theme; works on a 360 px phone and with a keyboard.
+
+## Languages
+
+English, Russian and Kazakh, switched in the header. The first visit follows the browser language (English for any other), and the choice is remembered. Every player sees the interface, the situation card and the bot's answer in their own language, also inside one game; what players type is shown as written. Addresses carry the language (`/ru/...`, `/kk/...`).
+
+**The Kazakh text has not been checked by a native speaker.**
+
+A test (`apps/frontend/__tests__/i18n.test.ts`) fails on a missing key or plural form, on hard-coded interface text and on a server error code without a translation.
 
 ## Stack and layout
 
@@ -55,7 +65,13 @@ pnpm run dev:all    # web on http://localhost:3200, API on http://localhost:4200
 
 Open the site in two browser profiles (or one normal and one private window) to get two players.
 
-`pnpm run setup` never overwrites an existing `.env`. The database is a local SQLite file and is not part of the repository.
+`pnpm run setup` never overwrites an existing `.env`. The database is a local SQLite file and is not part of the repository. After an update that changes the schema or the cards, run `pnpm exec prisma db push` and `pnpm run db:seed` again.
+
+To let an account manage cards (at `/cards`), register it and then run:
+
+```sh
+pnpm run admin:grant -- someone@example.com            # add --revoke to take it back
+```
 
 ## Tests
 
@@ -66,17 +82,14 @@ pnpm typecheck
 pnpm lint
 ```
 
-`scripts/record-demo.mjs` plays a full game in three browsers and fails if a step breaks; see the header of the file for how to run it.
+`scripts/record-demo.mjs` plays a full game in three browsers and fails if a step breaks; `--audit` also checks every screen at 360, 768 and 1280 px in both themes. See the header of the file for how to run it.
 
 ## Honest limitations
 
-- If the host loses the connection, the round screens wait for them to return (the role moves on only when they press Leave).
 - The server keeps running games in memory. Restarting it leaves unfinished games stuck; there is no recovery.
-- One server instance only.
+- One server instance only, and the attempt limits live in its memory. Behind a reverse proxy, configure Express `trust proxy`, or all visitors share one address.
 - No appeals in the interface. An earlier round engine, a board-game mode and appeal logic are still in the code with their unit tests, but the server refuses their events.
-- The round screens (answer, rating, results, final) are written in Russian only; the Kazakh interface covers menus and lobby. There is no English interface and no language switcher (Kazakh is under `/kz/`).
-- A private room can be entered by its creator; the interface has no password prompt for others.
-- No rate limiting, no e-mail verification, tokens cannot be revoked. An administrator is whoever owns an address listed in `ADMIN_EMAILS`, so register it before exposing the server.
+- No e-mail verification; tokens cannot be revoked.
 - Dependencies still have known advisories that need a major upgrade, Next.js 14 first of all. Do not treat this as ready for the public internet.
 
 ## Team

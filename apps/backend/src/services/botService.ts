@@ -61,23 +61,23 @@ function normalizeFollowUps(value: unknown): string[] | undefined {
 
 function categoryPrefix(category: VirtueCategory, locale: string): string {
   const lower = locale.toLowerCase();
-  const isKz = lower.startsWith('kz');
+  const isKk = lower.startsWith('kk');
   const ruMap: Record<VirtueCategory, string> = {
     HONESTY: 'Чтобы сохранить честность,',
     FAIRNESS: 'Для справедливости и доверия,',
     RESPONSIBILITY: 'Чтобы проявить ответственность,'
   };
-  const kzMap: Record<VirtueCategory, string> = {
+  const kkMap: Record<VirtueCategory, string> = {
     HONESTY: 'Шындықты сақтау үшін',
     FAIRNESS: 'Әділдік үшін',
     RESPONSIBILITY: 'Жауапкершілікті көрсету үшін'
   };
-  return (isKz ? kzMap : ruMap)[category] ?? '';
+  return (isKk ? kkMap : ruMap)[category] ?? '';
 }
 
 function followUpLabel(locale: string): string {
   const lower = locale.toLowerCase();
-  return lower.startsWith('kz') ? 'Қосымша талқылаймыз:' : 'Дополнительно обсудим:';
+  return lower.startsWith('kk') ? 'Қосымша талқылаймыз:' : 'Дополнительно обсудим:';
 }
 
 function normalizeSentence(text: string): string {

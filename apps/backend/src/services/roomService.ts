@@ -1574,6 +1574,34 @@ export async function markPlayerDisconnected(
   return true;
 }
 
+/**
+ * Passes the host role to a connected person when the host is not connected.
+ * Returns whether the host changed.
+ */
+export async function transferHost(
+  roomId: string,
+  connectedUserIds: Set<string>,
+): Promise<boolean> {
+  const room = await prisma.room.findUnique({ where: { id: roomId } });
+  if (!room?.hostId || connectedUserIds.has(room.hostId)) return false;
+  const candidates = await prisma.player.findMany({
+    where: {
+      roomId,
+      status: 'ACTIVE',
+      userId: { in: [...connectedUserIds], not: BOT_USER_ID },
+    },
+    orderBy: { joinedAt: 'asc' },
+  });
+  if (!candidates.length) return false;
+  await prisma.room.update({
+    where: { id: roomId },
+    data: { host: { connect: { id: candidates[0].userId } } },
+  });
+  const refreshed = await fetchRoomWithRelations(roomId);
+  if (refreshed) await persistRoomSnapshot(refreshed);
+  return true;
+}
+
 async function syncBotParticipant(
   room: RoomWithRelations,
   config: RoomConfig,

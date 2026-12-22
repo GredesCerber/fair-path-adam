@@ -20,14 +20,18 @@ module.exports = {
       
       // Color palette
       colors: {
-        // CSS Variable colors
-        background: 'var(--color-background)',
-        foreground: 'var(--color-foreground)',
-        primary: 'var(--color-primary)',
-        secondary: 'var(--color-secondary)',
-        accent: 'var(--color-accent)',
-        muted: 'var(--color-muted)',
-        border: 'var(--color-border)',
+        'background': 'rgb(var(--color-background) / <alpha-value>)',
+        'foreground': 'rgb(var(--color-foreground) / <alpha-value>)',
+        'primary': 'rgb(var(--color-primary) / <alpha-value>)',
+        'on-primary': 'rgb(var(--color-on-primary) / <alpha-value>)',
+        'secondary': 'rgb(var(--color-secondary) / <alpha-value>)',
+        'muted': 'rgb(var(--color-muted) / <alpha-value>)',
+        'border': 'rgb(var(--color-border) / <alpha-value>)',
+        'control': 'rgb(var(--color-control) / <alpha-value>)',
+        'card': 'rgb(var(--color-card) / <alpha-value>)',
+        'success': 'rgb(var(--color-success) / <alpha-value>)',
+        'warning': 'rgb(var(--color-warning) / <alpha-value>)',
+        'destructive': 'rgb(var(--color-destructive) / <alpha-value>)',
         
         // Phase colors
         'phase-answer': {

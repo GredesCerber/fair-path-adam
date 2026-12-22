@@ -8,7 +8,7 @@ export interface RatingValues {
   responsibility: number;
 }
 
-type Ack = { ok: boolean; error?: { code: string; message?: string } };
+type Ack = { ok: boolean; error?: { code?: string } };
 
 // The round itself: the server pushes the state (filtered for this player) after
 // every change and after each (re)join, so the client only has to listen.
@@ -41,7 +41,7 @@ export function useGameFlow(roomId: string | null) {
       event,
       payload,
       (ack: Ack) => {
-        if (!ack.ok) setError(ack.error?.message ?? ack.error?.code ?? null);
+        if (!ack.ok) setError(ack.error?.code ?? 'unknown');
       },
     );
   }, []);
@@ -63,5 +63,7 @@ export function useGameFlow(roomId: string | null) {
     [roomId, send],
   );
 
-  return { flow, error, submitAnswer, submitRating, nextRound };
+  const clearError = useCallback(() => setError(null), []);
+
+  return { flow, error, clearError, submitAnswer, submitRating, nextRound };
 }

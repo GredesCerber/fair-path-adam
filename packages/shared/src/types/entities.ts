@@ -69,7 +69,7 @@ export interface Choice {
   outcome: ChoiceOutcome;
 }
 
-export type Locale = 'ru' | 'kz';
+export type Locale = 'en' | 'ru' | 'kk';
 
 export interface CardTranslation {
   id: string;

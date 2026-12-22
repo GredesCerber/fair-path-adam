@@ -1,638 +1,163 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'next-i18next';
-import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
-import type { GetStaticProps } from 'next';
-import Head from 'next/head';
 import { useRouter } from 'next/router';
-import { ResponsiveLayout } from '../../components/layout';
-import { 
-  Card, 
-  CardContent, 
-  CardHeader, 
-  CardTitle, 
-  Button, 
-  Input, 
-  Badge,
-  Spinner 
-} from '../../components/ui';
+import Link from 'next/link';
+import { AppLayout } from '../../components/layout/AppLayout';
+import { Alert, Badge, Card, Loading, buttonClass, Button, Input } from '../../components/ui';
+import { CardEditor, type GameCard } from '../../components/cards/CardEditor';
+import { VIRTUES } from '../../components/game-flow/virtues';
+import { api } from '../../lib/api';
+import { ACCESS_TOKEN_KEY } from '../../lib/identity';
+import { translationProps } from '../../lib/pageProps';
+import { useErrorText } from '../../lib/useErrorText';
+import { CATEGORIES } from '../../lib/categories';
 
-interface CardTranslation {
-  locale: string;
-  title: string;
-  body: string; // Backend uses 'body', we display as description
-}
-
-interface GameCard {
-  id: string;
-  key: string;
-  category: string;
-  difficulty: number;
-  impactHonesty: number;
-  impactFairness: number;
-  impactResponsibility: number;
-  translations: CardTranslation[];
-  payload?: {
-    guidance?: string;
-    followUpQuestions?: string[];
-  };
-}
-
-type LocaleFilter = 'all' | 'ru' | 'kz';
+const NEW_CARD: GameCard = {
+  id: '',
+  key: '',
+  category: 'HONESTY',
+  difficulty: 1,
+  impactHonesty: 1,
+  impactFairness: 1,
+  impactResponsibility: 1,
+  translations: [],
+};
 
 export default function CardsEditorPage() {
-  const { i18n } = useTranslation('common');
-  const router = useRouter();
-  const [cards, setCards] = useState<GameCard[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { t } = useTranslation('common');
+  const errorText = useErrorText();
+  const { locale = 'en' } = useRouter();
+  const [access, setAccess] = useState<'checking' | 'admin' | 'none'>('checking');
+  const [cards, setCards] = useState<GameCard[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [checkingAdmin, setCheckingAdmin] = useState(true);
-  const [selectedCard, setSelectedCard] = useState<GameCard | null>(null);
-  const [filter, setFilter] = useState<string>('');
-  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
-  const [localeFilter, setLocaleFilter] = useState<LocaleFilter>('all');
-  const [editLocale, setEditLocale] = useState<'ru' | 'kz'>('ru');
+  const [selected, setSelected] = useState<GameCard | null>(null);
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('ALL');
 
-  // Check admin status
-  useEffect(() => {
-    const checkAdmin = async () => {
-      try {
-        const token = localStorage.getItem('accessToken');
-        if (!token) {
-          setCheckingAdmin(false);
-          return;
-        }
-
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4200'}/api/auth/me`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
-
-        if (response.ok) {
-          const data = await response.json();
-          setIsAdmin(data.isAdmin === true);
-        }
-      } catch (err) {
-        console.error('Failed to check admin status:', err);
-      } finally {
-        setCheckingAdmin(false);
-      }
-    };
-
-    checkAdmin();
+  const load = useCallback(async () => {
+    const result = await api<{ cards: GameCard[] }>('/cards');
+    if (result.ok) setCards(result.data.cards ?? []);
+    else setError(result.error);
   }, []);
 
-  const fetchCards = useCallback(async () => {
-    try {
-      // Cards API is now public, no auth needed for reading
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4200'}/api/cards`
-      );
-
-      if (response.ok) {
-        const data = await response.json();
-        setCards(data.cards || []);
-      } else {
-        setError(i18n.language === 'kz' ? 'Карточкаларды жүктеу мүмкін болмады' : 'Не удалось загрузить карточки');
-      }
-    } catch (err) {
-      setError(i18n.language === 'kz' ? 'Желі қатесі' : 'Ошибка сети');
-    } finally {
-      setLoading(false);
-    }
-  }, [i18n.language]);
-
   useEffect(() => {
-    fetchCards();
-  }, [fetchCards]);
-
-  const getCategoryColor = (category: string) => {
-    switch (category) {
-      case 'HONESTY':
-        return 'info';
-      case 'FAIRNESS':
-        return 'success';
-      case 'RESPONSIBILITY':
-        return 'warning';
-      default:
-        return 'default';
-    }
-  };
-
-  const getCategoryLabel = (category: string, locale: string = i18n.language) => {
-    const labels: Record<string, Record<string, string>> = {
-      HONESTY: { ru: 'Честность', kz: 'Адалдық' },
-      FAIRNESS: { ru: 'Справедливость', kz: 'Әділдік' },
-      RESPONSIBILITY: { ru: 'Ответственность', kz: 'Жауапкершілік' },
-      ALL: { ru: 'Все', kz: 'Барлығы' },
-    };
-    return labels[category]?.[locale] || category;
-  };
-
-  const getTranslation = (card: GameCard, locale: string): CardTranslation | undefined => {
-    return card.translations.find((tr) => tr.locale === locale);
-  };
-
-  const filteredCards = cards.filter((card) => {
-    // Filter by locale
-    if (localeFilter !== 'all') {
-      const hasLocale = card.translations.some((tr) => tr.locale === localeFilter);
-      if (!hasLocale) return false;
-    }
-
-    // Filter by text search
-    const matchesText =
-      filter === '' ||
-      card.key.toLowerCase().includes(filter.toLowerCase()) ||
-      card.translations.some(
-        (tr) =>
-          tr.title.toLowerCase().includes(filter.toLowerCase()) ||
-          tr.body.toLowerCase().includes(filter.toLowerCase())
-      );
-    
-    // Filter by category
-    const matchesCategory =
-      categoryFilter === 'ALL' || card.category === categoryFilter;
-    
-    return matchesText && matchesCategory;
-  });
-
-  const handleSaveCard = async () => {
-    if (!selectedCard || !isAdmin) return;
-
-    try {
-      const token = localStorage.getItem('accessToken');
-      if (!token) return;
-
-      const method = selectedCard.id ? 'PUT' : 'POST';
-      const url = selectedCard.id 
-        ? `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4200'}/api/cards/${selectedCard.id}`
-        : `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4200'}/api/cards`;
-
-      const response = await fetch(url, {
-        method,
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          key: selectedCard.key,
-          category: selectedCard.category,
-          difficulty: selectedCard.difficulty,
-          impactHonesty: selectedCard.impactHonesty,
-          impactFairness: selectedCard.impactFairness,
-          impactResponsibility: selectedCard.impactResponsibility,
-          translations: selectedCard.translations,
-        }),
-      });
-
-      if (response.ok) {
-        setSelectedCard(null);
-        fetchCards();
-      } else {
-        const data = await response.json();
-        alert(data.error || 'Failed to save card');
-      }
-    } catch (err) {
-      alert('Network error');
-    }
-  };
-
-  const handleDeleteCard = async () => {
-    if (!selectedCard?.id || !isAdmin) return;
-
-    if (!confirm(i18n.language === 'kz' ? 'Карточканы шынымен жойғыңыз келе ме?' : 'Вы уверены, что хотите удалить эту карточку?')) {
+    const token = localStorage.getItem(ACCESS_TOKEN_KEY);
+    if (!token) {
+      setAccess('none');
       return;
     }
-
-    try {
-      const token = localStorage.getItem('accessToken');
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4200'}/api/cards/${selectedCard.id}`,
-        {
-          method: 'DELETE',
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-
-      if (response.ok) {
-        setSelectedCard(null);
-        fetchCards();
-      }
-    } catch (err) {
-      alert('Network error');
-    }
-  };
-
-  const updateTranslation = (locale: 'ru' | 'kz', field: 'title' | 'body', value: string) => {
-    if (!selectedCard) return;
-    
-    const existingTranslations = [...selectedCard.translations];
-    const idx = existingTranslations.findIndex((tr) => tr.locale === locale);
-    
-    if (idx >= 0) {
-      existingTranslations[idx] = { ...existingTranslations[idx], [field]: value };
-    } else {
-      existingTranslations.push({ locale, title: '', body: '', [field]: value });
-    }
-    
-    setSelectedCard({ ...selectedCard, translations: existingTranslations });
-  };
-
-  const pageTitle = i18n.language === 'kz' ? 'Карточкалар - FairPathAdam' : 'Карточки - FairPathAdam';
-
-  // Show spinner while checking admin
-  if (checkingAdmin) {
-    return (
-      <ResponsiveLayout>
-        <Head>
-          <title>{pageTitle}</title>
-        </Head>
-        <div className="flex items-center justify-center min-h-screen">
-          <Spinner size="lg" />
-        </div>
-      </ResponsiveLayout>
+    void api<{ isAdmin: boolean }>('/auth/me', { token }).then((result) =>
+      setAccess(result.ok && result.data.isAdmin ? 'admin' : 'none'),
     );
-  }
+    void load();
+  }, [load]);
 
-  // Not admin - show access denied
-  if (!isAdmin) {
-    return (
-      <ResponsiveLayout>
-        <Head>
-          <title>{pageTitle}</title>
-        </Head>
-        <div className="container mx-auto px-4 py-16 max-w-md text-center">
-          <Card>
-            <CardContent className="py-8">
-              <div className="text-6xl mb-4">🔒</div>
-              <h2 className="text-xl font-bold mb-2">
-                {i18n.language === 'kz' ? 'Тек әкімшілер үшін' : 'Только для администраторов'}
-              </h2>
-              <p className="text-secondary mb-6">
-                {i18n.language === 'kz' 
-                  ? 'Карточкаларды өңдеу тек ADMIN_EMAILS тізіміндегі қолданушыларға қолжетімді'
-                  : 'Редактирование карточек доступно только пользователям из списка ADMIN_EMAILS'}
-              </p>
-              <Button onClick={() => router.push('/')}>
-                {i18n.language === 'kz' ? 'Басты бетке' : 'На главную'}
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
-      </ResponsiveLayout>
-    );
-  }
-
-  if (loading) {
-    return (
-      <ResponsiveLayout>
-        <Head>
-          <title>{pageTitle}</title>
-        </Head>
-        <div className="flex items-center justify-center min-h-screen">
-          <Spinner size="lg" />
-        </div>
-      </ResponsiveLayout>
-    );
-  }
+  const textOf = (card: GameCard) =>
+    card.translations.find((item) => item.locale === locale) ?? card.translations[0];
+  const needle = query.trim().toLowerCase();
+  const shown = (cards ?? []).filter(
+    (card) =>
+      (category === 'ALL' || card.category === category) &&
+      [card.key, ...card.translations.flatMap((item) => [item.title, item.body])].some((text) =>
+        text.toLowerCase().includes(needle),
+      ),
+  );
 
   return (
-    <ResponsiveLayout>
-      <Head>
-        <title>{pageTitle}</title>
-      </Head>
-
-      <div className="container mx-auto px-4 py-8">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground">
-              {i18n.language === 'kz' ? 'Карточкалар редакторы' : 'Редактор карточек'}
-            </h1>
-            <p className="text-secondary mt-1">
-              {i18n.language === 'kz' 
-                ? 'Ойын жағдайларын басқару (RU/KZ)'
-                : 'Управление игровыми ситуациями (RU/KZ)'}
-            </p>
-          </div>
-          <Button onClick={() => setSelectedCard({ 
-            id: '', 
-            key: '', 
-            category: 'HONESTY',
-            difficulty: 1,
-            impactHonesty: 1,
-            impactFairness: 1,
-            impactResponsibility: 1,
-            translations: [
-              { locale: 'ru', title: '', body: '' },
-              { locale: 'kz', title: '', body: '' }
-            ]
-          })}>
-            + {i18n.language === 'kz' ? 'Жаңа карточка' : 'Добавить карточку'}
-          </Button>
-        </div>
-
-        {error && (
-          <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 rounded-lg">
-            {error}
-          </div>
-        )}
-
-        {/* Filters */}
-        <Card className="mb-6">
-          <CardContent className="p-4">
-            <div className="flex flex-col lg:flex-row gap-4">
-              <div className="flex-1">
-                <Input
-                  placeholder={i18n.language === 'kz' ? 'Атауы немесе сипаттамасы бойынша іздеу...' : 'Поиск по названию или описанию...'}
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                />
+    <AppLayout title={t('nav.cards')}>
+      <div className="mx-auto max-w-5xl space-y-4 px-3 py-6 sm:px-6">
+        {access === 'checking' ? (
+          <Loading text={t('common.loading')} />
+        ) : access === 'none' ? (
+          <Card className="mx-auto max-w-md space-y-3 text-center">
+            <h1 className="text-xl font-bold">{t('cards.adminOnly')}</h1>
+            <p className="text-secondary">{t('cards.adminOnlyText')}</p>
+            <Link href="/" className={buttonClass()}>
+              {t('cards.toHome')}
+            </Link>
+          </Card>
+        ) : (
+          <>
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div>
+                <h1 className="text-3xl font-bold">{t('cards.title')}</h1>
+                <p className="text-secondary">{t('cards.subtitle')}</p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {/* Category filter */}
-                {['ALL', 'HONESTY', 'FAIRNESS', 'RESPONSIBILITY'].map((cat) => (
-                  <Button
-                    key={cat}
-                    variant={categoryFilter === cat ? 'primary' : 'outline'}
-                    size="sm"
-                    onClick={() => setCategoryFilter(cat)}
-                  >
-                    {getCategoryLabel(cat)}
-                  </Button>
-                ))}
-              </div>
-              <div className="flex gap-2">
-                {/* Locale filter */}
-                {(['all', 'ru', 'kz'] as LocaleFilter[]).map((loc) => (
-                  <Button
-                    key={loc}
-                    variant={localeFilter === loc ? 'secondary' : 'ghost'}
-                    size="sm"
-                    onClick={() => setLocaleFilter(loc)}
-                  >
-                    {loc === 'all' ? '🌐' : loc.toUpperCase()}
-                  </Button>
-                ))}
-              </div>
+              <Button onClick={() => setSelected(NEW_CARD)}>{t('cards.add')}</Button>
             </div>
-          </CardContent>
-        </Card>
-
-        {/* Cards Grid */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredCards.length === 0 ? (
-            <Card className="col-span-full">
-              <CardContent className="p-8 text-center">
-                <p className="text-secondary">
-                  {cards.length === 0
-                    ? (i18n.language === 'kz' ? 'Карточкалар табылмады. Бірінші карточканы жасаңыз!' : 'Карточки не найдены. Создайте первую карточку!')
-                    : (i18n.language === 'kz' ? 'Сүзгіге сәйкес карточкалар жоқ' : 'Нет карточек, соответствующих фильтру')}
-                </p>
-              </CardContent>
-            </Card>
-          ) : (
-            filteredCards.map((card) => {
-              const ruTranslation = getTranslation(card, 'ru');
-              const kzTranslation = getTranslation(card, 'kz');
-              const displayTranslation = i18n.language === 'kz' ? (kzTranslation || ruTranslation) : (ruTranslation || kzTranslation);
-              
-              return (
-                <Card
-                  key={card.id}
-                  className="cursor-pointer hover:shadow-lg transition-shadow"
-                  onClick={() => setSelectedCard(card)}
+            {error && <Alert>{errorText(error)}</Alert>}
+            <Input
+              label={t('cards.search')}
+              hideLabel
+              type="search"
+              placeholder={t('cards.search')}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <div role="group" aria-label={t('cards.category')} className="flex flex-wrap gap-2">
+              {['ALL', ...CATEGORIES].map((item, index) => (
+                <Button
+                  key={item}
+                  variant={category === item ? 'primary' : 'secondary'}
+                  aria-pressed={category === item}
+                  onClick={() => setCategory(item)}
                 >
-                  <CardHeader>
-                    <div className="flex items-start justify-between">
-                      <Badge variant={getCategoryColor(card.category) as 'info' | 'success' | 'warning' | 'default'}>
-                        {getCategoryLabel(card.category)}
-                      </Badge>
-                      <div className="flex gap-1">
-                        {ruTranslation && <Badge size="sm" variant="default">RU</Badge>}
-                        {kzTranslation && <Badge size="sm" variant="default">KZ</Badge>}
-                      </div>
-                    </div>
-                    <CardTitle className="text-lg mt-2 line-clamp-2">
-                      {displayTranslation?.title || card.key}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-sm text-secondary line-clamp-3">
-                      {displayTranslation?.body || (i18n.language === 'kz' ? 'Сипаттама жоқ' : 'Нет описания')}
-                    </p>
-                    <div className="flex gap-2 mt-4">
-                      <Badge size="sm" variant="info" title={i18n.language === 'kz' ? 'Адалдық' : 'Честность'}>
-                        {i18n.language === 'kz' ? 'А' : 'Ч'}: {card.impactHonesty}
-                      </Badge>
-                      <Badge size="sm" variant="success" title={i18n.language === 'kz' ? 'Әділдік' : 'Справедливость'}>
-                        {i18n.language === 'kz' ? 'Ә' : 'С'}: {card.impactFairness}
-                      </Badge>
-                      <Badge size="sm" variant="warning" title={i18n.language === 'kz' ? 'Жауапкершілік' : 'Ответственность'}>
-                        {i18n.language === 'kz' ? 'Ж' : 'О'}: {card.impactResponsibility}
-                      </Badge>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })
-          )}
-        </div>
-
-        {/* Card Editor Modal */}
-        {selectedCard && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-            <Card className="w-full max-w-3xl max-h-[90vh] overflow-y-auto">
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle>
-                    {selectedCard.id 
-                      ? (i18n.language === 'kz' ? 'Карточканы өңдеу' : 'Редактировать карточку')
-                      : (i18n.language === 'kz' ? 'Жаңа карточка' : 'Новая карточка')}
-                  </CardTitle>
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant={editLocale === 'ru' ? 'primary' : 'outline'}
-                      onClick={() => setEditLocale('ru')}
-                    >
-                      🇷🇺 RU
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant={editLocale === 'kz' ? 'primary' : 'outline'}
-                      onClick={() => setEditLocale('kz')}
-                    >
-                      🇰🇿 KZ
-                    </Button>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <form className="space-y-4" onSubmit={(e) => e.preventDefault()}>
-                  <Input
-                    label={i18n.language === 'kz' ? 'Карточка кілті' : 'Ключ карточки'}
-                    value={selectedCard.key}
-                    onChange={(e) =>
-                      setSelectedCard({ ...selectedCard, key: e.target.value })
-                    }
-                    placeholder="unique_card_key"
-                  />
-
-                  <div>
-                    <label className="block text-sm font-medium mb-2">
-                      {i18n.language === 'kz' ? 'Санат' : 'Категория'}
-                    </label>
-                    <div className="flex gap-2 flex-wrap">
-                      {['HONESTY', 'FAIRNESS', 'RESPONSIBILITY'].map((cat) => (
-                        <Button
-                          key={cat}
-                          type="button"
-                          variant={selectedCard.category === cat ? 'primary' : 'outline'}
-                          size="sm"
-                          onClick={() =>
-                            setSelectedCard({ ...selectedCard, category: cat })
-                          }
-                        >
-                          {getCategoryLabel(cat)}
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <Input
-                      label={i18n.language === 'kz' ? 'Күрделілік (1-5)' : 'Сложность (1-5)'}
-                      type="number"
-                      min={1}
-                      max={5}
-                      value={selectedCard.difficulty}
-                      onChange={(e) =>
-                        setSelectedCard({
-                          ...selectedCard,
-                          difficulty: parseInt(e.target.value) || 1,
-                        })
-                      }
-                    />
-                    <Input
-                      label={i18n.language === 'kz' ? 'Адалдық' : 'Честность'}
-                      type="number"
-                      value={selectedCard.impactHonesty}
-                      onChange={(e) =>
-                        setSelectedCard({
-                          ...selectedCard,
-                          impactHonesty: parseInt(e.target.value) || 0,
-                        })
-                      }
-                    />
-                    <Input
-                      label={i18n.language === 'kz' ? 'Әділдік' : 'Справедливость'}
-                      type="number"
-                      value={selectedCard.impactFairness}
-                      onChange={(e) =>
-                        setSelectedCard({
-                          ...selectedCard,
-                          impactFairness: parseInt(e.target.value) || 0,
-                        })
-                      }
-                    />
-                    <Input
-                      label={i18n.language === 'kz' ? 'Жауапкершілік' : 'Ответственность'}
-                      type="number"
-                      value={selectedCard.impactResponsibility}
-                      onChange={(e) =>
-                        setSelectedCard({
-                          ...selectedCard,
-                          impactResponsibility: parseInt(e.target.value) || 0,
-                        })
-                      }
-                    />
-                  </div>
-
-                  {/* Translation Editor */}
-                  <div className="border-t pt-4">
-                    <h4 className="font-medium mb-3 flex items-center gap-2">
-                      {editLocale === 'ru' ? '🇷🇺 Русский' : '🇰🇿 Қазақша'}
-                    </h4>
-                    <Input
-                      label={editLocale === 'ru' ? 'Название' : 'Атауы'}
-                      value={getTranslation(selectedCard, editLocale)?.title || ''}
-                      onChange={(e) => updateTranslation(editLocale, 'title', e.target.value)}
-                      placeholder={editLocale === 'ru' ? 'Название ситуации' : 'Жағдайдың атауы'}
-                    />
-                    <div className="mt-3">
-                      <label className="block text-sm font-medium mb-2">
-                        {editLocale === 'ru' ? 'Описание ситуации' : 'Жағдайдың сипаттамасы'}
-                      </label>
-                      <textarea
-                        className="w-full px-4 py-3 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary min-h-[120px]"
-                        value={getTranslation(selectedCard, editLocale)?.body || ''}
-                        onChange={(e) => updateTranslation(editLocale, 'body', e.target.value)}
-                        placeholder={editLocale === 'ru' 
-                          ? 'Опишите ситуацию, в которой игрок должен принять решение...'
-                          : 'Ойыншы шешім қабылдауы керек жағдайды сипаттаңыз...'}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Preview other locale */}
-                  <div className="border-t pt-4 opacity-60">
-                    <h4 className="font-medium mb-2 text-sm">
-                      {editLocale === 'ru' ? '🇰🇿 KZ Preview' : '🇷🇺 RU Preview'}
-                    </h4>
-                    <p className="text-sm">
-                      <strong>{getTranslation(selectedCard, editLocale === 'ru' ? 'kz' : 'ru')?.title || '(empty)'}</strong>
-                    </p>
-                    <p className="text-xs text-secondary mt-1 line-clamp-2">
-                      {getTranslation(selectedCard, editLocale === 'ru' ? 'kz' : 'ru')?.body || '(empty)'}
-                    </p>
-                  </div>
-
-                  <div className="flex gap-3 pt-4 border-t">
-                    <Button
+                  {index ? t(`virtues.${VIRTUES[index - 1]}`) : t('cards.all')}
+                </Button>
+              ))}
+            </div>
+            {!cards ? (
+              !error && <Loading text={t('common.loading')} />
+            ) : shown.length === 0 ? (
+              <p className="text-secondary">{t('cards.empty')}</p>
+            ) : (
+              <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                {shown.map((card) => (
+                  <li key={card.id}>
+                    <button
                       type="button"
-                      variant="outline"
-                      onClick={() => setSelectedCard(null)}
+                      onClick={() => setSelected(card)}
+                      className="card card-hover block h-full w-full p-4 text-left"
                     >
-                      {i18n.language === 'kz' ? 'Болдырмау' : 'Отмена'}
-                    </Button>
-                    <Button type="button" onClick={handleSaveCard}>
-                      {i18n.language === 'kz' ? 'Сақтау' : 'Сохранить'}
-                    </Button>
-                    {selectedCard.id && (
-                      <Button type="button" variant="danger" onClick={handleDeleteCard}>
-                        {i18n.language === 'kz' ? 'Жою' : 'Удалить'}
-                      </Button>
-                    )}
-                  </div>
-                </form>
-              </CardContent>
-            </Card>
-          </div>
+                      <span className="flex flex-wrap justify-between gap-2">
+                        <Badge tone="info">
+                          {t(`virtues.${VIRTUES[CATEGORIES.indexOf(card.category)] ?? 'honesty'}`)}
+                        </Badge>
+                        <span className="text-xs uppercase text-secondary">
+                          {card.translations.map((item) => item.locale).join(' · ')}
+                        </span>
+                      </span>
+                      <span className="mt-2 block font-semibold">
+                        {textOf(card)?.title || card.key}
+                      </span>
+                      <span className="truncate-3 text-sm text-secondary">
+                        {textOf(card)?.body || t('cards.noBody')}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {cards && (
+              <p className="text-center text-sm text-secondary">
+                {t('cards.total', { total: cards.length, shown: shown.length })}
+              </p>
+            )}
+            {selected && (
+              <CardEditor
+                card={selected}
+                onClose={() => setSelected(null)}
+                onChanged={() => {
+                  setSelected(null);
+                  void load();
+                }}
+              />
+            )}
+          </>
         )}
-
-        {/* Stats Footer */}
-        <div className="mt-8 text-center text-secondary">
-          <p>
-            {i18n.language === 'kz' ? 'Барлық карточкалар' : 'Всего карточек'}: <strong>{cards.length}</strong> | 
-            {i18n.language === 'kz' ? ' Көрсетілген' : ' Показано'}: <strong>{filteredCards.length}</strong>
-          </p>
-        </div>
       </div>
-    </ResponsiveLayout>
+    </AppLayout>
   );
 }
 
-export const getStaticProps: GetStaticProps = async ({ locale }) => {
-  return {
-    props: {
-      ...(await serverSideTranslations(locale ?? 'ru', ['common'])),
-    },
-  };
-};
+export const getStaticProps = translationProps;

@@ -1,19 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'next-i18next';
-import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
-import { GetStaticProps } from 'next';
 import { useRouter } from 'next/router';
-import Head from 'next/head';
-import { ResponsiveLayout } from '../../components/layout';
-import { Card, Button, Input, Avatar, Badge, Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui';
+import { AppLayout } from '../../components/layout/AppLayout';
+import { Alert, Avatar, Badge, Button, Card, Loading } from '../../components/ui';
+import { api } from '../../lib/api';
+import { useFormat } from '../../lib/format';
+import { ACCESS_TOKEN_KEY } from '../../lib/identity';
+import { translationProps } from '../../lib/pageProps';
+import { syncSocketAuthToken } from '../../lib/socket';
+import { useErrorText } from '../../lib/useErrorText';
 
 interface UserProfile {
-  id: string;
   email: string;
   displayName: string;
-  nickname?: string;
-  avatarUrl?: string;
-  bio?: string;
   level: number;
   experiencePoints: number;
   gamesPlayed: number;
@@ -24,289 +23,117 @@ interface UserProfile {
   responsibilityPoints: number;
   reputation: number;
 }
-import { syncSocketAuthToken } from '../../lib/socket';
 
 export default function ProfilePage() {
   const { t } = useTranslation('common');
+  const errorText = useErrorText();
+  const { number } = useFormat();
   const router = useRouter();
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('stats');
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    // Fetch user profile
-    const fetchProfile = async () => {
-      try {
-        const token = localStorage.getItem('accessToken');
-        if (!token) {
-          router.push('/auth/login');
-          return;
-        }
-
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4200'}/api/profile`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
-
-        if (response.ok) {
-          const data = await response.json();
-          setProfile(data.profile || data);
-        } else {
-          // Token invalid, redirect to login
-          localStorage.removeItem('accessToken');
-          localStorage.removeItem('refreshToken');
-          router.push('/auth/login');
-        }
-      } catch (error) {
-        console.error('Failed to fetch profile:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchProfile();
+    const token = localStorage.getItem(ACCESS_TOKEN_KEY);
+    if (!token) {
+      void router.replace('/auth/login');
+      return;
+    }
+    void api<{ profile: UserProfile }>('/profile', { token }).then((result) => {
+      if (result.ok) setProfile(result.data.profile);
+      else if (result.status === 401 || result.status === 404) {
+        syncSocketAuthToken(null);
+        void router.replace('/auth/login');
+      } else setError(result.error);
+    });
+    // Runs once; the router object changes on every navigation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleLogout = () => {
-    localStorage.removeItem('refreshToken');
+  const signOut = () => {
     syncSocketAuthToken(null);
-    router.push('/');
+    void router.push('/');
   };
 
-  if (loading) {
-    return (
-      <ResponsiveLayout>
-        <div className="flex items-center justify-center min-h-screen">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
-            <p className="text-gray-600 dark:text-gray-400">
-              {t('profile.loading')}
-            </p>
-          </div>
-        </div>
-      </ResponsiveLayout>
-    );
-  }
-
-  if (!profile) {
-    return (
-      <ResponsiveLayout>
-        <div className="flex items-center justify-center min-h-screen">
-          <Card className="p-8 text-center">
-            <p className="text-gray-600 dark:text-gray-400 mb-4">
-              {t('profile.notFound')}
-            </p>
-            <Button onClick={() => router.push('/auth/login')}>{t('auth.login')}</Button>
-          </Card>
-        </div>
-      </ResponsiveLayout>
-    );
-  }
-
-  const winRate =
-    profile.gamesPlayed > 0
-      ? Math.round((profile.gamesWon / profile.gamesPlayed) * 100)
-      : 0;
-
-  const totalVirtuePoints = profile.honestyPoints + profile.fairnessPoints + profile.responsibilityPoints;
-  const maxVirtueForBar = Math.max(profile.honestyPoints, profile.fairnessPoints, profile.responsibilityPoints, 100);
-
-  const pageTitle = `${t('nav.profile')} - FairPathAdam`;
+  const stats = profile
+    ? [
+        ['profile.games', number(profile.gamesPlayed)],
+        ['profile.wins', number(profile.gamesWon)],
+        [
+          'profile.winRate',
+          new Intl.NumberFormat(router.locale, { style: 'percent' }).format(
+            profile.gamesPlayed ? profile.gamesWon / profile.gamesPlayed : 0,
+          ),
+        ],
+        ['profile.rounds', number(profile.roundsPlayed)],
+        ['profile.experience', number(profile.experiencePoints)],
+        ['profile.reputation', number(profile.reputation)],
+      ]
+    : [];
+  const virtues = profile
+    ? ([
+        ['honesty', profile.honestyPoints],
+        ['justice', profile.fairnessPoints],
+        ['responsibility', profile.responsibilityPoints],
+      ] as const)
+    : [];
+  const highest = Math.max(1, ...virtues.map(([, value]) => value));
 
   return (
-    <ResponsiveLayout>
-      <Head>
-        <title>{pageTitle}</title>
-      </Head>
-      <div className="container mx-auto px-4 py-8 max-w-4xl">
-        {/* Profile Header */}
-        <Card className="p-6 mb-6">
-          <div className="flex flex-col md:flex-row items-center gap-6">
-            <Avatar name={profile.displayName || profile.email} size="xl" />
-            <div className="flex-1 text-center md:text-left">
-              <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
-                {profile.displayName || profile.nickname || 'Player'}
-              </h1>
-              <p className="text-gray-600 dark:text-gray-400">{profile.email}</p>
-              <div className="flex flex-wrap gap-2 mt-3 justify-center md:justify-start">
-                <Badge variant="primary">
-                  Уровень {profile.level}
-                </Badge>
-                <Badge variant="info">
-                  {profile.gamesPlayed} {t('profile.gamesPlayed')}
-                </Badge>
-                <Badge variant="success">
-                  {winRate}% {t('profile.winRate')}
-                </Badge>
+    <AppLayout title={t('profile.title')}>
+      <div className="mx-auto max-w-3xl space-y-4 px-3 py-6 sm:px-6">
+        {error && <Alert>{errorText(error)}</Alert>}
+        {!profile ? (
+          !error && <Loading text={t('common.loading')} />
+        ) : (
+          <>
+            <Card className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
+              <Avatar name={profile.displayName || profile.email} size="xl" />
+              <div className="min-w-0 flex-1">
+                <h1 className="break-words text-2xl font-bold">{profile.displayName}</h1>
+                <p className="break-all text-secondary">{profile.email}</p>
+                <Badge tone="info">{t('profile.level', { level: profile.level })}</Badge>
               </div>
-            </div>
-            <Button onClick={handleLogout} variant="outline">
-              {t('profile.logout')}
-            </Button>
-          </div>
-        </Card>
-
-        {/* Tabs */}
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6">
-          <TabsList className="w-full md:w-auto">
-            <TabsTrigger value="stats">{t('profile.stats')}</TabsTrigger>
-            <TabsTrigger value="virtues">{t('profile.virtues')}</TabsTrigger>
-            <TabsTrigger value="settings">{t('profile.settings')}</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="stats">
-            <Card className="p-6">
-              <h2 className="text-2xl font-bold mb-6 text-gray-900 dark:text-white">
-                {t('profile.gameStatistics')}
-              </h2>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div className="text-center p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                  <div className="text-3xl font-bold text-blue-600 dark:text-blue-400 mb-1">
-                    {profile.gamesPlayed}
-                  </div>
-                  <div className="text-xs text-gray-600 dark:text-gray-400">
-                    {t('profile.totalGames')}
-                  </div>
-                </div>
-                <div className="text-center p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
-                  <div className="text-3xl font-bold text-green-600 dark:text-green-400 mb-1">
-                    {profile.gamesWon}
-                  </div>
-                  <div className="text-xs text-gray-600 dark:text-gray-400">
-                    {t('profile.victories')}
-                  </div>
-                </div>
-                <div className="text-center p-4 bg-purple-50 dark:bg-purple-900/20 rounded-lg">
-                  <div className="text-3xl font-bold text-purple-600 dark:text-purple-400 mb-1">
-                    {profile.roundsPlayed}
-                  </div>
-                  <div className="text-xs text-gray-600 dark:text-gray-400">
-                    Раундов
-                  </div>
-                </div>
-                <div className="text-center p-4 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg">
-                  <div className="text-3xl font-bold text-yellow-600 dark:text-yellow-400 mb-1">
-                    {profile.experiencePoints}
-                  </div>
-                  <div className="text-xs text-gray-600 dark:text-gray-400">
-                    Опыт
-                  </div>
-                </div>
-              </div>
+              <Button variant="secondary" onClick={signOut}>
+                {t('profile.logout')}
+              </Button>
             </Card>
-          </TabsContent>
 
-          <TabsContent value="virtues">
-            <Card className="p-6">
-              <h2 className="text-2xl font-bold mb-6 text-gray-900 dark:text-white">
-                {t('profile.virtueScores')}
-              </h2>
-              <div className="mb-4 text-center">
-                <span className="text-4xl font-bold text-primary">{totalVirtuePoints}</span>
-                <span className="text-gray-500 ml-2">очков добродетелей</span>
-              </div>
-              <div className="space-y-6">
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-semibold text-gray-700 dark:text-gray-300">
-                      {t('virtues.honesty')}
-                    </span>
-                    <Badge variant="info">{profile.honestyPoints}</Badge>
+            <Card>
+              <h2 className="mb-3 text-xl font-semibold">{t('profile.statsTitle')}</h2>
+              <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {stats.map(([key, value]) => (
+                  <div key={key} className="flex flex-col-reverse rounded-lg bg-muted p-3 text-center">
+                    <dt className="text-sm text-secondary">{t(key)}</dt>
+                    <dd className="text-2xl font-bold">{value}</dd>
                   </div>
-                  <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-3">
-                    <div
-                      className="bg-blue-600 h-3 rounded-full transition-all"
-                      style={{
-                        width: `${(profile.honestyPoints / maxVirtueForBar) * 100}%`,
-                      }}
-                    ></div>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-semibold text-gray-700 dark:text-gray-300">
-                      Справедливость
-                    </span>
-                    <Badge variant="success">{profile.fairnessPoints}</Badge>
-                  </div>
-                  <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-3">
-                    <div
-                      className="bg-green-600 h-3 rounded-full transition-all"
-                      style={{
-                        width: `${(profile.fairnessPoints / maxVirtueForBar) * 100}%`,
-                      }}
-                    ></div>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-semibold text-gray-700 dark:text-gray-300">
-                      Ответственность
-                    </span>
-                    <Badge variant="warning">{profile.responsibilityPoints}</Badge>
-                  </div>
-                  <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-3">
-                    <div
-                      className="bg-yellow-600 h-3 rounded-full transition-all"
-                      style={{
-                        width: `${(profile.responsibilityPoints / maxVirtueForBar) * 100}%`,
-                      }}
-                    ></div>
-                  </div>
-                </div>
-
-                <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-gray-700 dark:text-gray-300">
-                      Репутация
-                    </span>
-                    <Badge variant="primary" size="lg">{profile.reputation}</Badge>
-                  </div>
-                </div>
-              </div>
+                ))}
+              </dl>
             </Card>
-          </TabsContent>
 
-          <TabsContent value="settings">
-            <Card className="p-6">
-              <h2 className="text-2xl font-bold mb-6 text-gray-900 dark:text-white">
-                {t('profile.accountSettings')}
-              </h2>
-              <div className="space-y-4">
-                <Input
-                  label={t('profile.username')}
-                  value={profile.displayName || ''}
-                  disabled
-                />
-                <Input
-                  label={t('profile.email')}
-                  value={profile.email}
-                  disabled
-                />
-                <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
-                  <Button variant="danger" onClick={handleLogout}>
-                    {t('profile.logout')}
-                  </Button>
-                </div>
-              </div>
+            <Card>
+              <h2 className="mb-3 text-xl font-semibold">{t('profile.virtuesTitle')}</h2>
+              <dl className="space-y-3">
+                {virtues.map(([virtue, value]) => (
+                  <div key={virtue}>
+                    <div className="flex justify-between gap-3">
+                      <dt className="font-medium">{t(`virtues.${virtue}`)}</dt>
+                      <dd className="font-semibold">{number(value)}</dd>
+                    </div>
+                    <div aria-hidden className="mt-1 h-2 rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-primary"
+                        style={{ width: `${(value / highest) * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </dl>
             </Card>
-          </TabsContent>
-        </Tabs>
+          </>
+        )}
       </div>
-    </ResponsiveLayout>
+    </AppLayout>
   );
 }
 
-export const getStaticProps: GetStaticProps = async ({ locale }) => {
-  return {
-    props: {
-      ...(await serverSideTranslations(locale || 'ru', ['common'])),
-    },
-  };
-};
+export const getStaticProps = translationProps;

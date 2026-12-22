@@ -2,62 +2,36 @@
 @tailwind components;
 @tailwind utilities;
 
-/* CSS Variables for theming */
+/* Theme colours as RGB channels, so that Tailwind opacity modifiers work. */
 :root {
-  /* Light theme colors */
-  --color-background: #ffffff;
-  --color-foreground: #0f172a;
-  --color-primary: #3b82f6;
-  --color-secondary: #64748b;
-  --color-accent: #ec4899;
-  --color-muted: #f1f5f9;
-  --color-border: #e2e8f0;
-  
-  /* Virtue colors */
-  --color-honesty: #3b82f6;
-  --color-fairness: #f59e0b;
-  --color-responsibility: #22c55e;
-  
-  /* Additional colors */
-  --color-card: #ffffff;
-  --color-card-foreground: #0f172a;
-  --color-popover: #ffffff;
-  --color-popover-foreground: #0f172a;
-  --color-muted-foreground: #64748b;
-  --color-accent-foreground: #ffffff;
-  --color-destructive: #ef4444;
-  --color-destructive-foreground: #ffffff;
-  --color-success: #22c55e;
-  --color-warning: #f59e0b;
+  --color-background: 255 255 255;
+  --color-foreground: 15 23 42;
+  --color-primary: 37 99 235;
+  --color-on-primary: 255 255 255;
+  --color-secondary: 71 85 105;
+  --color-muted: 241 245 249;
+  --color-border: 226 232 240;
+  --color-control: 124 138 160;
+  --color-card: 255 255 255;
+  --color-success: 21 128 61;
+  --color-warning: 180 83 9;
+  --color-destructive: 185 28 28;
 }
 
-/* Dark theme - via class (Tailwind darkMode: 'class') */
 .dark,
 [data-theme='dark'] {
-  --color-background: #0f172a;
-  --color-foreground: #f8fafc;
-  --color-primary: #60a5fa;
-  --color-secondary: #94a3b8;
-  --color-accent: #f472b6;
-  --color-muted: #1e293b;
-  --color-border: #334155;
-  
-  /* Virtue colors (slightly adjusted for dark) */
-  --color-honesty: #60a5fa;
-  --color-fairness: #fbbf24;
-  --color-responsibility: #4ade80;
-  
-  /* Additional colors */
-  --color-card: #1e293b;
-  --color-card-foreground: #f8fafc;
-  --color-popover: #1e293b;
-  --color-popover-foreground: #f8fafc;
-  --color-muted-foreground: #94a3b8;
-  --color-accent-foreground: #0f172a;
-  --color-destructive: #f87171;
-  --color-destructive-foreground: #0f172a;
-  --color-success: #4ade80;
-  --color-warning: #fbbf24;
+  --color-background: 15 23 42;
+  --color-foreground: 248 250 252;
+  --color-primary: 96 165 250;
+  --color-on-primary: 15 23 42;
+  --color-secondary: 163 177 198;
+  --color-muted: 38 50 72;
+  --color-border: 51 65 85;
+  --color-control: 100 116 139;
+  --color-card: 23 33 54;
+  --color-success: 74 222 128;
+  --color-warning: 251 191 36;
+  --color-destructive: 248 113 113;
 }
 
 /* Base styles */
@@ -159,7 +133,7 @@
 @layer components {
   /* Card base */
   .card {
-    @apply bg-background border border-border rounded-card shadow-card;
+    @apply bg-card border border-border rounded-card shadow-card;
   }
   
   .card-hover {
@@ -168,14 +142,14 @@
   
   /* Button base */
   .btn {
-    @apply inline-flex items-center justify-center rounded-button font-semibold transition-colors;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-button text-center font-semibold transition-colors;
     @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary;
     @apply disabled:opacity-50 disabled:pointer-events-none;
   }
   
   /* Input base */
   .input {
-    @apply w-full rounded-lg border border-border bg-background px-4 py-2;
+    @apply min-h-[44px] w-full rounded-lg border border-control bg-background px-4 py-2;
     @apply focus:outline-none focus:ring-2 focus:ring-primary;
     @apply disabled:opacity-50 disabled:cursor-not-allowed;
   }

@@ -42,7 +42,8 @@ export function Lobby({
             return (
               <li key={player.id} className="flex items-center gap-3 rounded-lg bg-muted p-3">
                 <Avatar name={name} />
-                <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="mr-auto break-all font-medium">{name}</span>
                 {player.userId === room.hostId && <Badge tone="info">{t('rooms.host')}</Badge>}
                 {player.role === 'BOT' ? (
                   <Badge>{t('common.bot')}</Badge>
@@ -51,6 +52,7 @@ export function Lobby({
                     {t(player.status === 'ACTIVE' ? 'rooms.online' : 'rooms.offline')}
                   </Badge>
                 )}
+                </div>
               </li>
             );
           })}

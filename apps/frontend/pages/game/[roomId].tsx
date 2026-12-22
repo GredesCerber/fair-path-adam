@@ -272,7 +272,7 @@ export default function GameRoomPage() {
       <div className="mx-auto max-w-5xl space-y-4 px-3 py-4 sm:px-6">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="truncate text-2xl font-bold sm:text-3xl">{info.name}</h1>
+            <h1 className="break-words text-2xl font-bold sm:text-3xl">{info.name}</h1>
             <Badge tone={STATUS_TONES[info.status as keyof typeof STATUS_TONES] ?? 'success'}>
               {t(`rooms.status.${info.status.toLowerCase()}`)}
             </Badge>

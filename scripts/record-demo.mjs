@@ -1,13 +1,15 @@
 // Plays a real three-player game in three browser contexts and records it from
-// the host's screen: docs/demo/demo-ru.gif and docs/screenshots/*.png.
+// the host's screen: docs/demo/demo-<lang>.gif and docs/screenshots/*-<lang>.png.
 // It is also the end-to-end check of the game: any broken step fails the run.
 //
 // Needs ffmpeg on PATH and Playwright installed outside the repository:
 //   npm install --prefix ../demo-tools playwright
 //   npx --prefix ../demo-tools playwright install chromium
-//   node scripts/record-demo.mjs --playwright ../demo-tools
-// Options: --skip-build (the frontend was already built for BACKEND below),
-//          --keep (keep the temporary folder with logs and frames).
+//   node scripts/record-demo.mjs --playwright ../demo-tools --lang en
+// Options: --lang en|ru|kk, --skip-build (the frontend was already built for
+//          BACKEND below), --keep (keep the temporary folder with logs and frames),
+//          --audit <folder> (screenshot every screen at 360, 768 and 1280 px in
+//          both themes and fail on horizontal scroll; no GIF is written).
 //
 // Uses its own temporary database, so your local data is not touched.
 import { spawn, spawnSync } from 'node:child_process';
@@ -27,27 +29,73 @@ const WEB = `http://localhost:${WEB_PORT}`;
 const SIZE = { width: 1280, height: 800 };
 const SPEED = 1.5;
 
-// Fictional players and answers.
-const PLAYERS = ['Аружан', 'Данияр', 'Мадина'];
-const ANSWERS = [
-  [
-    'Честно расскажу об ошибке сразу и предложу, как её исправить.',
-    'Поговорю с командой и признаю свою часть вины.',
-    'Сначала проверю факты, а потом сообщу всем, кого это касается.',
-  ],
-  [
-    'Разделю задачу поровну и объясню, почему так справедливее.',
-    'Спрошу каждого, что он думает, и только потом решу.',
-    'Выполню обещание, даже если это займёт вечер.',
-  ],
-];
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const argValue = (name) => {
   const index = process.argv.indexOf(name);
   return index > -1 ? process.argv[index + 1] : undefined;
 };
+const LANG = argValue('--lang') ?? 'en';
+const AUDIT = argValue('--audit') && path.resolve(argValue('--audit'));
 
+// Fictional players and answers.
+const DEMO = {
+  en: {
+    room: 'Honesty lesson',
+    players: ['Aruzhan', 'Daniyar', 'Madina'],
+    answers: [
+      [
+        'I will say what happened at once and suggest how to fix it.',
+        'I will talk to the team and admit my share of the blame.',
+        'First I will check the facts, then tell everyone it concerns.',
+      ],
+      [
+        'I will split the task equally and explain why that is fairer.',
+        'I will ask everyone what they think and only then decide.',
+        'I will keep my promise, even if it takes the evening.',
+      ],
+    ],
+  },
+  ru: {
+    room: 'Урок честности',
+    players: ['Аружан', 'Данияр', 'Мадина'],
+    answers: [
+      [
+        'Честно расскажу об ошибке сразу и предложу, как её исправить.',
+        'Поговорю с командой и признаю свою часть вины.',
+        'Сначала проверю факты, а потом сообщу всем, кого это касается.',
+      ],
+      [
+        'Разделю задачу поровну и объясню, почему так справедливее.',
+        'Спрошу каждого, что он думает, и только потом решу.',
+        'Выполню обещание, даже если это займёт вечер.',
+      ],
+    ],
+  },
+  kk: {
+    room: 'Адалдық сабағы',
+    players: ['Аружан', 'Данияр', 'Мадина'],
+    answers: [
+      [
+        'Қателігімді бірден айтып, қалай түзетуге болатынын ұсынамын.',
+        'Командамен сөйлесіп, өз кінәмді мойындаймын.',
+        'Алдымен деректерді тексеріп, содан кейін бәріне хабарлаймын.',
+      ],
+      [
+        'Тапсырманы тең бөліп, неге бұлай әділ екенін түсіндіремін.',
+        'Әркімнің пікірін сұрап, содан кейін ғана шешемін.',
+        'Кешке дейін кетсе де, уәдемді орындаймын.',
+      ],
+    ],
+  },
+}[LANG];
+const DICTIONARY = JSON.parse(
+  fs.readFileSync(
+    path.join(REPO, `apps/frontend/public/locales/${LANG}/common.json`),
+    'utf8',
+  ),
+);
+const t = (key) => key.split('.').reduce((node, part) => node[part], DICTIONARY);
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function loadPlaywright() {
   const dir = argValue('--playwright') || process.env.PLAYWRIGHT_DIR;
   if (!dir) return import('playwright');
@@ -202,6 +250,96 @@ function toGif(dir, gif) {
   );
 }
 
+const WIDTHS = [360, 768, 1280];
+const problems = [];
+
+// Screenshots of one screen at every width and theme, without reloading it.
+async function audit(page, name) {
+  const before = page.viewportSize();
+  for (const theme of ['light', 'dark']) {
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate((value) => {
+        const root = document.documentElement;
+        root.classList.remove('light', 'dark');
+        root.classList.add(value);
+        root.dataset.theme = value;
+      }, theme);
+      await sleep(250);
+      const found = await page.evaluate(() => {
+        const list = [];
+        const wide = document.documentElement.scrollWidth - window.innerWidth;
+        if (wide > 0) list.push(`horizontal scroll by ${wide}px`);
+        for (const element of document.querySelectorAll(
+          'button, a.btn, nav a, input:not(.sr-only), select, textarea',
+        )) {
+          const box = element.getBoundingClientRect();
+          const small = box.height < 40 && element.type !== 'checkbox';
+          if (box.width && small) {
+            list.push(
+              `${Math.round(box.height)}px target: ${element.outerHTML.slice(0, 80)}`,
+            );
+          }
+        }
+        return list;
+      });
+      for (const item of found) {
+        problems.push(`${name} ${width} ${theme}: ${item}`);
+      }
+      await page.screenshot({
+        path: path.join(AUDIT, `${LANG}-${name}-${width}-${theme}.png`),
+        fullPage: true,
+      });
+    }
+  }
+  await page.setViewportSize(before);
+}
+
+// The screens outside a game.
+async function auditPages(browser, host) {
+  const prefix = LANG === 'en' ? '' : `/${LANG}`;
+  await audit(host, 'final');
+  for (const route of ['rooms', 'rules', 'profile', 'cards', 'nowhere']) {
+    await host.goto(`${WEB}${prefix}/${route}`, { waitUntil: 'networkidle' });
+    await audit(host, route);
+  }
+  const context = await browser.newContext({
+    viewport: SIZE,
+    locale: { en: 'en-US', ru: 'ru-RU', kk: 'kk-KZ' }[LANG],
+  });
+  const guest = await context.newPage();
+  for (const route of ['auth/login', 'auth/register']) {
+    await guest.goto(`${WEB}${prefix}/${route}`, { waitUntil: 'networkidle' });
+    await audit(guest, route.replace('/', '-'));
+  }
+  // A private room made by one visitor, opened by another: the password form.
+  await guest.goto(`${WEB}${prefix}/rooms/create`, { waitUntil: 'networkidle' });
+  await audit(guest, 'create');
+  await guest.getByLabel(t('rooms.form.name')).fill(DEMO.room);
+  await guest.getByLabel(t('rooms.form.private')).check();
+  await guest.getByLabel(t('rooms.form.password'), { exact: true }).fill('open-sesame');
+  await guest
+    .getByRole('button', { name: t('rooms.form.submit'), exact: true })
+    .click();
+  await guest.waitForURL(/\/game\//);
+  await host.goto(guest.url(), { waitUntil: 'networkidle' });
+  await host.getByRole('heading', { name: t('rooms.password.title') }).waitFor();
+  await audit(host, 'password');
+  await host.getByLabel(t('rooms.form.password'), { exact: true }).fill('wrong');
+  await host
+    .getByRole('button', { name: t('rooms.password.submit'), exact: true })
+    .click();
+  await host.getByText(t('errors.invalid_password')).waitFor();
+  await host.getByLabel(t('rooms.form.password'), { exact: true }).fill('open-sesame');
+  await host
+    .getByRole('button', { name: t('rooms.password.submit'), exact: true })
+    .click();
+  await host.getByText(t('rooms.invite')).waitFor();
+  await context.close();
+  console.log(`[demo] audit problems: ${problems.length}`);
+  console.log([...new Set(problems)].join('\n'));
+}
+
 async function register(name, index) {
   const response = await fetch(`${BACKEND}/api/auth/register`, {
     method: 'POST',
@@ -228,7 +366,7 @@ async function main() {
     JWT_SECRET: randomBytes(32).toString('base64url'),
     FRONTEND_URL: WEB,
     PORT: String(BACKEND_PORT),
-    ADMIN_EMAILS: '',
+    RATE_LIMIT_REGISTER_IP: '1000',
     NEXT_PUBLIC_BACKEND_URL: BACKEND,
     NEXT_TELEMETRY_DISABLED: '1',
   };
@@ -262,11 +400,11 @@ async function main() {
 
     browser = await chromium.launch();
     const pages = [];
-    for (const [index, name] of PLAYERS.entries()) {
+    for (const [index, name] of DEMO.players.entries()) {
       const token = await register(name, index);
       const context = await browser.newContext({
         viewport: SIZE,
-        locale: 'ru-RU',
+        locale: { en: 'en-US', ru: 'ru-RU', kk: 'kk-KZ' }[LANG],
       });
       await context.addInitScript(
         (value) => localStorage.setItem('accessToken', value),
@@ -282,12 +420,23 @@ async function main() {
     const [host, ...guests] = pages;
     const shots = path.join(REPO, 'docs/screenshots');
     fs.mkdirSync(shots, { recursive: true });
-    const shot = (name) =>
-      host.screenshot({ path: path.join(shots, `${name}.png`) });
+    const shot = async (name, page = host) => {
+      if (AUDIT) return audit(page, name);
+      return page.screenshot({
+        path: path.join(shots, `${name}-${LANG}.png`),
+      });
+    };
+    // The browser language picks the interface language.
+    const prefix = LANG === 'en' ? '' : `/${LANG}`;
 
     await host.goto(`${WEB}/`, { waitUntil: 'networkidle' });
+    if (new URL(host.url()).pathname.replace(/\/$/, '') !== prefix) {
+      throw new Error(`language not detected: ${host.url()}`);
+    }
     await shot('home');
-    await host.goto(`${WEB}/rooms/create`, { waitUntil: 'networkidle' });
+    await host.goto(`${WEB}${prefix}/rooms/create`, {
+      waitUntil: 'networkidle',
+    });
 
     let pointer = { x: SIZE.width / 2, y: SIZE.height / 2 };
     const click = async (locator, pause = 350) => {
@@ -316,70 +465,67 @@ async function main() {
     fs.mkdirSync(frames);
     const recording = await startRecording(host, frames);
     await sleep(600);
-    await type(host.getByPlaceholder('Введите название...'), 'Урок честности');
-    await host.getByRole('slider', { name: 'Количество раундов' }).fill('2');
+    await type(host.getByLabel(t('rooms.form.name')), DEMO.room);
+    await host.getByLabel(t('rooms.form.rounds')).fill('2');
     await sleep(500);
-    await click(host.getByRole('button', { name: 'Создать', exact: true }), 0);
+    await click(
+      host.getByRole('button', { name: t('rooms.form.submit'), exact: true }),
+      0,
+    );
     await recording.cut(async () => {
       await host.waitForURL(/\/game\//);
-      await host.getByRole('button', { name: 'Начать игру' }).waitFor();
+      await host.getByRole('button', { name: t('rooms.start') }).waitFor();
       for (const guest of guests) {
         await guest.goto(host.url(), { waitUntil: 'networkidle' });
       }
-      await host.getByText(PLAYERS[2]).first().waitFor();
+      await host.getByText(DEMO.players[2]).first().waitFor();
     });
     await sleep(1500);
     await shot('lobby');
-    await click(host.getByRole('button', { name: 'Начать игру' }), 0);
+    await click(host.getByRole('button', { name: t('rooms.start') }), 0);
+
+    const send = (page) =>
+      page.getByRole('button', { name: t('game.send'), exact: true });
+    const sendScores = (page) =>
+      page.getByRole('button', { name: t('game.sendRatings') });
+    // One radio group per virtue; the visible square is the radio's label.
+    const score = async (page, pick, press) => {
+      const groups = page.locator('fieldset');
+      await groups.first().waitFor();
+      for (let index = 0; index < 3; index += 1) {
+        const squares = groups.nth(index).locator('label');
+        await press(squares.nth(pick(index, (await squares.count()) - 1)));
+      }
+    };
 
     for (let round = 0; round < 2; round += 1) {
-      const box = (page) =>
-        page.getByPlaceholder('Напишите ваш ответ здесь...');
+      const box = (page) => page.getByLabel(t('game.yourAnswer'), { exact: true });
       await recording.cut(() => box(host).waitFor());
       await sleep(1600);
-      await type(box(host), ANSWERS[round][0]);
+      await type(box(host), DEMO.answers[round][0]);
       if (round === 0) await shot('answer');
-      await click(
-        host.getByRole('button', { name: 'Отправить ответ', exact: true }),
-        900,
-      );
+      await click(send(host), 900);
       for (const [index, guest] of guests.entries()) {
-        await box(guest).fill(ANSWERS[round][index + 1]);
-        await guest
-          .getByRole('button', { name: 'Отправить ответ', exact: true })
-          .click();
+        await box(guest).fill(DEMO.answers[round][index + 1]);
+        await send(guest).click();
       }
 
-      await recording.cut(() =>
-        host.getByRole('heading', { name: 'Оценка ответов' }).waitFor(),
-      );
+      await recording.cut(() => sendScores(host).waitFor());
       await sleep(1500);
-      const sliders = host.locator('input[type=range]');
-      for (let index = 0; index < 3; index += 1) {
-        const slider = sliders.nth(index);
-        await click(slider, 150);
-        await slider.fill(await slider.getAttribute('max'));
-        await sleep(350);
-      }
+      await score(host, (index, max) => max, (square) => click(square, 350));
       if (round === 0) await shot('review');
-      await click(
-        host.getByRole('button', { name: 'Отправить оценки' }),
-        900,
-      );
+      await click(sendScores(host), 900);
       for (const guest of guests) {
-        const inputs = guest.locator('input[type=range]');
-        await inputs.first().waitFor();
-        for (let index = 0; index < 3; index += 1) {
-          const max = await inputs.nth(index).getAttribute('max');
-          await inputs.nth(index).fill(index === 0 ? '1' : max);
-        }
-        await guest.getByRole('button', { name: 'Отправить оценки' }).click();
+        await score(
+          guest,
+          (index, max) => (index === 0 ? 1 : max),
+          (square) => square.click(),
+        );
+        await sendScores(guest).click();
       }
 
       if (round === 0) {
-        const nextRound = host.getByRole('button', {
-          name: 'Следующий раунд →',
-        });
+        const nextRound = host.getByRole('button', { name: t('game.nextRound') });
         await recording.cut(() => nextRound.waitFor());
         await sleep(2500);
         await shot('results');
@@ -388,7 +534,7 @@ async function main() {
     }
 
     await recording.cut(() =>
-      host.getByRole('heading', { name: 'Итоговая таблица' }).waitFor(),
+      host.getByRole('heading', { name: t('game.finalTitle') }).waitFor(),
     );
     await sleep(2500);
     await shot('final');
@@ -396,9 +542,8 @@ async function main() {
     await sleep(2500);
     await recording.stop();
 
-    await host.goto(`${WEB}/kz/rooms`, { waitUntil: 'networkidle' });
-    await shot('rooms-kz');
-    toGif(frames, path.join(REPO, 'docs/demo/demo-ru.gif'));
+    if (AUDIT) await auditPages(browser, host);
+    else toGif(frames, path.join(REPO, `docs/demo/demo-${LANG}.gif`));
   } finally {
     await browser?.close();
     web?.kill();

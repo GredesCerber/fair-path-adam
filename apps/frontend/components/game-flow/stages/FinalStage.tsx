@@ -45,9 +45,9 @@ export function FinalStage({
 
       <dl className="grid grid-cols-3 gap-2">
         {stats.map(([key, value]) => (
-          <Card key={key} className="text-center">
+          <Card key={key} className="flex flex-col-reverse justify-end !p-2 text-center sm:!p-4">
             <dd className="text-2xl font-bold">{value}</dd>
-            <dt className="text-sm text-secondary">{t(key)}</dt>
+            <dt className="break-words text-xs text-secondary sm:text-sm">{t(key)}</dt>
           </Card>
         ))}
       </dl>

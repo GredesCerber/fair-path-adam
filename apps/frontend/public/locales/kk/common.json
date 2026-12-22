@@ -74,7 +74,7 @@
     "host": "Жүргізуші",
     "players": "Ойыншылар",
     "join": "Бөлмеге кіру",
-    "leave": "Бөлмеден шығу",
+    "leave": "Шығу",
     "private": "Жабық",
     "status": {
       "lobby": "Ойыншы жиналуда",
@@ -113,8 +113,8 @@
       "text": "Құпия сөзді жүргізушіден сұраңыз",
       "submit": "Кіру"
     },
-    "seats_one": "{{max}} орыннан {{count}} ойыншы",
-    "seats_other": "{{max}} орыннан {{count}} ойыншы",
+    "seats_one": "{{count}} / {{max}} ойыншы",
+    "seats_other": "{{count}} / {{max}} ойыншы",
     "seconds_one": "{{count}} секунд",
     "seconds_other": "{{count}} секунд"
   },

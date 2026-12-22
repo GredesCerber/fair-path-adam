@@ -1,6 +1,5 @@
 import bcrypt from 'bcryptjs';
 import { prisma } from '../lib/prisma';
-import { withAdminFlag } from '../lib/admin';
 
 export type CreateUserInput = {
   email: string;
@@ -11,6 +10,7 @@ export type CreateUserInput = {
 export const userProfileSelect = {
   id: true,
   email: true,
+  isAdmin: true,
   displayName: true,
   nickname: true,
   avatarUrl: true,
@@ -57,7 +57,7 @@ export async function createUser(input: CreateUserInput) {
     select: userProfileSelect,
   });
 
-  return withAdminFlag(user)!;
+  return user;
 }
 
 export async function authenticateUser(email: string, password: string) {
@@ -75,5 +75,5 @@ export async function authenticateUser(email: string, password: string) {
     select: userProfileSelect,
   });
 
-  return withAdminFlag(updated)!;
+  return updated;
 }

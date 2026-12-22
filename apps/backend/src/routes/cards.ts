@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import type { Locale } from '@fairpath/shared';
 import { attachAuthUser, requireAuth } from '../middleware/auth';
 import { requireAdmin } from '../middleware/requireAdmin';
 import {
@@ -12,7 +13,7 @@ import {
 
 const router = Router();
 const allowedCategories = new Set(['HONESTY', 'FAIRNESS', 'RESPONSIBILITY']);
-const allowedLocales = new Set(['ru', 'kz']);
+const allowedLocales = new Set(['en', 'ru', 'kk']);
 
 // GET endpoints are public (with optional auth for future features)
 router.get('/', attachAuthUser, async (req, res, next) => {
@@ -129,7 +130,7 @@ router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
           ? (payload as Record<string, unknown>)
           : undefined,
       translations: translations as Array<{
-        locale: 'ru' | 'kz';
+        locale: Locale;
         title: string;
         body: string;
       }>,
@@ -198,7 +199,7 @@ router.put('/:cardId', requireAuth, requireAdmin, async (req, res, next) => {
         }
       }
       updateData.translations = translations as Array<{
-        locale: 'ru' | 'kz';
+        locale: Locale;
         title: string;
         body: string;
       }>;

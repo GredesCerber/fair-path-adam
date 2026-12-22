@@ -2,14 +2,25 @@ import type { Request, Response, NextFunction } from 'express';
 import { randomUUID } from 'crypto';
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth';
-import { loadAdminEmails } from '../middleware/requireAdmin';
+import { isAdminUser } from '../lib/admin';
+import {
+  LIMITS,
+  clearAttempts,
+  refundAttempt,
+  takeAttempt,
+} from '../lib/rateLimit';
 import { createUser, authenticateUser } from '../services/authService';
 import { GUEST_EMAIL_DOMAIN, signAccessToken } from '../lib/jwt';
 
 const router = Router();
 
+const address = (req: Request) => req.ip ?? 'unknown';
+const tooMany = (res: Response) =>
+  res.status(429).json({ error: 'too_many_attempts' });
+
 // A guest identity: the server picks the id and signs it, so it cannot be chosen.
-router.post('/guest', (_req: Request, res: Response) => {
+router.post('/guest', (req: Request, res: Response) => {
+  if (!takeAttempt(LIMITS.guestAddress, address(req))) return tooMany(res);
   const userId = randomUUID();
   const accessToken = signAccessToken({
     sub: userId,
@@ -30,7 +41,7 @@ router.post(
       if (typeof email !== 'string' || typeof password !== 'string') {
         return res
           .status(400)
-          .json({ error: 'email and password are required' });
+          .json({ error: 'email_and_password_required' });
       }
       if (!/^[^\s@]+@[^\s@]+$/.test(email.trim())) {
         return res.status(400).json({ error: 'invalid_email' });
@@ -40,6 +51,10 @@ router.post(
       }
       if (password.length < 8) {
         return res.status(400).json({ error: 'password_too_short' });
+      }
+
+      if (!takeAttempt(LIMITS.registerAddress, address(req))) {
+        return tooMany(res);
       }
 
       const user = await createUser({ email, password, displayName });
@@ -66,13 +81,24 @@ router.post(
       if (typeof email !== 'string' || typeof password !== 'string') {
         return res
           .status(400)
-          .json({ error: 'email and password are required' });
+          .json({ error: 'email_and_password_required' });
+      }
+
+      const account = `${address(req)} ${email.trim().toLowerCase()}`;
+      if (
+        !takeAttempt(LIMITS.loginAddress, address(req)) ||
+        !takeAttempt(LIMITS.login, account)
+      ) {
+        return tooMany(res);
       }
 
       const user = await authenticateUser(email, password);
       if (!user) {
         return res.status(401).json({ error: 'invalid_credentials' });
       }
+
+      refundAttempt(LIMITS.loginAddress, address(req));
+      clearAttempts(LIMITS.login, account);
 
       const token = signAccessToken({ sub: user.id, email: user.email });
 
@@ -89,16 +115,17 @@ router.post('/refresh', requireAuth, (req: Request, res: Response) => {
   return res.status(200).json({ accessToken: token });
 });
 
-// Check if current user is admin
-router.get('/me', requireAuth, (req: Request, res: Response) => {
-  const user = req.user!;
-  const adminEmails = loadAdminEmails();
-  const isAdmin = adminEmails.has(user.email.toLowerCase());
-  return res.status(200).json({ 
-    id: user.id, 
-    email: user.email, 
-    isAdmin 
-  });
+router.get('/me', requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const user = req.user!;
+    return res.status(200).json({
+      id: user.id,
+      email: user.email,
+      isAdmin: await isAdminUser(user.id),
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 export default router;

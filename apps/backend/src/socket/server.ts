@@ -25,6 +25,7 @@ import {
   deleteRoom,
   commitFinalScoreboard,
   markPlayerDisconnected,
+  transferHost,
 } from '../services/roomService';
 import {
   commitGameFlowFinalResults,
@@ -42,6 +43,12 @@ import { projectRound, projectState } from '../server/visibility';
 import { extractAccessTokenFromHeaders, verifyAccessToken } from '../lib/jwt';
 import type { AccessTokenClaims } from '../lib/jwt';
 import { frontendOrigin } from '../config/origin';
+import {
+  LIMITS,
+  clearAttempts,
+  refundAttempt,
+  takeAttempt,
+} from '../lib/rateLimit';
 
 type SocketData = {
   userId?: string;
@@ -126,6 +133,34 @@ export function registerSocketServer(server: http.Server) {
     });
   });
 
+  // A host who drops out would leave the others waiting: after a pause long
+  // enough for a page reload, the role passes to a player who is still here.
+  const hostChecks = new Map<string, NodeJS.Timeout>();
+  const connectedUsers = (roomId: string) =>
+    new Set(
+      [...(io.sockets.adapter.rooms.get(roomId) ?? [])].flatMap(
+        (id) => io.sockets.sockets.get(id)?.data.userId ?? [],
+      ),
+    );
+  const scheduleHostCheck = (roomId: string) => {
+    clearTimeout(hostChecks.get(roomId));
+    const timer = setTimeout(
+      () => {
+        hostChecks.delete(roomId);
+        void transferHost(roomId, connectedUsers(roomId))
+          .then(async (changed) => {
+            if (changed) await emitRoomState(io, roomId);
+          })
+          .catch((error) => {
+            console.warn('[socket] host transfer failed', error);
+          });
+      },
+      Number(process.env.HOST_GRACE_MS) || 15_000,
+    );
+    timer.unref();
+    hostChecks.set(roomId, timer);
+  };
+
   io.on('connection', (socket) => {
     hydrateSocketIdentity(socket);
 
@@ -143,7 +178,9 @@ export function registerSocketServer(server: http.Server) {
         if (otherTab) continue;
         void markPlayerDisconnected(roomId, userId)
           .then(async (changed) => {
-            if (changed) await emitRoomState(io, roomId);
+            if (!changed) return;
+            const { room } = await emitRoomState(io, roomId);
+            if (room.hostId === userId) scheduleHostCheck(roomId);
           })
           .catch((error) => {
             console.warn('[socket] disconnect handler failed', error);
@@ -191,6 +228,16 @@ export function registerSocketServer(server: http.Server) {
     socket.on('room:join', async (payload, ack) => {
       try {
         const userId = requireUserId(socket);
+        const target = String(payload.roomId ?? payload.code ?? '');
+        const address = socket.handshake.address;
+        const attempt = payload.password ? `${address} ${target}` : null;
+        if (
+          attempt &&
+          (!takeAttempt(LIMITS.roomPasswordAddress, address) ||
+            !takeAttempt(LIMITS.roomPassword, attempt))
+        ) {
+          throw new Error('too_many_attempts');
+        }
         const room = await joinRoom({
           roomId: payload.roomId,
           code: payload.code,
@@ -199,6 +246,10 @@ export function registerSocketServer(server: http.Server) {
           displayName: payload.displayName?.slice(0, 40),
           userId,
         });
+        if (attempt) {
+          refundAttempt(LIMITS.roomPasswordAddress, address);
+          clearAttempts(LIMITS.roomPassword, attempt);
+        }
         socket.join(room.id);
         const state = await emitRoomState(io, room.id);
         if (state.timeline) {
@@ -206,6 +257,10 @@ export function registerSocketServer(server: http.Server) {
         }
         await sendFlowState(socket, room.id);
         sendAck(ack, state);
+        const { hostId } = state.room;
+        if (hostId && !connectedUsers(room.id).has(hostId)) {
+          scheduleHostCheck(room.id);
+        }
       } catch (err) {
         handleSocketError(socket, ack, err, 'join_failed');
       }
@@ -570,25 +625,21 @@ function sendAckVoid<T>(ack: SocketAck<T> | undefined) {
   reply(ack, { ok: true, data: undefined as T });
 }
 
-function mapError(err: unknown, fallbackCode: string): SocketErrorPayload {
-  if (!err || typeof err !== 'object') {
-    return { code: fallbackCode, message: 'unknown_error' };
-  }
+// The client translates codes, so only a code leaves the server: the thrown
+// error's code or message when it is one of ours, otherwise the fallback.
+const CODE_PATTERN = /^[a-z][a-z0-9_]*$/;
 
-  const anyError = err as {
-    message?: string;
-    code?: string;
-    statusCode?: number;
-  };
-  const code = anyError.code ?? fallbackCode;
-  let message = anyError.message ?? fallbackCode;
-  if (anyError.statusCode === 404 && !anyError.message) {
-    message = 'not_found';
+function mapError(err: unknown, fallbackCode: string): SocketErrorPayload {
+  const anyError = (err ?? {}) as { message?: unknown; code?: unknown };
+  const code =
+    [anyError.code, anyError.message].find(
+      (value): value is string =>
+        typeof value === 'string' && CODE_PATTERN.test(value),
+    ) ?? fallbackCode;
+  if (code === fallbackCode) {
+    console.warn(`[socket] ${fallbackCode}`, err);
   }
-  return {
-    code,
-    message,
-  };
+  return { code, message: code };
 }
 
 function handleSocketError(

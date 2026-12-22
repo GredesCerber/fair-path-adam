@@ -1,32 +1,11 @@
-import { loadAdminEmails } from '../middleware/requireAdmin';
+import { prisma } from './prisma';
 
-export function isAdminEmail(email: string | null | undefined): boolean {
-  if (!email) {
-    return false;
-  }
-
-  const normalized = email.trim().toLowerCase();
-  if (!normalized) {
-    return false;
-  }
-
-  const adminEmails = loadAdminEmails();
-  if (adminEmails.size === 0) {
-    return false;
-  }
-
-  return adminEmails.has(normalized);
-}
-
-export function withAdminFlag<T extends { email: string }>(
-  profile: T | null,
-): (T & { isAdmin: boolean }) | null {
-  if (!profile) {
-    return null;
-  }
-
-  return {
-    ...profile,
-    isAdmin: isAdminEmail(profile.email),
-  };
+// The role lives in the database and is granted by whoever operates the server
+// (scripts/grant-admin.mjs). An e-mail address proves nothing: it is not verified.
+export async function isAdminUser(userId: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { isAdmin: true },
+  });
+  return Boolean(user?.isAdmin);
 }

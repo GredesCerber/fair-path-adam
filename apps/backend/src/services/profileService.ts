@@ -2,7 +2,6 @@ import { GUEST_EMAIL_DOMAIN } from '../lib/jwt';
 import bcrypt from 'bcryptjs';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import { prisma } from '../lib/prisma';
-import { withAdminFlag } from '../lib/admin';
 import { userProfileSelect } from './authService';
 
 type AgeCategoryValue = 'CHILD' | 'TEEN' | 'YOUNG_ADULT' | 'ADULT' | 'SENIOR';
@@ -31,7 +30,7 @@ export async function getUserProfile(userId: string) {
     select: userProfileSelect,
   });
 
-  return withAdminFlag(profile);
+  return profile;
 }
 
 export type UpdateProfilePayload = {
@@ -112,7 +111,7 @@ export async function updateUserProfile(
       data,
       select: userProfileSelect,
     });
-    return withAdminFlag(updated);
+    return updated;
   } catch (error: unknown) {
     if (
       error instanceof PrismaClientKnownRequestError &&
@@ -166,7 +165,7 @@ export async function updateUserEmail(
       data: { email: normalizedEmail },
       select: userProfileSelect,
     });
-    return withAdminFlag(updated);
+    return updated;
   } catch (error: unknown) {
     if (
       error instanceof PrismaClientKnownRequestError &&

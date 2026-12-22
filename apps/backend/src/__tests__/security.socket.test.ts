@@ -17,6 +17,9 @@ process.env.DATABASE_URL = `file:${path.join(tmp, 'test.db').replace(/\\/g, '/')
 process.env.JWT_SECRET = 'test-only-secret-0123456789';
 process.env.ADMIN_EMAILS = 'admin@example.test';
 process.env.SALT_ROUNDS = '4';
+// Many accounts are registered from one address here; the limit tests lower these.
+process.env.RATE_LIMIT_REGISTER_IP = '1000';
+process.env.HOST_GRACE_MS = '200';
 
 type Ack = { ok: boolean; data?: any; error?: { code: string } };
 type Player = { socket: Socket; userId: string; token: string; flow: any[] };
@@ -325,17 +328,159 @@ describe('access control', () => {
       category: 'HONESTY',
       translations: [{ locale: 'ru', title: 't', body: 'b' }],
     };
+    const admin = await player();
+    await prisma.user.update({
+      where: { id: admin.userId },
+      data: { isAdmin: true },
+    });
+    const other = await player();
+    expect((await api('POST', '/cards', card, other.token)).status).toBe(403);
+    expect((await api('POST', '/cards', card, admin.token)).status).toBe(201);
+    await prisma.card.delete({ where: { key: 'admin-made' } });
+  });
+
+  it('does not make an administrator of whoever registers a listed address', async () => {
+    // 'admin@example.test' is in ADMIN_EMAILS and was registered without any
+    // proof that the address belongs to the person.
     const login = await api('POST', '/auth/login', {
       email: 'admin@example.test',
       password: 'correct-horse-battery',
     });
-    const other = await player();
-    expect((await api('POST', '/cards', card, other.token)).status).toBe(403);
-    expect(
-      (await api('POST', '/cards', card, login.body.accessToken)).status,
-    ).toBe(201);
-    await prisma.card.delete({ where: { key: 'admin-made' } });
+    const me = await api('GET', '/auth/me', undefined, login.body.accessToken);
+    expect(me.body.isAdmin).toBe(false);
+    const res = await api(
+      'POST',
+      '/cards',
+      {
+        key: 'claimed-admin',
+        category: 'HONESTY',
+        translations: [{ locale: 'ru', title: 't', body: 'b' }],
+      },
+      login.body.accessToken,
+    );
+    expect(res.status).toBe(403);
   });
+});
+
+describe('attempt limits', () => {
+  const lower = async (name: string, value: string, run: () => Promise<void>) => {
+    const saved = process.env[name];
+    process.env[name] = value;
+    try {
+      await run();
+    } finally {
+      process.env[name] = saved;
+    }
+  };
+
+  it('stops password guessing on sign-in', async () => {
+    const res = await api('POST', '/auth/register', {
+      email: 'guessed@example.test',
+      password: 'correct-horse-battery',
+    });
+    expect(res.status).toBe(201);
+    await lower('RATE_LIMIT_LOGIN', '3', async () => {
+      const attempt = (password: string) =>
+        api('POST', '/auth/login', { email: 'guessed@example.test', password });
+      for (let i = 0; i < 3; i += 1) {
+        expect((await attempt(`wrong-${i}`)).status).toBe(401);
+      }
+      const blocked = await attempt('correct-horse-battery');
+      expect(blocked.status).toBe(429);
+      expect(blocked.body.error).toBe('too_many_attempts');
+    });
+  });
+
+  it('stops password guessing on a private room', async () => {
+    const { roomId } = await lobby(2, {
+      privacy: 'PRIVATE',
+      password: 'room-password',
+    });
+    const outsider = await player();
+    await lower('RATE_LIMIT_ROOM_PASSWORD', '3', async () => {
+      const attempt = (password: string) =>
+        emit(outsider.socket, 'room:join', { roomId, password });
+      for (let i = 0; i < 3; i += 1) {
+        expect((await attempt(`wrong-${i}`)).error?.code).toBe('invalid_password');
+      }
+      expect((await attempt('room-password')).error?.code).toBe(
+        'too_many_attempts',
+      );
+    });
+  });
+
+  it('answers with stable codes', async () => {
+    const { roomId } = await lobby(2, {
+      privacy: 'PRIVATE',
+      password: 'room-password',
+    });
+    const outsider = await player();
+    const ack = await emit(outsider.socket, 'room:join', { roomId });
+    expect(ack.error?.code).toBe('password_required');
+  });
+});
+
+describe('a host who loses the connection', () => {
+  const hostOf = async (roomId: string) =>
+    (await prisma.room.findUnique({ where: { id: roomId } })).hostId;
+
+  it('passes the role to a connected player, who can continue the game', async () => {
+    const { players, roomId, ids } = await lobby(3, { roundLimit: 2 });
+    const [host, second, third] = players;
+    await emit(host.socket, 'room:start', { roomId });
+    for (const [index, p] of players.entries()) {
+      await emit(p.socket, 'game:submitAnswer', {
+        roomId,
+        playerId: ids[index],
+        text: 'answer',
+      });
+    }
+    host.socket.disconnect();
+    await sleep(900);
+    expect(await hostOf(roomId)).toBe(second.userId);
+    expect((await emit(second.socket, 'game:endRound', { roomId })).ok).toBe(true);
+    expect((await emit(second.socket, 'game:nextRound', { roomId })).ok).toBe(true);
+    expect((await flowOf(third, roomId)).currentRound.roundNumber).toBe(2);
+
+    // Coming back does not take the role away again.
+    const back = await open({ token: host.token });
+    expect((await emit(back, 'room:join', { roomId })).ok).toBe(true);
+    await sleep(500);
+    expect(await hostOf(roomId)).toBe(second.userId);
+  }, 20_000);
+
+  it('keeps the role for a host who only reloads the page', async () => {
+    const { players, roomId } = await lobby(2);
+    players[0].socket.disconnect();
+    const back = await open({ token: players[0].token });
+    await emit(back, 'room:join', { roomId });
+    await sleep(600);
+    expect(await hostOf(roomId)).toBe(players[0].userId);
+  });
+});
+
+describe('what a player is sent', () => {
+  it('marks the bot answer in every language and hides it in the card', async () => {
+    const { players, roomId, ids } = await lobby(2, { botEnabled: true });
+    await emit(players[0].socket, 'room:start', { roomId });
+    for (const [index, p] of players.entries()) {
+      await emit(p.socket, 'game:submitAnswer', {
+        roomId,
+        playerId: ids[index],
+        text: 'answer',
+      });
+    }
+    await emit(players[0].socket, 'game:endRound', { roomId });
+    const flow = await flowOf(players[0], roomId);
+    const bot = flow.currentRound.answers.find(
+      (answer: any) => answer.translations,
+    );
+    expect(Object.keys(bot.translations).sort()).toEqual(['en', 'kk', 'ru']);
+    for (const { card } of flow.currentRound.assignments) {
+      expect(card.botAnswer).toBeUndefined();
+      expect(card.guidance).toBeUndefined();
+    }
+  }, 20_000);
 });
 
 describe('a round of the game', () => {

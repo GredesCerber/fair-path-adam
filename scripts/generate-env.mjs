@@ -18,9 +18,6 @@ const lines = [
   `JWT_SECRET="${randomBytes(32).toString('base64url')}"`,
   'JWT_EXPIRES_IN="7d"',
   '',
-  '# Comma-separated e-mails allowed to manage cards. Register the account first.',
-  'ADMIN_EMAILS=""',
-  '',
 ];
 
 try {

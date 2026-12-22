@@ -17,6 +17,7 @@
     "typecheck": "turbo run typecheck",
     "db:push": "prisma db push",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
+    "admin:grant": "node scripts/grant-admin.mjs",
     "setup": "node scripts/generate-env.mjs && prisma db push && prisma db seed",
     "demo:record": "node scripts/record-demo.mjs"
   },

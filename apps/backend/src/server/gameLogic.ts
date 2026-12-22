@@ -44,6 +44,12 @@ const DEFAULT_CONFIG: GameConfig = {
   locale: 'ru',
 };
 
+const BOT_FALLBACK_ANSWERS: Record<string, string> = {
+  en: 'I would look for an honest solution and talk it over with the others.',
+  ru: 'Я поищу честное решение и обсужу его с остальными.',
+  kk: 'Адал шешім іздеп, оны басқалармен талқылаймын.',
+};
+
 const ANSWER_FAST_FORWARD_MS = 5_000;
 const REVIEW_FAST_FORWARD_MS = 5_000;
 
@@ -105,6 +111,7 @@ type RoundAssignmentInternal = {
 
 type RoundAnswerInternal = {
   id: string;
+  translations?: Record<string, string>;
   roundNumber: number;
   playerId: string;
   cardId: string;
@@ -230,19 +237,8 @@ async function defaultCardProvider({
       continue;
     }
 
-    const payload =
-      card.payload && typeof card.payload === 'object' ? card.payload : {};
-    const rawGuidance =
-      typeof (payload as { guidance?: unknown }).guidance === 'string'
-        ? ((payload as { guidance: string }).guidance ?? '').trim()
-        : undefined;
-    const followUp = Array.isArray(
-      (payload as { followUpQuestions?: unknown }).followUpQuestions,
-    )
-      ? (payload as { followUpQuestions: unknown[] }).followUpQuestions
-          .map((item) => (typeof item === 'string' ? item.trim() : String(item)))
-          .filter((item) => item.length > 0)
-      : undefined;
+    const botAnswer = (card.payload as { botAnswer?: unknown } | null)
+      ?.botAnswer;
 
     const localizedTranslations = translations
       .map((item) => ({
@@ -265,9 +261,10 @@ async function defaultCardProvider({
       responsibility,
       category: card.category ?? undefined,
       locale: translation.locale,
-      guidance: rawGuidance ?? undefined,
-      followUpQuestions:
-        followUp && followUp.length > 0 ? followUp : undefined,
+      botAnswer:
+        botAnswer && typeof botAnswer === 'object'
+          ? (botAnswer as Record<string, string>)
+          : undefined,
       translations:
         localizedTranslations.length > 0 ? localizedTranslations : undefined,
     });
@@ -1735,65 +1732,13 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     return Boolean(this.getPlayer(session, playerId)?.isBot);
   }
 
-  private generateBotAnswerText(card: GameVirtueCard): string {
-    const locale = (card.locale ?? 'ru').toLowerCase();
-    const isKz = locale.startsWith('kz');
-    const cardWithExtras = card as GameVirtueCard & {
-      guidance?: string | null;
-      followUpQuestions?: string[];
-      category?: string | null;
+  private botAnswerFor(card: GameVirtueCard) {
+    const translations = { ...BOT_FALLBACK_ANSWERS, ...card.botAnswer };
+    const locale = card.locale ?? 'ru';
+    return {
+      text: translations[locale] ?? translations.ru,
+      translations,
     };
-    const category = (cardWithExtras.category as VirtueCategory) ?? 'HONESTY';
-
-    const categoryMapRu: Record<VirtueCategory, string> = {
-      HONESTY: 'Чтобы сохранить честность,',
-      FAIRNESS: 'Для справедливости,',
-      RESPONSIBILITY: 'Чтобы проявить ответственность,',
-    };
-    const categoryMapKz: Record<VirtueCategory, string> = {
-      HONESTY: 'Шындықты сақтау үшін',
-      FAIRNESS: 'Әділдік үшін',
-      RESPONSIBILITY: 'Жауапкершілікті көрсету үшін',
-    };
-    const prefix = (isKz ? categoryMapKz : categoryMapRu)[category] ?? '';
-
-    const guidance =
-      typeof cardWithExtras.guidance === 'string'
-        ? cardWithExtras.guidance.trim()
-        : '';
-    const baseText =
-      guidance.length > 0
-        ? guidance
-        : card.description?.trim() ?? card.title?.trim() ?? '';
-    const normalizedBase = baseText.replace(/\s+/g, ' ').trim();
-    const withPrefix = prefix
-      ? `${prefix} ${normalizedBase}`.trim()
-      : normalizedBase;
-
-    const followUps = Array.isArray(cardWithExtras.followUpQuestions)
-      ? cardWithExtras.followUpQuestions.filter(
-          (item: string) => item.trim().length > 0,
-        )
-      : [];
-
-    if (followUps.length === 0) {
-      if (withPrefix.length > 0) {
-        return withPrefix;
-      }
-      return isKz
-        ? 'Бұл жағдайды адал шешемін.'
-        : 'Предлагаю обсудить честное решение.';
-    }
-
-    const label = isKz ? 'Қосымша талқылаймыз:' : 'Дополнительно обсудим:';
-    const formatted = followUps
-      .slice(0, 2)
-      .map((item: string) => {
-        const normalized = item.trim();
-        return /[.!?]$/.test(normalized) ? normalized : `${normalized}.`;
-      })
-      .join(' ');
-    return `${withPrefix} ${label} ${formatted}`.trim();
   }
 
   private generateBotRatingValues(
@@ -1853,7 +1798,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         roundNumber: round.roundNumber,
         playerId: assignment.playerId,
         cardId: assignment.card.id,
-        text: this.generateBotAnswerText(assignment.card),
+        ...this.botAnswerFor(assignment.card),
         submittedAt: now,
       });
       session.updatedAt = now;
@@ -2063,6 +2008,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         playerId: item.playerId,
         cardId: item.cardId,
         text: item.text,
+        translations: item.translations,
         submittedAt: toIso(item.submittedAt),
       })),
       reviewAssignments: round.reviewAssignments.map((item) => ({

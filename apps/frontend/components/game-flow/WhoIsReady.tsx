@@ -20,7 +20,7 @@ export function WhoIsReady({
         {players.map((player) => {
           const Icon = player.done ? CheckCircleIcon : EllipsisHorizontalCircleIcon;
           return (
-            <li key={player.id} className="flex items-center gap-2 text-sm">
+            <li key={player.id} aria-atomic="true" className="flex items-center gap-2 text-sm">
               <Icon
                 aria-hidden
                 className={`h-5 w-5 shrink-0 ${player.done ? 'text-success' : 'text-secondary'}`}

@@ -28,11 +28,14 @@ export function AnswerStage({
         <p className="mt-2 text-lg leading-relaxed">{situation}</p>
       </Card>
 
-      {sent ? (
-        <p role="status" className="rounded-lg bg-success/10 p-4 font-medium text-success">
-          {t('game.sent')}
-        </p>
-      ) : (
+      {/* Always mounted, so that screen readers hear the text appear. */}
+      <p
+        role="status"
+        className={sent ? 'rounded-lg bg-success/10 p-4 font-medium text-success' : 'sr-only'}
+      >
+        {sent ? t('game.sent') : ''}
+      </p>
+      {sent ? null : (
         <form
           className="space-y-2"
           onSubmit={(event) => {

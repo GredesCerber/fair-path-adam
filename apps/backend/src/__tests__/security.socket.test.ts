@@ -44,7 +44,7 @@ beforeAll(async () => {
         key: `test-card-${i}`,
         category: 'HONESTY',
         tags: '',
-        payload: '{}',
+        payload: JSON.stringify({ botAnswer: { ru: `Bot ${i}` } }),
         impactHonesty: 3,
         impactFairness: 2,
         impactResponsibility: 2,
@@ -409,6 +409,40 @@ describe('attempt limits', () => {
     });
   });
 
+  it('counts a room code in any letter case as the same room', async () => {
+    const { roomId } = await lobby(2, {
+      privacy: 'PRIVATE',
+      password: 'room-password',
+    });
+    const { code } = await prisma.room.findUnique({ where: { id: roomId } });
+    const outsider = await player();
+    await lower('RATE_LIMIT_ROOM_PASSWORD', '2', async () => {
+      const attempt = (value: string) =>
+        emit(outsider.socket, 'room:join', { code: value, password: 'wrong' });
+      await attempt(code.toUpperCase());
+      await attempt(code.toUpperCase());
+      expect((await attempt(code.toLowerCase())).error?.code).toBe(
+        'too_many_attempts',
+      );
+    });
+  });
+
+  it('limits guessing the current password in the profile', async () => {
+    const owner = await player();
+    await lower('RATE_LIMIT_LOGIN', '2', async () => {
+      const attempt = () =>
+        api(
+          'PUT',
+          '/profile/password',
+          { currentPassword: 'wrong', newPassword: 'another-long-one' },
+          owner.token,
+        );
+      await attempt();
+      await attempt();
+      expect((await attempt()).status).toBe(429);
+    });
+  });
+
   it('answers with stable codes', async () => {
     const { roomId } = await lobby(2, {
       privacy: 'PRIVATE',
@@ -457,6 +491,39 @@ describe('a host who loses the connection', () => {
     await sleep(600);
     expect(await hostOf(roomId)).toBe(players[0].userId);
   });
+});
+
+describe('the bot answer stays on the server', () => {
+  it('is not part of the public card list', async () => {
+    await prisma.card.create({
+      data: {
+        key: 'with-bot-answer',
+        category: 'HONESTY',
+        tags: '',
+        payload: JSON.stringify({ botAnswer: { en: 'secret-bot-answer' } }),
+        translations: { create: [{ locale: 'ru', title: 't', body: 'b' }] },
+      },
+    });
+    for (const url of ['/cards', '/cards/by-key/with-bot-answer']) {
+      const res = await api('GET', url);
+      expect(res.status).toBe(200);
+      expect(JSON.stringify(res.body)).not.toContain('secret-bot-answer');
+    }
+    await prisma.card.delete({ where: { key: 'with-bot-answer' } });
+  });
+
+  it('is not sent with finished rounds either', async () => {
+    const { players, roomId } = await lobby(2, { roundLimit: 2 });
+    await emit(players[0].socket, 'room:start', { roomId });
+    await emit(players[0].socket, 'game:endRound', { roomId });
+    await emit(players[0].socket, 'game:endRound', { roomId });
+    await emit(players[0].socket, 'game:nextRound', { roomId });
+    const flow = await flowOf(players[0], roomId);
+    expect(flow.completedRounds).toHaveLength(1);
+    for (const { card } of flow.completedRounds[0].assignments) {
+      expect(card).not.toHaveProperty('botAnswer');
+    }
+  }, 20_000);
 });
 
 describe('what a player is sent', () => {

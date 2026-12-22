@@ -134,12 +134,21 @@ export function useRoomState(roomId?: string | null): UseRoomStateReturn {
       void joinRoom();
     };
 
+    const handleOffline = () => {
+      setLoading(false);
+      setError('network');
+    };
+
+    socket.on('connect_error', handleOffline);
+    socket.on('disconnect', handleOffline);
     socket.on('room:state', handleRoomState);
     socket.on('room:deleted', handleDeleted);
     socket.on('connect', rejoin);
     if (socket.connected) rejoin();
 
     return () => {
+      socket.off('connect_error', handleOffline);
+      socket.off('disconnect', handleOffline);
       socket.off('room:state', handleRoomState);
       socket.off('room:deleted', handleDeleted);
       socket.off('connect', rejoin);

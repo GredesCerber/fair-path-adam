@@ -27,7 +27,7 @@ export default function CardsEditorPage() {
   const { t } = useTranslation('common');
   const errorText = useErrorText();
   const { locale = 'en' } = useRouter();
-  const [access, setAccess] = useState<'checking' | 'admin' | 'none'>('checking');
+  const [access, setAccess] = useState<'checking' | 'admin' | 'none' | 'failed'>('checking');
   const [cards, setCards] = useState<GameCard[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<GameCard | null>(null);
@@ -46,9 +46,13 @@ export default function CardsEditorPage() {
       setAccess('none');
       return;
     }
-    void api<{ isAdmin: boolean }>('/auth/me', { token }).then((result) =>
-      setAccess(result.ok && result.data.isAdmin ? 'admin' : 'none'),
-    );
+    void api<{ isAdmin: boolean }>('/auth/me', { token }).then((result) => {
+      // A failure that says nothing about the role is shown as a failure.
+      if (!result.ok && result.status !== 401) {
+        setError(result.error);
+        setAccess('failed');
+      } else setAccess(result.ok && result.data.isAdmin ? 'admin' : 'none');
+    });
     void load();
   }, [load]);
 
@@ -68,6 +72,8 @@ export default function CardsEditorPage() {
       <div className="mx-auto max-w-5xl space-y-4 px-3 py-6 sm:px-6">
         {access === 'checking' ? (
           <Loading text={t('common.loading')} />
+        ) : access === 'failed' ? (
+          <Alert>{errorText(error ?? 'unknown')}</Alert>
         ) : access === 'none' ? (
           <Card className="mx-auto max-w-md space-y-3 text-center">
             <h1 className="text-xl font-bold">{t('cards.adminOnly')}</h1>
@@ -127,10 +133,10 @@ export default function CardsEditorPage() {
                           {card.translations.map((item) => item.locale).join(' · ')}
                         </span>
                       </span>
-                      <span className="mt-2 block font-semibold">
+                      <span lang={textOf(card)?.locale} className="mt-2 block font-semibold">
                         {textOf(card)?.title || card.key}
                       </span>
-                      <span className="truncate-3 text-sm text-secondary">
+                      <span lang={textOf(card)?.locale} className="truncate-3 text-sm text-secondary">
                         {textOf(card)?.body || t('cards.noBody')}
                       </span>
                     </button>
@@ -139,7 +145,7 @@ export default function CardsEditorPage() {
               </ul>
             )}
             {cards && (
-              <p className="text-center text-sm text-secondary">
+              <p role="status" className="text-center text-sm text-secondary">
                 {t('cards.total', { total: cards.length, shown: shown.length })}
               </p>
             )}

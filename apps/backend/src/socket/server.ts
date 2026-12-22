@@ -228,7 +228,10 @@ export function registerSocketServer(server: http.Server) {
     socket.on('room:join', async (payload, ack) => {
       try {
         const userId = requireUserId(socket);
-        const target = String(payload.roomId ?? payload.code ?? '');
+        // lookupRoom ignores the case of a code, so the counter must too.
+        const target = String(payload.roomId || payload.code || '')
+          .trim()
+          .toUpperCase();
         const address = socket.handshake.address;
         const attempt = payload.password ? `${address} ${target}` : null;
         if (

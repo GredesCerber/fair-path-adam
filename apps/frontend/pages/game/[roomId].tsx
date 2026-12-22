@@ -21,6 +21,22 @@ import { useRoomState } from '../../lib/useRoomState';
 
 const STATUS_TONES = { LOBBY: 'info', IN_PROGRESS: 'warning' } as const;
 
+// The server keeps running games in memory: after a restart there is no round to
+// wait for, so say it instead of spinning for ever.
+function Starting() {
+  const { t } = useTranslation('common');
+  const [lost, setLost] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLost(true), 8000);
+    return () => clearTimeout(timer);
+  }, []);
+  return lost ? (
+    <Alert>{t('game.lost')}</Alert>
+  ) : (
+    <Loading text={t('common.loading')} />
+  );
+}
+
 export default function GameRoomPage() {
   const { t } = useTranslation('common');
   const errorText = useErrorText();
@@ -43,6 +59,14 @@ export default function GameRoomPage() {
   const room = useRoomState(roomId);
   const game = useGameFlow(roomId);
   const { flow } = game;
+
+  // A message about one stage must not follow the player into the next.
+  const stage = `${flow?.currentRound?.roundNumber} ${flow?.currentRound?.phase}`;
+  const { clearError } = game;
+  useEffect(() => {
+    setActionError(null);
+    clearError();
+  }, [stage, clearError]);
 
   const report = async (action: Promise<{ ok: boolean; error?: string }>) => {
     const result = await action;
@@ -82,7 +106,7 @@ export default function GameRoomPage() {
   const players = info.players ?? [];
   const me = players.find((player) => player.userId === currentUserId);
   const inLobby = info.status !== 'IN_PROGRESS' && info.status !== 'FINISHED';
-  const error = actionError ?? game.error;
+  const error = actionError ?? game.error ?? room.error;
 
   const nameOf = (playerId: string) =>
     flow?.scoreboard.find((entry) => entry.playerId === playerId)?.displayName ??
@@ -134,7 +158,9 @@ export default function GameRoomPage() {
     }
 
     const round = flow?.currentRound;
-    if (!flow || !round) return <Loading text={t('common.loading')} />;
+    if (!flow || !round) {
+      return <Starting />;
+    }
     const header = { round: round.roundNumber, totalRounds: flow.config.totalRounds };
 
     if (round.phase === 'answer') {

@@ -116,7 +116,8 @@
     "seats_one": "{{count}} / {{max}} ойыншы",
     "seats_other": "{{count}} / {{max}} ойыншы",
     "seconds_one": "{{count}} секунд",
-    "seconds_other": "{{count}} секунд"
+    "seconds_other": "{{count}} секунд",
+    "found": "Табылған бөлме: {{total}}"
   },
   "game": {
     "steps": {
@@ -171,7 +172,8 @@
     "points_one": "{{formatted}} ұпай",
     "points_other": "{{formatted}} ұпай",
     "characters_one": "{{max}} таңбадан {{count}}",
-    "characters_other": "{{max}} таңбадан {{count}}"
+    "characters_other": "{{max}} таңбадан {{count}}",
+    "lost": "Раунд жүріп жатқан жоқ: сервер қайта іске қосылған болуы мүмкін. Шығып, жаңа бөлме ашыңыз."
   },
   "auth": {
     "email": "Электрондық пошта",

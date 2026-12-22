@@ -116,7 +116,8 @@
     "seats_one": "{{count}} of {{max}} player",
     "seats_other": "{{count}} of {{max}} players",
     "seconds_one": "{{count}} second",
-    "seconds_other": "{{count}} seconds"
+    "seconds_other": "{{count}} seconds",
+    "found": "Rooms found: {{total}}"
   },
   "game": {
     "steps": {
@@ -171,7 +172,8 @@
     "points_one": "{{formatted}} point",
     "points_other": "{{formatted}} points",
     "characters_one": "{{count}} of {{max}} character",
-    "characters_other": "{{count}} of {{max}} characters"
+    "characters_other": "{{count}} of {{max}} characters",
+    "lost": "The round is not running: the server was probably restarted. Leave the room and create a new one."
   },
   "auth": {
     "email": "E-mail",

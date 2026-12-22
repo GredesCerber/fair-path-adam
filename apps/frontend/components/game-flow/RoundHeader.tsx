@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'next-i18next';
 import clsx from 'clsx';
 import { clock } from '../../lib/format';
@@ -24,6 +25,13 @@ export function RoundHeader({
 }) {
   const { t } = useTranslation('common');
   const low = secondsLeft !== undefined && secondsLeft <= 10;
+  const title = useRef<HTMLHeadingElement>(null);
+  // Each stage replaces the form that had the focus; continue from its heading.
+  useEffect(() => {
+    title.current?.focus({ preventScroll: true });
+  }, [step, round]);
+  // Said twice per stage, not every second.
+  const warning = !secondsLeft ? null : secondsLeft <= 10 ? 10 : secondsLeft <= 30 ? 30 : null;
 
   return (
     <div className="space-y-4">
@@ -46,12 +54,18 @@ export function RoundHeader({
         ))}
       </ol>
 
+      <p aria-live="polite" className="sr-only">
+        {warning ? `${t('game.timeLeft')}: ${t('rooms.seconds', { count: warning })}` : ''}
+      </p>
+
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-sm text-secondary">
             {t('game.round', { current: round, total: totalRounds })}
           </p>
-          <h2 className="text-xl font-bold sm:text-2xl">{heading}</h2>
+          <h2 ref={title} tabIndex={-1} className="text-xl font-bold sm:text-2xl">
+            {heading}
+          </h2>
           {instruction && <p className="text-secondary">{instruction}</p>}
         </div>
         {secondsLeft !== undefined && (

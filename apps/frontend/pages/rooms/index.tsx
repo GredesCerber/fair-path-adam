@@ -57,6 +57,10 @@ export default function RoomsPage() {
           onChange={(event) => setQuery(event.target.value)}
         />
 
+        <p role="status" className="sr-only">
+          {rooms ? t('rooms.found', { total: found.length }) : ''}
+        </p>
+
         {error ? (
           <div className="space-y-3">
             <Alert>

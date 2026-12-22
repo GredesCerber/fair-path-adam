@@ -62,14 +62,25 @@ export function CardEditor({
       body,
       token: localStorage.getItem(ACCESS_TOKEN_KEY),
     });
-    if (result.ok) onChanged();
+    if (result.ok) {
+      // Closing first gives the focus back to the page.
+      dialog.current?.close();
+      onChanged();
+    }
     else setError(result.error);
   };
 
   const save = (event: React.FormEvent) => {
     event.preventDefault();
-    const translations = card.translations
-      .filter((item) => item.title.trim() && item.body.trim())
+    const written = card.translations.filter(
+      (item) => item.title.trim() || item.body.trim(),
+    );
+    // A language filled in by half would otherwise be dropped silently.
+    if (written.some((item) => !item.title.trim() || !item.body.trim())) {
+      setError('card_needs_text');
+      return;
+    }
+    const translations = written
       .map(({ locale: code, title, body }) => ({ locale: code, title, body }));
     if (!translations.length) {
       setError('card_needs_text');

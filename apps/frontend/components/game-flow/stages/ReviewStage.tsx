@@ -39,7 +39,7 @@ export function ReviewStage({
     >
       <Card>
         {items.length > 1 && (
-          <p className="text-sm text-secondary">
+          <p role="status" className="text-sm text-secondary">
             {t('game.answerOf', { current: index + 1, total: items.length })}
           </p>
         )}
@@ -74,13 +74,20 @@ export function ReviewStage({
       <div className="flex flex-wrap items-center justify-between gap-3">
         {items.length > 1 && (
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" disabled={index === 0} onClick={() => setIndex(index - 1)}>
+            {/* aria-disabled keeps the focus on the button at either end. */}
+            <Button
+              variant="secondary"
+              aria-disabled={index === 0}
+              className="aria-disabled:opacity-50"
+              onClick={() => setIndex(Math.max(0, index - 1))}
+            >
               {t('game.previous')}
             </Button>
             <Button
               variant="secondary"
-              disabled={index >= items.length - 1}
-              onClick={() => setIndex(index + 1)}
+              aria-disabled={index >= items.length - 1}
+              className="aria-disabled:opacity-50"
+              onClick={() => setIndex(Math.min(items.length - 1, index + 1))}
             >
               {t('game.next')}
             </Button>

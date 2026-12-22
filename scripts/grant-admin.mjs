@@ -14,7 +14,8 @@ if (!process.env.DATABASE_URL && fs.existsSync(resolve(root, '.env'))) {
 
 const args = process.argv.slice(2).filter((arg) => arg !== '--');
 const email = args.find((arg) => !arg.startsWith('--'))?.trim().toLowerCase();
-if (!email) {
+const unknown = args.filter((arg) => arg.startsWith('--') && arg !== '--revoke');
+if (!email || unknown.length) {
   console.error('Usage: pnpm run admin:grant -- <email> [--revoke]');
   process.exit(1);
 }

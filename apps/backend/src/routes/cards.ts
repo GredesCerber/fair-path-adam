@@ -12,6 +12,12 @@ import {
 } from '../services/cardService';
 
 const router = Router();
+
+// Reading cards is public, so what the bot answers to them is left out.
+function publicCard<T extends { payload: Record<string, unknown> }>(card: T): T {
+  const { botAnswer: _hidden, ...payload } = card.payload;
+  return { ...card, payload };
+}
 const allowedCategories = new Set(['HONESTY', 'FAIRNESS', 'RESPONSIBILITY']);
 const allowedLocales = new Set(['en', 'ru', 'kk']);
 
@@ -36,7 +42,7 @@ router.get('/', attachAuthUser, async (req, res, next) => {
       category: categoryFilter,
     });
 
-    res.json({ cards });
+    res.json({ cards: cards.map(publicCard) });
   } catch (error) {
     next(error);
   }
@@ -48,7 +54,7 @@ router.get('/:cardId', attachAuthUser, async (req, res, next) => {
     if (!card) {
       return res.status(404).json({ error: 'card_not_found' });
     }
-    res.json({ card });
+    res.json({ card: publicCard(card) });
   } catch (error) {
     next(error);
   }
@@ -60,7 +66,7 @@ router.get('/by-key/:key', attachAuthUser, async (req, res, next) => {
     if (!card) {
       return res.status(404).json({ error: 'card_not_found' });
     }
-    res.json({ card });
+    res.json({ card: publicCard(card) });
   } catch (error) {
     next(error);
   }

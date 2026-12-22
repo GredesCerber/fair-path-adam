@@ -6,15 +6,15 @@
 :root {
   --color-background: 255 255 255;
   --color-foreground: 15 23 42;
-  --color-primary: 37 99 235;
+  --color-primary: 29 78 216;
   --color-on-primary: 255 255 255;
   --color-secondary: 71 85 105;
   --color-muted: 241 245 249;
   --color-border: 226 232 240;
   --color-control: 124 138 160;
   --color-card: 255 255 255;
-  --color-success: 21 128 61;
-  --color-warning: 180 83 9;
+  --color-success: 22 101 52;
+  --color-warning: 146 64 14;
   --color-destructive: 185 28 28;
 }
 
@@ -53,6 +53,13 @@
   /* Smooth scrolling */
   html {
     scroll-behavior: smooth;
+  }
+
+  /* Focused elements must not end up under the bottom navigation. */
+  @media (max-width: 1023px) {
+    html {
+      scroll-padding-bottom: 5rem;
+    }
   }
   
   @media (prefers-reduced-motion: reduce) {

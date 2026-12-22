@@ -40,6 +40,7 @@ export function Input({
       {note && (
         <p
           id={noteId}
+          role={error ? 'alert' : undefined}
           className={clsx('text-sm', error ? 'text-destructive' : 'text-secondary')}
         >
           {note}

@@ -120,7 +120,8 @@
     "seconds_one": "{{count}} секунда",
     "seconds_few": "{{count}} секунды",
     "seconds_many": "{{count}} секунд",
-    "seconds_other": "{{count}} секунды"
+    "seconds_other": "{{count}} секунды",
+    "found": "Найдено комнат: {{total}}"
   },
   "game": {
     "steps": {
@@ -179,7 +180,8 @@
     "characters_one": "{{count}} из {{max}} символов",
     "characters_few": "{{count}} из {{max}} символов",
     "characters_many": "{{count}} из {{max}} символов",
-    "characters_other": "{{count}} из {{max}} символов"
+    "characters_other": "{{count}} из {{max}} символов",
+    "lost": "Раунд не идёт: вероятно, сервер перезапускался. Выйдите и создайте новую комнату."
   },
   "auth": {
     "email": "Электронная почта",

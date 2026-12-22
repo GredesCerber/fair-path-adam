@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth';
+import { LIMITS, clearAttempts, takeAttempt } from '../lib/rateLimit';
 import {
   getUserProfile,
   updateUserEmail,
@@ -10,6 +11,19 @@ import {
 const router = Router();
 
 router.use(requireAuth);
+
+// Changing the e-mail or the password checks the current one, which a stolen
+// token must not be able to guess.
+router.put(['/email', '/password'], (req, res, next) => {
+  const key = `profile ${req.user!.id}`;
+  if (!takeAttempt(LIMITS.login, key)) {
+    return res.status(429).json({ error: 'too_many_attempts' });
+  }
+  res.on('finish', () => {
+    if (res.statusCode < 300) clearAttempts(LIMITS.login, key);
+  });
+  return next();
+});
 
 router.get('/', async (req, res, next) => {
   try {

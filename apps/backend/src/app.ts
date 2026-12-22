@@ -17,7 +17,10 @@ export function createApp() {
       res: express.Response,
       _next: express.NextFunction,
     ) => {
-      console.error('[api]', error);
+      // Never the whole object: a body parser error carries the raw request,
+      // passwords included.
+      const { name, message, stack } = (error ?? {}) as Partial<Error>;
+      console.error('[api]', stack ?? `${name}: ${message}`);
       const status = (error as { status?: number })?.status;
       res
         .status(status && status >= 400 && status < 500 ? status : 500)

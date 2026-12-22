@@ -63,5 +63,7 @@ export function useGameFlow(roomId: string | null) {
     [roomId, send],
   );
 
-  return { flow, error, submitAnswer, submitRating, nextRound };
+  const clearError = useCallback(() => setError(null), []);
+
+  return { flow, error, clearError, submitAnswer, submitRating, nextRound };
 }

@@ -9,11 +9,7 @@ export function projectRound(
   round: GameRoundSnapshot,
   viewerPlayerId: string | null,
 ): GameRoundSnapshot {
-  // The bot's answer is part of the card and must not reach the players with it.
-  const assignments = round.assignments.map((item) => {
-    const { botAnswer: _hidden, ...card } = item.card;
-    return { ...item, card };
-  });
+  const assignments = withoutBotAnswers(round.assignments);
   const ratedBy = [
     ...new Set(round.reviewAssignments.map((item) => item.reviewerId)),
   ].filter((reviewerId) =>
@@ -57,10 +53,29 @@ export function projectState(
   state: GameFlowState,
   viewerPlayerId: string | null,
 ): GameFlowState {
-  return state.currentRound
-    ? {
-        ...state,
-        currentRound: projectRound(state.currentRound, viewerPlayerId),
-      }
-    : state;
+  const past = (rounds: GameRoundSnapshot[]) =>
+    rounds.map((round) => ({
+      ...round,
+      assignments: withoutBotAnswers(round.assignments),
+    }));
+  return {
+    ...state,
+    currentRound:
+      state.currentRound && projectRound(state.currentRound, viewerPlayerId),
+    completedRounds: past(state.completedRounds),
+    finalResults: state.finalResults && {
+      ...state.finalResults,
+      rounds: past(state.finalResults.rounds),
+    },
+  };
+}
+
+// The bot's answer is part of the card and must not reach the players with it.
+function withoutBotAnswers(
+  assignments: GameRoundSnapshot['assignments'],
+): GameRoundSnapshot['assignments'] {
+  return assignments.map((item) => {
+    const { botAnswer: _hidden, ...card } = item.card;
+    return { ...item, card };
+  });
 }

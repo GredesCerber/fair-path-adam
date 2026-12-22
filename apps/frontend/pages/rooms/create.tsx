@@ -27,8 +27,12 @@ export default function CreateRoomPage() {
   const create = () =>
     new Promise<Ack>((resolve) => {
       const socket = getSocket();
-      const timeout = setTimeout(() => resolve({ ok: false, error: { code: 'network' } }), 10_000);
-      const send = () =>
+      const timeout = setTimeout(() => {
+        // Or the next connection would still create this room.
+        socket.off('connect', send);
+        resolve({ ok: false, error: { code: 'network' } });
+      }, 10_000);
+      function send() {
         socket.emit(
           'room:create',
           {
@@ -47,6 +51,7 @@ export default function CreateRoomPage() {
             resolve(ack);
           },
         );
+      }
       connectSocket();
       if (socket.connected) send();
       else socket.once('connect', send);

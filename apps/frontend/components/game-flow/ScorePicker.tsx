@@ -19,9 +19,11 @@ export function ScorePicker({
   const name = useId();
 
   return (
-    <fieldset>
+    <fieldset aria-describedby={`${name}-hint`}>
       <legend className="font-semibold">{label}</legend>
-      <p className="mb-2 text-sm text-secondary">{hint}</p>
+      <p id={`${name}-hint`} className="mb-2 text-sm text-secondary">
+        {hint}
+      </p>
       <div className="flex flex-wrap gap-2">
         {Array.from({ length: max + 1 }, (_, score) => (
           <label key={score} className="cursor-pointer">

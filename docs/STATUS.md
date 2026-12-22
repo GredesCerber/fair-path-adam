@@ -23,11 +23,15 @@ Found by reading the code and the committed 1280 px screenshots before any chang
 
 ## Done
 
-- Functional gaps, each with a test that failed first: private-room password, host transfer after a 15 s grace period, attempt limits, administrator role in the database. Server errors are codes. Cards and bot answers in three languages.
+- Functional gaps, each with a test that failed first: private-room password, host transfer after a 15 s grace period, attempt limits, administrator role in the database. Server errors are codes.
+- EN / RU / KK on every screen, the cards and the bot's answers; detection, switcher, dictionary tests.
+- The ten UX problems above; checked in the browser at 360, 768 and 1280 px in both themes (`record-demo.mjs --audit`).
+- READMEs, screenshots, GIFs (EN, RU). Security, React and accessibility reviews; their findings fixed.
 
 ## Next
 
-- Interface languages and round screens, then the UX list, README, screenshots and GIFs, reviews.
+- Owner: merge the draft pull request after a look; ask a Kazakh speaker to read the texts.
+- After merging, an existing local database needs `pnpm exec prisma db push`, `pnpm run db:seed`, and `pnpm run admin:grant -- <email>` for the card manager (`ADMIN_EMAILS` is no longer read).
 
 ## Audit findings (clean install, before the fixes)
 

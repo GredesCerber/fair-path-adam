@@ -9,6 +9,14 @@
 
 The server trusts only a signed JWT (`Authorization: Bearer …` or the Socket.IO `auth.token`). Accounts get one from `/api/auth/register` or `/api/auth/login`; everyone else from `POST /api/auth/guest`, where the server picks the id. `JWT_SECRET` is mandatory.
 
+Sign-in, registration, guest tokens and room passwords are rate limited in memory (`lib/rateLimit.ts`). The administrator role is `User.isAdmin`, granted with `scripts/grant-admin.mjs`.
+
+## Languages
+
+The client owns the texts (`apps/frontend/public/locales/{en,ru,kk}`); `middleware.ts` picks the language of an address without a prefix from the `NEXT_LOCALE` cookie or `Accept-Language`. The server sends error codes, every translation of a card, and the bot's answer in all three languages, so each player of one game reads their own.
+
+A host whose connection stays lost for `HOST_GRACE_MS` (15 s) is replaced by a connected player.
+
 ## Socket events
 
 Client to server (each takes an acknowledgement callback):

@@ -7,8 +7,22 @@ import { useRouter } from 'next/router';
 import { ResponsiveLayout } from '../../components/layout';
 import { Card, CardContent, CardHeader, CardTitle, Button, Spinner, Badge, Avatar, Input } from '../../components/ui';
 import { useRoomState } from '../../lib/useRoomState';
-import { useGameSession } from '../../lib/useGameSession';
+import { useGameFlow } from '../../lib/useGameFlow';
+import { getUserId } from '../../lib/identity';
 import { AnswerStage, ReviewStage, ResultsStage, FinalStage } from '../../components/game-flow';
+
+const round1 = (value: number) => Math.round(value * 10) / 10;
+
+function Waiting({ text }: { text: string }) {
+  return (
+    <Card className="max-w-md mx-auto">
+      <CardContent className="py-12 text-center">
+        <Spinner size="lg" />
+        <p className="mt-4 text-secondary">{text}</p>
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function GameRoomPage() {
   const { t, i18n } = useTranslation('common');
@@ -23,12 +37,20 @@ export default function GameRoomPage() {
     voteTimerSec: 60,
   });
   
+  const [now, setNow] = useState(() => Date.now());
+
   useEffect(() => {
-    // Get current user ID from localStorage (fairpath:userId is the socket identity key)
-    const userId = localStorage.getItem('fairpath:userId') || localStorage.getItem('userId');
-    setCurrentUserId(userId);
+    getUserId()
+      .then(setCurrentUserId)
+      .catch(() => setCurrentUserId(null));
   }, []);
-  
+
+  // Drives the countdowns.
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(timer);
+  }, []);
+
   const {
     state: roomState,
     loading: roomLoading,
@@ -51,8 +73,12 @@ export default function GameRoomPage() {
   }, [roomState?.room?.config]);
 
   const {
-    state: gameState,
-  } = useGameSession(typeof roomId === 'string' ? roomId : null);
+    flow,
+    error: gameError,
+    submitAnswer,
+    submitRating,
+    nextRound,
+  } = useGameFlow(typeof roomId === 'string' ? roomId : null);
 
   const handleLeave = () => {
     leaveRoom();
@@ -93,7 +119,8 @@ export default function GameRoomPage() {
 
   const isHost = currentUserId && roomState.room.hostId === currentUserId;
   const players = roomState.room.players || [];
-  const isInGame = roomState.room.status === 'IN_PROGRESS' && gameState;
+  const me = players.find((player) => player.userId === currentUserId);
+  const isInGame = roomState.room.status === 'IN_PROGRESS';
   const isFinished = roomState.room.status === 'FINISHED';
 
   // Render game stage based on room/game phase
@@ -272,41 +299,48 @@ export default function GameRoomPage() {
       );
     }
 
-    if (isFinished) {
-      // Show final results
-      const winner = players[0]; // First player is winner
-      const allPlayersData = players.map((p, idx) => ({
-        playerId: p.id,
-        playerName: p.displayName || 'Player',
-        rank: idx + 1,
-        totalScore: Math.max(0, 1000 - idx * 100),
-        virtueScores: {
-          honesty: Math.max(0, 25 - idx * 2),
-          wisdom: Math.max(0, 25 - idx * 2),
-          courage: Math.max(0, 25 - idx * 2),
-          justice: Math.max(0, 25 - idx * 2),
-        },
-      }));
+    const nameOf = (playerId: string) =>
+      flow?.scoreboard.find((entry) => entry.playerId === playerId)
+        ?.displayName ??
+      players.find((player) => player.id === playerId)?.displayName ??
+      'Player';
+    const virtues = (entry: {
+      honestyTotal: number;
+      justiceTotal: number;
+      responsibilityTotal: number;
+    }) => ({
+      honesty: round1(entry.honestyTotal),
+      justice: round1(entry.justiceTotal),
+      responsibility: round1(entry.responsibilityTotal),
+    });
+    const secondsLeft = (deadline?: string) =>
+      deadline
+        ? Math.max(0, Math.ceil((Date.parse(deadline) - now) / 1000))
+        : 0;
 
+    if (flow?.finalResults) {
+      const ranking = flow.finalResults.scoreboard.map((entry, index) => ({
+        playerId: entry.playerId,
+        playerName: nameOf(entry.playerId),
+        rank: index + 1,
+        totalScore: round1(entry.totalPoints),
+        virtueScores: virtues(entry),
+      }));
+      const minutes = Math.floor(
+        (Date.parse(flow.updatedAt) - Date.parse(flow.startedAt)) / 1000,
+      );
       return (
         <FinalStage
-          winner={{
-            playerId: winner?.id || 'winner',
-            playerName: winner?.displayName || 'Winner',
-            totalScore: 1000,
-            virtueScores: {
-              honesty: 25,
-              wisdom: 25,
-              courage: 25,
-              justice: 25,
-            },
-          }}
-          allPlayers={allPlayersData}
+          winner={ranking[0]}
+          allPlayers={ranking}
+          currentUserId={me?.id}
           gameStats={{
-            totalRounds: roomState.room.config?.roundLimit || 5,
-            totalQuestions: (roomState.room.config?.roundLimit || 5) * players.length,
-            totalAppeals: 0,
-            duration: '30:00',
+            totalRounds: flow.finalResults.rounds.length,
+            totalQuestions: flow.finalResults.rounds.reduce(
+              (sum, round) => sum + round.assignments.length,
+              0,
+            ),
+            duration: `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`,
           }}
           onPlayAgain={() => router.push('/rooms/create')}
           onReturnToLobby={() => router.push('/rooms')}
@@ -314,79 +348,111 @@ export default function GameRoomPage() {
       );
     }
 
-    // Game in progress - show based on lifecycle state
-    // GameLifecycleState: 'LOBBY' | 'RUNNING' | 'REVIEW' | 'PAUSED' | 'FINISHED'
-    const lifecycleState = gameState?.lifecycle?.state || 'RUNNING';
-    const currentRound = gameState?.turn?.round || 1;
-    const totalRounds = roomState.room.config?.roundLimit || 5;
+    const round = flow?.currentRound;
+    if (!flow || !round) {
+      return <Waiting text={t('common.loading')} />;
+    }
+    const totalRounds = flow.config.totalRounds;
 
-    // Demo: Determine phase based on round progress
-    // In production, this would come from round state
-    const roundPhase = (() => {
-      if (lifecycleState === 'REVIEW') return 'review';
-      if (lifecycleState === 'FINISHED') return 'results';
-      return 'answer'; // Default to answer phase when RUNNING
-    })();
-
-    if (roundPhase === 'answer') {
+    if (round.phase === 'answer') {
+      const mine = round.assignments.find((item) => item.playerId === me?.id);
+      if (!me || !mine) {
+        return <Waiting text={t('game.inProgress')} />;
+      }
       return (
         <AnswerStage
-          question="Ваш коллега нашёл ошибку в вашем коде за день до релиза. Что вы сделаете?"
-          timeRemaining={45}
-          currentRound={currentRound}
+          key={round.roundNumber}
+          question={mine.card.description}
+          category={mine.card.title}
+          timeRemaining={secondsLeft(round.answerDeadline)}
+          totalTime={flow.config.answerDurationSec}
+          currentRound={round.roundNumber}
           totalRounds={totalRounds}
-          onSubmit={(answer) => {
-            // eslint-disable-next-line no-console
-            console.log('Submitted answer:', answer);
-          }}
+          hasSubmitted={round.answers.some((item) => item.playerId === me.id)}
+          onSubmit={(text) => submitAnswer(me.id, text)}
         />
       );
     }
 
-    if (roundPhase === 'review') {
-      const playerAnswers = players.slice(0, 3).map((p, idx) => ({
-        playerId: p.id,
-        playerName: p.displayName || 'Player',
-        answer: `Ответ игрока ${idx + 1}`,
-      }));
-
+    if (round.phase === 'review') {
+      const pending = round.reviewAssignments.filter(
+        (item) =>
+          item.reviewerId === me?.id &&
+          !round.ratings.some(
+            (rating) =>
+              rating.reviewerId === item.reviewerId &&
+              rating.answerId === item.answerId,
+          ),
+      );
+      const items = pending.flatMap((item) => {
+        const answer = round.answers.find((a) => a.id === item.answerId);
+        const card = round.assignments.find(
+          (a) => a.card.id === item.cardId,
+        )?.card;
+        if (!answer || !card) return [];
+        return [
+          {
+            answerId: answer.id,
+            playerName: nameOf(answer.playerId),
+            answer: answer.text,
+            question: card.description,
+            max: {
+              honesty: card.honesty,
+              justice: card.justice,
+              responsibility: card.responsibility,
+            },
+          },
+        ];
+      });
+      if (!me || items.length === 0) {
+        return <Waiting text={t('game.waitingForRatings')} />;
+      }
       return (
         <ReviewStage
-          answers={playerAnswers}
-          onSubmitRatings={(ratings) => {
-            // eslint-disable-next-line no-console
-            console.log('Submitted ratings:', ratings);
-          }}
-          timeRemaining={90}
-          currentRound={currentRound}
+          key={round.roundNumber}
+          answers={items}
+          timeRemaining={secondsLeft(round.reviewDeadline)}
+          totalTime={flow.config.reviewDurationSec}
+          currentRound={round.roundNumber}
           totalRounds={totalRounds}
+          onSubmitRatings={(ratings) => {
+            for (const item of items) {
+              submitRating(
+                me.id,
+                item.answerId,
+                ratings[item.answerId] ?? {
+                  honesty: 0,
+                  justice: 0,
+                  responsibility: 0,
+                },
+              );
+            }
+          }}
         />
       );
     }
 
-    // Default: show results/scoreboard
-    const roundResults = players.slice(0, 5).map((p, idx) => ({
-      playerId: p.id,
-      playerName: p.displayName || 'Player',
-      rank: idx + 1,
-      score: Math.max(0, 100 - idx * 15),
-      virtueScores: {
-        honesty: Math.max(0, 10 - idx),
-        wisdom: Math.max(0, 10 - idx),
-        courage: Math.max(0, 10 - idx),
-        justice: Math.max(0, 10 - idx),
-      },
-    }));
-
+    const results = [...round.scores]
+      .sort((a, b) => b.totalPoints - a.totalPoints)
+      .map((score, index) => ({
+        playerId: score.playerId,
+        playerName: nameOf(score.playerId),
+        rank: index + 1,
+        score: round1(score.totalPoints),
+        virtueScores: {
+          honesty: round1(score.honestyScore),
+          justice: round1(score.justiceScore),
+          responsibility: round1(score.responsibilityScore),
+        },
+      }));
     return (
       <ResultsStage
-        results={roundResults}
-        roundNumber={currentRound}
+        results={results}
+        roundNumber={round.roundNumber}
         totalRounds={totalRounds}
-        onContinue={() => {
-          // eslint-disable-next-line no-console
-          console.log('Continue to next round');
-        }}
+        currentUserId={me?.id}
+        isHost={Boolean(isHost)}
+        onContinue={nextRound}
       />
     );
   };
@@ -414,9 +480,10 @@ export default function GameRoomPage() {
                   {t(`rooms.status.${roomState.room.status.toLowerCase()}`)}
                 </Badge>
               </div>
-              {isInGame && gameState && (
+              {isInGame && flow?.currentRound && (
                 <p className="text-secondary mt-1">
-                  {t('game.round')} {gameState.turn?.round || 1} / {roomState.room.config?.roundLimit || 5}
+                  {t('game.round')} {flow.currentRound.roundNumber} /{' '}
+                  {flow.config.totalRounds}
                 </p>
               )}
             </div>
@@ -424,6 +491,12 @@ export default function GameRoomPage() {
               {t('rooms.leave')}
             </Button>
           </div>
+
+          {gameError && (
+            <p role="alert" className="mb-4 text-red-500">
+              {gameError}
+            </p>
+          )}
 
           {/* Game Content */}
           {renderGameContent()}

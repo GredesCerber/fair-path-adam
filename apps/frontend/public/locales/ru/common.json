@@ -95,6 +95,7 @@
     }
   },
   "game": {
+    "waitingForRatings": "Ждём остальных игроков",
     "inProgress": "Игра идёт",
     "round": "Раунд"
   },

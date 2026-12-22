@@ -24,6 +24,7 @@ interface UserProfile {
   responsibilityPoints: number;
   reputation: number;
 }
+import { syncSocketAuthToken } from '../../lib/socket';
 
 export default function ProfilePage() {
   const { t } = useTranslation('common');
@@ -71,9 +72,8 @@ export default function ProfilePage() {
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
-    localStorage.removeItem('fairpath:userId');
+    syncSocketAuthToken(null);
     router.push('/');
   };
 

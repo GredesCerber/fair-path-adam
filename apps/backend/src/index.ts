@@ -1,24 +1,14 @@
 import './config/env';
 import http from 'http';
-import express from 'express';
-import cors from 'cors';
-import { registerRoutes } from './routes';
+import { createApp } from './app';
+import { getJwtSecret } from './lib/jwt';
 import { registerSocketServer } from './socket/server';
 import { startRoomCleanupService } from './services/roomCleanupService';
 
-const app = express();
-app.use(
-  cors({
-    origin: process.env.FRONTEND_URL ?? 'http://localhost:3200',
-    credentials: true,
-  }),
-);
-app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
+// Fail at startup, not on the first sign-in, when the secret is missing.
+getJwtSecret();
 
-registerRoutes(app);
-
-const server = http.createServer(app);
+const server = http.createServer(createApp());
 registerSocketServer(server);
 startRoomCleanupService();
 

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { attachAuthUser } from '../middleware/auth';
+import { attachAuthUser, requireAuth } from '../middleware/auth';
 import { requireAdmin } from '../middleware/requireAdmin';
 import {
   createCard,
@@ -65,7 +65,7 @@ router.get('/by-key/:key', attachAuthUser, async (req, res, next) => {
   }
 });
 
-router.post('/', requireAdmin, async (req, res, next) => {
+router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
   try {
     const {
       key,
@@ -141,7 +141,7 @@ router.post('/', requireAdmin, async (req, res, next) => {
   }
 });
 
-router.put('/:cardId', requireAdmin, async (req, res, next) => {
+router.put('/:cardId', requireAuth, requireAdmin, async (req, res, next) => {
   try {
     const {
       key,
@@ -212,7 +212,7 @@ router.put('/:cardId', requireAdmin, async (req, res, next) => {
   }
 });
 
-router.delete('/:cardId', requireAdmin, async (req, res, next) => {
+router.delete('/:cardId', requireAuth, requireAdmin, async (req, res, next) => {
   try {
     await deleteCard(req.params.cardId);
     res.status(204).send();

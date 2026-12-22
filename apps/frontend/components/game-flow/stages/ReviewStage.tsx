@@ -1,23 +1,25 @@
 import React, { useState, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, Button, Slider, Badge, Progress } from '../../ui';
 
-export interface PlayerAnswer {
-  playerId: string;
+export interface ReviewItem {
+  answerId: string;
   playerName: string;
   answer: string;
-  avatarUrl?: string;
+  /** The situation the author was answering. */
+  question: string;
+  /** Upper bound of each rating, set by the author's card. */
+  max: VirtueRating;
 }
 
 export interface VirtueRating {
   honesty: number;
-  wisdom: number;
-  courage: number;
   justice: number;
+  responsibility: number;
 }
 
 export interface ReviewStageProps {
-  /** Answers to review */
-  answers: PlayerAnswer[];
+  /** Answers this player has been asked to review */
+  answers: ReviewItem[];
   /** Time remaining in seconds */
   timeRemaining: number;
   /** Total time for this phase */
@@ -26,49 +28,45 @@ export interface ReviewStageProps {
   currentRound: number;
   /** Total number of rounds */
   totalRounds: number;
-  /** Callback when ratings are submitted */
+  /** Callback when ratings are submitted, keyed by answer id */
   onSubmitRatings: (ratings: Record<string, VirtueRating>) => void;
   /** Whether input is disabled */
   disabled?: boolean;
-  /** Current user ID (to hide their own answer) */
-  currentUserId?: string;
 }
 
 const virtueConfig = [
-  { id: 'honesty', name: 'Честность', color: 'blue', emoji: '💎' },
-  { id: 'wisdom', name: 'Мудрость', color: 'purple', emoji: '🧠' },
-  { id: 'courage', name: 'Смелость', color: 'red', emoji: '🦁' },
-  { id: 'justice', name: 'Справедливость', color: 'green', emoji: '⚖️' },
+  { id: 'honesty', name: 'Честность', emoji: '💎' },
+  { id: 'justice', name: 'Справедливость', emoji: '⚖️' },
+  { id: 'responsibility', name: 'Ответственность', emoji: '🤝' },
 ] as const;
 
+const EMPTY: VirtueRating = { honesty: 0, justice: 0, responsibility: 0 };
+
 export function ReviewStage({
-  answers,
+  answers: answersToReview,
   timeRemaining,
   totalTime = 120,
   currentRound,
   totalRounds,
   onSubmitRatings,
   disabled = false,
-  currentUserId,
 }: ReviewStageProps) {
   const [ratings, setRatings] = useState<Record<string, VirtueRating>>({});
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Filter out current user's answer
-  const answersToReview = answers.filter(a => a.playerId !== currentUserId);
   const currentAnswer = answersToReview[currentIndex];
   const totalAnswers = answersToReview.length;
 
-  const handleRatingChange = useCallback((playerId: string, virtue: keyof VirtueRating, value: number) => {
-    setRatings(prev => ({
-      ...prev,
-      [playerId]: {
-        ...(prev[playerId] || { honesty: 0, wisdom: 0, courage: 0, justice: 0 }),
-        [virtue]: value,
-      },
-    }));
-  }, []);
+  const handleRatingChange = useCallback(
+    (answerId: string, virtue: keyof VirtueRating, value: number) => {
+      setRatings((prev) => ({
+        ...prev,
+        [answerId]: { ...(prev[answerId] || EMPTY), [virtue]: value },
+      }));
+    },
+    [],
+  );
 
   const handleNext = () => {
     if (currentIndex < totalAnswers - 1) {
@@ -93,8 +91,8 @@ export function ReviewStage({
     }
   };
 
-  const currentRating = currentAnswer ? ratings[currentAnswer.playerId] : null;
-  const allRated = answersToReview.every(a => ratings[a.playerId]);
+  const currentRating = currentAnswer ? ratings[currentAnswer.answerId] : null;
+  const allRated = answersToReview.every(a => ratings[a.answerId]);
   const timeProgress = (timeRemaining / totalTime) * 100;
   const isLowTime = timeRemaining <= 15;
 
@@ -133,7 +131,7 @@ export function ReviewStage({
             className={`w-3 h-3 rounded-full transition-all ${
               idx === currentIndex
                 ? 'bg-primary scale-125'
-                : ratings[answersToReview[idx].playerId]
+                : ratings[answersToReview[idx].answerId]
                   ? 'bg-success'
                   : 'bg-muted'
             }`}
@@ -152,6 +150,9 @@ export function ReviewStage({
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-4">
+            <p className="text-sm text-secondary mb-3">
+              {currentAnswer.question}
+            </p>
             <p className="text-lg leading-relaxed whitespace-pre-wrap">
               {currentAnswer.answer}
             </p>
@@ -177,17 +178,17 @@ export function ReviewStage({
                     <span>{virtue.name}</span>
                   </label>
                   <Badge variant="secondary">
-                    {currentRating?.[virtue.id as keyof VirtueRating] || 0} / 10
+                    {currentRating?.[virtue.id] || 0} / {currentAnswer.max[virtue.id]}
                   </Badge>
                 </div>
                 <Slider
-                  value={currentRating?.[virtue.id as keyof VirtueRating] || 0}
+                  value={currentRating?.[virtue.id] || 0}
                   min={0}
-                  max={10}
+                  max={currentAnswer.max[virtue.id]}
                   step={1}
                   onChange={(value) => handleRatingChange(
-                    currentAnswer.playerId,
-                    virtue.id as keyof VirtueRating,
+                    currentAnswer.answerId,
+                    virtue.id,
                     value
                   )}
                   disabled={disabled}

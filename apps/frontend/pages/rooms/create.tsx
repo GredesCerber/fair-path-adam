@@ -39,6 +39,7 @@ export default function CreateRoomPage() {
               roundLimit,
               maxPlayers,
               botEnabled,
+              locale: router.locale === 'kz' ? 'kz' : 'ru',
             },
           },
           (ack: { ok: boolean; data?: { room: { id: string } }; error?: { message?: string } } | undefined) => {
@@ -65,7 +66,7 @@ export default function CreateRoomPage() {
         }, 10000);
       }
     });
-  }, [name, isPrivate, password, roundLimit, maxPlayers, botEnabled]);
+  }, [name, isPrivate, password, roundLimit, maxPlayers, botEnabled, router.locale]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

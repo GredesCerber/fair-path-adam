@@ -8,9 +8,8 @@ export interface GameWinner {
   totalScore: number;
   virtueScores: {
     honesty: number;
-    wisdom: number;
-    courage: number;
     justice: number;
+    responsibility: number;
   };
 }
 
@@ -22,16 +21,14 @@ export interface FinalPlayer {
   totalScore: number;
   virtueScores: {
     honesty: number;
-    wisdom: number;
-    courage: number;
     justice: number;
+    responsibility: number;
   };
 }
 
 export interface GameStats {
   totalRounds: number;
   totalQuestions: number;
-  totalAppeals: number;
   duration: string;
 }
 
@@ -51,10 +48,9 @@ export interface FinalStageProps {
 }
 
 const virtueConfig = [
-  { id: 'honesty', name: 'Честность', color: 'blue', emoji: '💎' },
-  { id: 'wisdom', name: 'Мудрость', color: 'purple', emoji: '🧠' },
-  { id: 'courage', name: 'Смелость', color: 'red', emoji: '🦁' },
-  { id: 'justice', name: 'Справедливость', color: 'green', emoji: '⚖️' },
+  { id: 'honesty', name: 'Честность', emoji: '💎' },
+  { id: 'justice', name: 'Справедливость', emoji: '⚖️' },
+  { id: 'responsibility', name: 'Ответственность', emoji: '🤝' },
 ] as const;
 
 export function FinalStage({
@@ -107,7 +103,7 @@ export function FinalStage({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-3 gap-4">
             <div className="text-center p-4 bg-muted rounded-lg">
               <div className="text-3xl font-bold text-primary">{gameStats.totalRounds}</div>
               <div className="text-sm text-secondary">Раундов</div>
@@ -115,10 +111,6 @@ export function FinalStage({
             <div className="text-center p-4 bg-muted rounded-lg">
               <div className="text-3xl font-bold text-primary">{gameStats.totalQuestions}</div>
               <div className="text-sm text-secondary">Вопросов</div>
-            </div>
-            <div className="text-center p-4 bg-muted rounded-lg">
-              <div className="text-3xl font-bold text-primary">{gameStats.totalAppeals}</div>
-              <div className="text-sm text-secondary">Апелляций</div>
             </div>
             <div className="text-center p-4 bg-muted rounded-lg">
               <div className="text-3xl font-bold text-primary">{gameStats.duration}</div>

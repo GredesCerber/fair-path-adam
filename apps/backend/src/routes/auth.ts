@@ -1,19 +1,22 @@
 import type { Request, Response, NextFunction } from 'express';
+import { randomUUID } from 'crypto';
 import { Router } from 'express';
-import jwt from 'jsonwebtoken';
-import type { SignOptions } from 'jsonwebtoken';
 import { requireAuth } from '../middleware/auth';
 import { loadAdminEmails } from '../middleware/requireAdmin';
 import { createUser, authenticateUser } from '../services/authService';
+import { GUEST_EMAIL_DOMAIN, signAccessToken } from '../lib/jwt';
 
 const router = Router();
 
-function signAccessToken(payload: { sub: string; email: string }) {
-  const jwtSecret = process.env.JWT_SECRET ?? 'dev-secret';
-  const expiresIn = (process.env.JWT_EXPIRES_IN ??
-    '7d') as SignOptions['expiresIn'];
-  return jwt.sign(payload, jwtSecret, { expiresIn });
-}
+// A guest identity: the server picks the id and signs it, so it cannot be chosen.
+router.post('/guest', (_req: Request, res: Response) => {
+  const userId = randomUUID();
+  const accessToken = signAccessToken({
+    sub: userId,
+    email: `guest_${userId}${GUEST_EMAIL_DOMAIN}`,
+  });
+  return res.status(201).json({ userId, accessToken });
+});
 
 router.post(
   '/register',
@@ -24,10 +27,19 @@ router.post(
         password?: string;
         displayName?: string;
       };
-      if (!email || !password) {
+      if (typeof email !== 'string' || typeof password !== 'string') {
         return res
           .status(400)
           .json({ error: 'email and password are required' });
+      }
+      if (!/^[^\s@]+@[^\s@]+$/.test(email.trim())) {
+        return res.status(400).json({ error: 'invalid_email' });
+      }
+      if (email.trim().toLowerCase().endsWith(GUEST_EMAIL_DOMAIN)) {
+        return res.status(400).json({ error: 'reserved_email' });
+      }
+      if (password.length < 8) {
+        return res.status(400).json({ error: 'password_too_short' });
       }
 
       const user = await createUser({ email, password, displayName });
@@ -51,7 +63,7 @@ router.post(
         email?: string;
         password?: string;
       };
-      if (!email || !password) {
+      if (typeof email !== 'string' || typeof password !== 'string') {
         return res
           .status(400)
           .json({ error: 'email and password are required' });

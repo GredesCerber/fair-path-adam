@@ -1,3 +1,4 @@
+import { GUEST_EMAIL_DOMAIN } from '../lib/jwt';
 import bcrypt from 'bcryptjs';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import { prisma } from '../lib/prisma';
@@ -142,6 +143,9 @@ export async function updateUserEmail(
   currentPassword: string,
 ) {
   const normalizedEmail = email.trim().toLowerCase();
+  if (normalizedEmail.endsWith(GUEST_EMAIL_DOMAIN)) {
+    throw Object.assign(new Error('reserved_email'), { statusCode: 400 });
+  }
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) {
     throw Object.assign(new Error('user_not_found'), { statusCode: 404 });

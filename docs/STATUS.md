@@ -1,10 +1,10 @@
 # Status
 
-Updated 2026-12-22.
+Updated 2026-12-23.
 
 ## Goal
 
-A finished-looking portfolio product in three languages (EN, RU, KK), usable on a phone, with the known functional gaps closed. Branch `feat/ui-i18n`, one draft pull request; merging needs the owner's yes.
+A finished-looking portfolio product in three languages (EN, RU, KK), usable on a phone, with the known functional gaps closed. Done and merged into `main`.
 
 ## UX problems found (ranked)
 
@@ -30,8 +30,8 @@ Found by reading the code and the committed 1280 px screenshots before any chang
 
 ## Next
 
-- Owner: merge the draft pull request after a look; ask a Kazakh speaker to read the texts.
-- After merging, an existing local database needs `pnpm exec prisma db push`, `pnpm run db:seed`, and `pnpm run admin:grant -- <email>` for the card manager (`ADMIN_EMAILS` is no longer read).
+- Ask a Kazakh speaker to read the texts.
+- An existing local database needs `pnpm exec prisma db push`, `pnpm run db:seed`, and `pnpm run admin:grant -- <email>` for the card manager (`ADMIN_EMAILS` is no longer read).
 
 ## Audit findings (clean install, before the fixes)
 
@@ -49,17 +49,12 @@ All of these are fixed, with tests in `apps/backend/src/__tests__/security.socke
 4. Check `.env.example` by hand: it was not read or changed during the clean-up. The README uses `pnpm run setup` instead.
 5. Ideas not done: saving running games, token revocation.
 
-## Before making this public
+## Deployment
 
-- The old repository `GredesCerber/FairPathAdam` keeps the old history, including SQLite databases with accounts and password hashes. It must never be made public. Publish only from this repository.
-- In this repository's history, database files are gone and commit e-mails are GitHub noreply addresses. Still present in history: `.turbo/cookies/*.cookie` and a `.turbo/daemon/*.log` (build-tool leftovers that may show local machine paths) and `prisma/backup-cards.json` (card texts). Look through them before publishing.
-- Co-authors' names and commits become public; ask them first and settle the licence.
-- Old documents deleted in this branch remain readable in history.
-- The security limits listed in the README still apply: do not deploy it on the open internet as it is.
+The security limits listed in the README apply: do not deploy it on the open internet as it is.
 
 ## Decisions
 
-- 2026-12-22: new private repository with a clean history; the old one is left untouched.
 - 2026-12-22: the Kazakh locale code is `kk` (was `kz`); English is the default for unknown languages.
-- 2026-12-22: GitHub Actions does not start in private repositories (billing), so the full CI runs locally in WSL.
+- 2026-12-23: the full CI (`scripts/ci.sh`) runs in GitHub Actions on pull requests and on `main`.
 - 2026-12-22: `GameManager` is the only live game flow; events of the earlier engine answer `not_supported`.

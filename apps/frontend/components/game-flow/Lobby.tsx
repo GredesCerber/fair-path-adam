@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useTranslation } from 'next-i18next';
+import { useTranslation } from 'next-i18next/pages';
 import type { RoomStatePayload } from '@fairpath/shared';
 import type { ActionResult, RoomConfig } from '../../lib/useRoomState';
 import { Avatar, Badge, Button, Card, Input } from '../ui';

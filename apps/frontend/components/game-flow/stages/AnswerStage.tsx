@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { useTranslation } from 'next-i18next';
+import { useTranslation } from 'next-i18next/pages';
 import { Button, Card } from '../../ui';
 
 const MAX_LENGTH = 500;

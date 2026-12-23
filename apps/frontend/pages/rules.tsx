@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { useTranslation } from 'next-i18next';
+import { useTranslation } from 'next-i18next/pages';
 import { AppLayout } from '../components/layout/AppLayout';
 import { Card, buttonClass } from '../components/ui';
 import { VIRTUES } from '../components/game-flow/virtues';

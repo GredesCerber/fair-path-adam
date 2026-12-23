@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { useTranslation } from 'next-i18next';
+import { useTranslation } from 'next-i18next/pages';
 
 /** A score from 0 to `max` as native radio buttons; nothing is preselected. */
 export function ScorePicker({

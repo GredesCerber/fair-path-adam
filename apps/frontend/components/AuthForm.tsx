@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useTranslation } from 'next-i18next';
+import { useTranslation } from 'next-i18next/pages';
 import { api } from '../lib/api';
 import { syncSocketAuthToken } from '../lib/socket';
 import { useErrorText } from '../lib/useErrorText';

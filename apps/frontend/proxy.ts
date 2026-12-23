@@ -3,7 +3,7 @@ import { detectLocale } from './lib/detectLocale';
 import { DEFAULT_LOCALE, LOCALE_COOKIE } from './lib/locales';
 
 // Addresses without a language prefix follow the remembered or browser language.
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   if (request.nextUrl.locale !== DEFAULT_LOCALE) return NextResponse.next();
   const locale = detectLocale(
     request.cookies.get(LOCALE_COOKIE)?.value,

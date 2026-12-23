@@ -36,7 +36,7 @@ A test (`apps/frontend/__tests__/i18n.test.ts`) fails on a missing key or plural
 
 ## Stack and layout
 
-TypeScript throughout. Next.js 14 (pages router), Tailwind CSS and next-i18next; Express, Socket.IO and Prisma on SQLite; pnpm workspaces with Turborepo; Jest.
+TypeScript throughout. Next.js 16 (pages router), Tailwind CSS and next-i18next; Express, Socket.IO and Prisma on SQLite; pnpm workspaces with Turborepo; Jest.
 
 ```
 apps/frontend       web client
@@ -90,7 +90,7 @@ pnpm lint
 - One server instance only, and the attempt limits live in its memory. Behind a reverse proxy, configure Express `trust proxy`, or all visitors share one address.
 - No appeals in the interface. An earlier round engine, a board-game mode and appeal logic are still in the code with their unit tests, but the server refuses their events.
 - No e-mail verification; tokens cannot be revoked.
-- Dependencies still have known advisories that need a major upgrade, Next.js 14 first of all. Do not treat this as ready for the public internet.
+- The known advisories in the dependencies are closed (December 2026), but because of the limits above do not treat this as ready for the public internet.
 
 ## Team
 

@@ -45,7 +45,7 @@ All of these are fixed, with tests in `apps/backend/src/__tests__/security.socke
 
 1. Licence: none. Co-authors wrote part of the code, so choosing one needs their agreement.
 2. The earlier round engine, board game, appeals and `packages/plugins`, `packages/ui`, `packages/game-engine` are not reachable from the app. Delete them or wire them in.
-3. Upgrade Next.js 14 and the other dependencies with open advisories (needs migration).
+3. Clear the React Compiler lint hints (`react-hooks/set-state-in-effect`, seven places) and move to React 19; Next.js 16 and the dependency advisories are done.
 4. Check `.env.example` by hand: it was not read or changed during the clean-up. The README uses `pnpm run setup` instead.
 5. Ideas not done: saving running games, token revocation.
 

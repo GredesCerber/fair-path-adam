@@ -47,3 +47,6 @@ prisma/migrations/
 
 # Local demo recording
 .demo/
+
+# Written by Next.js on every run
+next-env.d.ts

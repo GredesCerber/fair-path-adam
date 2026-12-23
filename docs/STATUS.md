@@ -8,7 +8,7 @@ A finished-looking portfolio product in three languages (EN, RU, KK), usable on 
 
 ## UX problems found (ranked)
 
-Found by reading the code and the committed 1280 px screenshots before any change (no free memory for a browser at that moment).
+Found by reading the code and the committed 1280 px screenshots before any change.
 
 1. No English and no language switch; round screens, rules, room settings and errors are Russian only.
 2. The layout is swapped by JavaScript at 768 px, which remounts the page: a typed answer is lost on rotating or resizing.

@@ -1,6 +1,6 @@
 # FairPathAdam
 
-Multiplayer game about honest choices. Co-authored student project; the repository is private.
+Multiplayer game about honest choices. Co-authored student project.
 
 ## Run and test
 

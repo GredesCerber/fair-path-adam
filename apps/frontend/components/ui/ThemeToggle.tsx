@@ -1,4 +1,4 @@
-import { useTranslation } from 'next-i18next';
+import { useTranslation } from 'next-i18next/pages';
 import { MoonIcon, SunIcon } from '@heroicons/react/24/outline';
 import { useTheme, useIsClient } from '../../lib/ThemeContext';
 

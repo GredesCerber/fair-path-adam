@@ -1,4 +1,4 @@
-import { useTranslation } from 'next-i18next';
+import { useTranslation } from 'next-i18next/pages';
 import clsx from 'clsx';
 import { useFormat } from '../../lib/format';
 import { Avatar, Badge } from '../ui';

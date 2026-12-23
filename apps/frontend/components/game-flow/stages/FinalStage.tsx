@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { useTranslation } from 'next-i18next';
+import { useTranslation } from 'next-i18next/pages';
 import { TrophyIcon } from '@heroicons/react/24/outline';
 import { useFormat, clock } from '../../../lib/format';
 import { Card, buttonClass } from '../../ui';

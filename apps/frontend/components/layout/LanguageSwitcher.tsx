@@ -1,5 +1,5 @@
 import { useRouter } from 'next/router';
-import { useTranslation } from 'next-i18next';
+import { useTranslation } from 'next-i18next/pages';
 import clsx from 'clsx';
 import { LOCALES, LOCALE_COOKIE, LOCALE_NAMES } from '../../lib/locales';
 

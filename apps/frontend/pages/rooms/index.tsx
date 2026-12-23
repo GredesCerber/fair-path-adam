@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useTranslation } from 'next-i18next';
+import { useTranslation } from 'next-i18next/pages';
 import Link from 'next/link';
 import { LockClosedIcon } from '@heroicons/react/24/outline';
 import type { RoomListItem } from '@fairpath/shared';

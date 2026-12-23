@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useTranslation } from 'next-i18next';
+import { useTranslation } from 'next-i18next/pages';
 import { Button, Card } from '../../ui';
 import { ScorePicker } from '../ScorePicker';
 import { VIRTUES, type VirtueValues } from '../virtues';

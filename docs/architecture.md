@@ -13,7 +13,7 @@ Sign-in, registration, guest tokens and room passwords are rate limited in memor
 
 ## Languages
 
-The client owns the texts (`apps/frontend/public/locales/{en,ru,kk}`); `middleware.ts` picks the language of an address without a prefix from the `NEXT_LOCALE` cookie or `Accept-Language`. The server sends error codes, every translation of a card, and the bot's answer in all three languages, so each player of one game reads their own.
+The client owns the texts (`apps/frontend/public/locales/{en,ru,kk}`); `proxy.ts` picks the language of an address without a prefix from the `NEXT_LOCALE` cookie or `Accept-Language`. The server sends error codes, every translation of a card, and the bot's answer in all three languages, so each player of one game reads their own.
 
 A host whose connection stays lost for `HOST_GRACE_MS` (15 s) is replaced by a connected player.
 

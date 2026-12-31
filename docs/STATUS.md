@@ -30,13 +30,13 @@ Found by reading the code and the committed 1280 px screenshots before any chang
 
 ## Fixes after the review of 31 December (in a draft PR)
 
-- Every answer gets a reviewer, and the reviews are shared evenly (#3).
+- Every answer is assigned a reviewer, and the reviews are shared evenly; players who are connected are preferred (#3). An answer can still stay unrated when its only reviewer leaves or does not rate.
 - `db:seed` never deletes a card and rewrites the supplied ones only with `--force` (#4).
 - The rating time set by the host is the one the game uses; the default is 90 seconds (#5).
-- A host who opens another page of the app is replaced after the same pause as one who disconnects (#6).
-- From #7: players left over after a restart, saving a card with its texts, a game without points, the "Sign in" link, `JWT_SECRET` in `.env.example`.
+- A host who opens another page of the app is replaced after the same pause as one who disconnects; the room itself stays while that tab is connected. Presence is also right with two tabs (#6).
+- From #7: players left over after a restart, saving a card with its texts, a game without points has no winner in the statistics and on the final screen, the "Sign in" link, `JWT_SECRET` in `.env.example`.
 
-Checked with `pnpm build`, `typecheck`, `lint` and `test` (110 tests). `docs/demo` and the screenshots were not recorded again.
+Checked with `pnpm build`, `typecheck`, `lint` and `test` (120 tests). `docs/demo` and the screenshots were not recorded again.
 
 Still open in #7: retrying a failed statistics write, Level and Experience on the profile, the results of the last round.
 

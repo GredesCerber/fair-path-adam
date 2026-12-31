@@ -67,6 +67,8 @@ Open the site in two browser profiles (or one normal and one private window) to 
 
 `pnpm run setup` never overwrites an existing `.env`. The database is a local SQLite file and is not part of the repository. After an update that changes the schema or the cards, run `pnpm exec prisma db push` and `pnpm run db:seed` again.
 
+`pnpm run db:seed` adds the supplied cards that are missing and leaves every existing card as it is, including the ones added or edited at `/cards`. `pnpm run db:seed -- --force` also puts the original text back into the supplied cards; edits to those are lost, cards you added stay.
+
 To let an account manage cards (at `/cards`), register it and then run:
 
 ```sh

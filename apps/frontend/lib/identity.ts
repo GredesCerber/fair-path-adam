@@ -28,6 +28,11 @@ function readValid(key: string): string | null {
   return null;
 }
 
+/** Whether this browser holds a valid account token (a guest is not signed in). */
+export function isSignedIn(): boolean {
+  return readValid(ACCESS_TOKEN_KEY) !== null;
+}
+
 let pendingGuest: Promise<string> | null = null;
 
 async function requestGuestToken(): Promise<string> {

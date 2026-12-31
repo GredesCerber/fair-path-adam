@@ -220,6 +220,19 @@ describe('gameFlowService', () => {
     });
   });
 
+  it('takes the rating time from the room settings', async () => {
+    const { voteTimerSec: _legacy, ...config } = room.config;
+    room.config = { ...config, reviewTimerSec: 120 };
+    mockedGetRoomById.mockResolvedValue(room);
+
+    await startGameFlowRound(room.id);
+
+    expect(manager.startRound).toHaveBeenCalledWith(
+      room,
+      expect.objectContaining({ reviewDurationSec: 120 }),
+    );
+  });
+
   it('bridges manager events and emits flow state updates', () => {
     const roundPayload: GameRoundLifecycleEventPayload = {
       roomId: room.id,

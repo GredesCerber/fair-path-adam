@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -11,6 +11,7 @@ import {
   UserCircleIcon,
   UsersIcon,
 } from '@heroicons/react/24/outline';
+import { isSignedIn } from '../../lib/identity';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
@@ -37,6 +38,9 @@ function Logo({ compact = false }: { compact?: boolean }) {
   );
 }
 
+// Signing in and out both open another page, which reads the token again.
+const noUpdates = () => () => undefined;
+
 /** One tree at every width, so that resizing never resets what a page holds. */
 export function AppLayout({
   title,
@@ -47,6 +51,7 @@ export function AppLayout({
 }) {
   const { t } = useTranslation('common');
   const { pathname } = useRouter();
+  const signedIn = useSyncExternalStore(noUpdates, isSignedIn, () => false);
 
   const links = (bottom: boolean) =>
     NAVIGATION.map(({ key, href, Icon }) => (
@@ -98,13 +103,15 @@ export function AppLayout({
           <div className="flex items-center gap-1 sm:gap-2">
             <LanguageSwitcher />
             <ThemeToggle />
-            <Link
-              href="/auth/login"
-              className="hidden min-h-[44px] items-center gap-2 rounded-lg px-3 font-medium text-primary hover:bg-muted sm:flex"
-            >
-              <ArrowRightEndOnRectangleIcon aria-hidden className="h-5 w-5" />
-              {t('nav.login')}
-            </Link>
+            {!signedIn && (
+              <Link
+                href="/auth/login"
+                className="hidden min-h-[44px] items-center gap-2 rounded-lg px-3 font-medium text-primary hover:bg-muted sm:flex"
+              >
+                <ArrowRightEndOnRectangleIcon aria-hidden className="h-5 w-5" />
+                {t('nav.login')}
+              </Link>
+            )}
           </div>
         </header>
 

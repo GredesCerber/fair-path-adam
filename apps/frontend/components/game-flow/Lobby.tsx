@@ -8,7 +8,7 @@ const FIELDS = [
   { key: 'roundLimit', label: 'rooms.form.rounds', min: 1, max: 20, fallback: 5 },
   { key: 'maxPlayers', label: 'rooms.form.maxPlayers', min: 2, max: 16, fallback: 8 },
   { key: 'turnTimerSec', label: 'rooms.form.answerTime', min: 30, max: 300, fallback: 120 },
-  { key: 'voteTimerSec', label: 'rooms.form.reviewTime', min: 30, max: 180, fallback: 60 },
+  { key: 'reviewTimerSec', label: 'rooms.form.reviewTime', min: 30, max: 180, fallback: 90 },
 ] as const;
 
 export function Lobby({

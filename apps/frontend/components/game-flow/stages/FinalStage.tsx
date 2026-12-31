@@ -21,7 +21,8 @@ export function FinalStage({
   const { t } = useTranslation('common');
   const { number, points } = useFormat();
   const best = Math.max(...players.map((player) => player.score));
-  const winners = players.filter((player) => player.score === best);
+  // Nobody wins a game in which nobody scored.
+  const winners = players.filter((player) => best > 0 && player.score === best);
   const won = winners.some((player) => player.playerId === currentUserId);
   const stats = [
     ['game.stats.rounds', number(rounds)],
@@ -36,11 +37,13 @@ export function FinalStage({
         <h2 className="text-2xl font-bold sm:text-3xl">
           {t(won ? 'game.youWon' : 'game.gameOver')}
         </h2>
-        <p className="text-lg text-secondary">
-          {t('game.winner', { name: winners.map((player) => player.playerName).join(', ') })}
-          {' · '}
-          {points(best)}
-        </p>
+        {winners.length > 0 && (
+          <p className="text-lg text-secondary">
+            {t('game.winner', { name: winners.map((player) => player.playerName).join(', ') })}
+            {' · '}
+            {points(best)}
+          </p>
+        )}
       </div>
 
       <dl className="grid grid-cols-3 gap-2">

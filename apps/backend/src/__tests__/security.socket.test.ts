@@ -225,6 +225,17 @@ describe('identity', () => {
   });
 });
 
+describe('the profile', () => {
+  it('limits the length of the profile name', async () => {
+    const owner = await player();
+    const save = async (displayName: string) =>
+      (await api('PUT', '/profile', { displayName }, owner.token)).body.profile
+        .displayName;
+    expect(await save('Aigerim')).toBe('Aigerim');
+    expect(await save('n'.repeat(60))).toBe('n'.repeat(40));
+  });
+});
+
 describe('the bot account', () => {
   it('cannot be signed in to', async () => {
     await lobby(2, { botEnabled: true });
@@ -273,6 +284,17 @@ describe('robustness', () => {
     const room = await prisma.room.findUnique({ where: { id: roomId } });
     expect(room.turnTimerSec).toBeLessThanOrEqual(600);
     expect(room.roundLimit).toBeLessThanOrEqual(20);
+  });
+
+  it('plays with the rating time that the host has set', async () => {
+    const { players, roomId } = await lobby(2);
+    const saved = await emit(players[0].socket, 'room:config:update', {
+      roomId,
+      patch: { reviewTimerSec: 120 },
+    });
+    expect(saved.data.config.reviewTimerSec).toBe(120);
+    await emit(players[0].socket, 'room:start', { roomId });
+    expect((await flowOf(players[0], roomId)).config.reviewDurationSec).toBe(120);
   });
 
   it('marks a player disconnected and active again on rejoin', async () => {
@@ -337,6 +359,38 @@ describe('access control', () => {
     expect((await api('POST', '/cards', card, other.token)).status).toBe(403);
     expect((await api('POST', '/cards', card, admin.token)).status).toBe(201);
     await prisma.card.delete({ where: { key: 'admin-made' } });
+  });
+
+  it('saves a card and its texts together or not at all', async () => {
+    const admin = await player();
+    await prisma.user.update({
+      where: { id: admin.userId },
+      data: { isAdmin: true },
+    });
+    const card = {
+      key: 'edited-card',
+      category: 'HONESTY',
+      translations: [{ locale: 'ru', title: 'before', body: 'b' }],
+    };
+    const { id } = (await api('POST', '/cards', card, admin.token)).body.card;
+    const save = (key: string, title: string) =>
+      api(
+        'PUT',
+        `/cards/${id}`,
+        { key, translations: [{ locale: 'ru', title, body: 'b' }] },
+        admin.token,
+      );
+    const titles = async () =>
+      (await prisma.cardTranslation.findMany({ where: { cardId: id } })).map(
+        (item: { title: string }) => item.title,
+      );
+
+    // The key belongs to another card.
+    expect((await save('test-card-0', 'after')).status).toBe(500);
+    expect(await titles()).toEqual(['before']);
+    expect((await save('edited-card', 'after')).status).toBe(200);
+    expect(await titles()).toEqual(['after']);
+    await prisma.card.delete({ where: { id } });
   });
 
   it('does not make an administrator of whoever registers a listed address', async () => {
@@ -483,6 +537,42 @@ describe('a host who loses the connection', () => {
     expect(await hostOf(roomId)).toBe(second.userId);
   }, 20_000);
 
+  it('passes the role when the host opens another page of the app', async () => {
+    const { players, roomId } = await lobby(2);
+    const [host, second] = players;
+    const hostStatus = async () =>
+      (
+        await prisma.player.findFirst({
+          where: { roomId, userId: host.userId },
+        })
+      ).status;
+    expect((await emit(host.socket, 'room:away', { roomId })).ok).toBe(true);
+    expect(await hostStatus()).toBe('DISCONNECTED');
+    await sleep(600);
+    expect(host.socket.connected).toBe(true);
+    expect(await hostOf(roomId)).toBe(second.userId);
+
+    expect((await emit(host.socket, 'room:join', { roomId })).ok).toBe(true);
+    expect(await hostStatus()).toBe('ACTIVE');
+  });
+
+  it('keeps the role for a host who comes back to the page at once', async () => {
+    const { players, roomId } = await lobby(2);
+    const [host] = players;
+    // Not awaited one by one: a quick player does not wait for the answers.
+    await Promise.all([
+      emit(host.socket, 'room:join', { roomId }),
+      emit(host.socket, 'room:away', { roomId }),
+      emit(host.socket, 'room:join', { roomId }),
+    ]);
+    await sleep(600);
+    expect(await hostOf(roomId)).toBe(host.userId);
+    const record = await prisma.player.findFirst({
+      where: { roomId, userId: host.userId },
+    });
+    expect(record.status).toBe('ACTIVE');
+  });
+
   it('keeps the role for a host who only reloads the page', async () => {
     const { players, roomId } = await lobby(2);
     players[0].socket.disconnect();
@@ -490,6 +580,118 @@ describe('a host who loses the connection', () => {
     await emit(back, 'room:join', { roomId });
     await sleep(600);
     expect(await hostOf(roomId)).toBe(players[0].userId);
+  });
+});
+
+describe('two tabs of one player', () => {
+  const statusOf = async (roomId: string, { userId }: Player) =>
+    (await prisma.player.findFirst({ where: { roomId, userId } })).status;
+  // Holds the next join back after it has been stored, before the tab is in.
+  const slowNextJoin = (wait: () => Promise<unknown>) => {
+    const service = require('../services/roomService');
+    const { joinRoom } = service;
+    jest.spyOn(service, 'joinRoom').mockImplementationOnce(async (input) => {
+      const room = await joinRoom(input);
+      await wait();
+      return room;
+    });
+  };
+  afterEach(() => jest.restoreAllMocks());
+
+  it.each(['closes the page', 'disconnects'])(
+    'shows a player as present when one tab joins while the other %s',
+    async (exit) => {
+      const { players, roomId } = await lobby(2);
+      const [, second] = players;
+      const otherTab = await open({ token: second.token });
+      slowNextJoin(() => sleep(300));
+      const joined = emit(otherTab, 'room:join', { roomId });
+      await sleep(100);
+      if (exit === 'disconnects') second.socket.disconnect();
+      else second.socket.emit('room:away', { roomId });
+      expect((await joined).ok).toBe(true);
+      await sleep(300);
+      expect(await statusOf(roomId, second)).toBe('ACTIVE');
+    },
+  );
+
+  it('does not show a player whose connection closed during the join', async () => {
+    const { players, roomId } = await lobby(2);
+    const [, second] = players;
+    second.socket.disconnect();
+    await sleep(200);
+    const back = await open({ token: second.token });
+    slowNextJoin(() => sleep(300));
+    back.emit('room:join', { roomId });
+    await sleep(100);
+    back.disconnect();
+    await sleep(600);
+    expect(await statusOf(roomId, second)).toBe('DISCONNECTED');
+  });
+
+  it('does not wait for a join that never ends', async () => {
+    process.env.TURN_LIMIT_MS = '300';
+    try {
+      const { players, roomId } = await lobby(2);
+      const [, second] = players;
+      slowNextJoin(() => new Promise(() => undefined));
+      second.socket.emit('room:join', { roomId });
+      const ack = await emit(second.socket, 'room:join', { roomId });
+      expect(ack.ok).toBe(true);
+    } finally {
+      delete process.env.TURN_LIMIT_MS;
+    }
+  }, 20_000);
+});
+
+describe('the cleanup of idle rooms', () => {
+  const exists = async (roomId: string) =>
+    Boolean(await prisma.room.findUnique({ where: { id: roomId } }));
+  // Runs the cleanup as if nothing had happened in the room for ten minutes.
+  const cleanUpLater = async (roomId: string) => {
+    const { purgeStaleRooms } = require('../services/roomService');
+    const past = new Date(Date.now() - 10 * 60_000);
+    await prisma.player.updateMany({
+      where: { roomId },
+      data: { lastActiveAt: past },
+    });
+    await prisma.room.update({
+      where: { id: roomId },
+      data: { updatedAt: past },
+    });
+    await purgeStaleRooms();
+  };
+
+  it('keeps the room of a player who is on another page of the app', async () => {
+    const { players, roomId } = await lobby(1);
+    const [host] = players;
+    await emit(host.socket, 'room:away', { roomId });
+    await cleanUpLater(roomId);
+    expect(await exists(roomId)).toBe(true);
+    expect((await emit(host.socket, 'room:join', { roomId })).ok).toBe(true);
+
+    // Closing the tab there starts the usual idle time, not less.
+    await emit(host.socket, 'room:away', { roomId });
+    await cleanUpLater(roomId);
+    host.socket.disconnect();
+    await sleep(300);
+    const { purgeStaleRooms } = require('../services/roomService');
+    await purgeStaleRooms();
+    expect(await exists(roomId)).toBe(true);
+    await cleanUpLater(roomId);
+    expect(await exists(roomId)).toBe(false);
+  });
+
+  it('does not keep it for a player who has left in another tab', async () => {
+    const { players, roomId } = await lobby(2);
+    const [host, second] = players;
+    const otherTab = await open({ token: second.token });
+    await emit(second.socket, 'room:away', { roomId });
+    await emit(otherTab, 'room:leave', { roomId });
+    host.socket.disconnect();
+    await sleep(300);
+    await cleanUpLater(roomId);
+    expect(await exists(roomId)).toBe(false);
   });
 });
 
@@ -632,4 +834,62 @@ describe('a round of the game', () => {
     const room = await prisma.room.findUnique({ where: { id: roomId } });
     expect(room.status).toBe('FINISHED');
   }, 40_000);
+
+  it('has no winner when nobody scored', async () => {
+    const { players, roomId } = await lobby(2);
+    await emit(players[0].socket, 'room:start', { roomId });
+    await emit(players[0].socket, 'game:endRound', { roomId });
+    await sleep(500);
+    for (const { userId } of players) {
+      const stats = await prisma.user.findUnique({ where: { id: userId } });
+      expect([stats.gamesPlayed, stats.gamesWon]).toEqual([1, 0]);
+    }
+  }, 20_000);
+});
+
+describe('the reviewers of a round', () => {
+  it('count only while they are connected', async () => {
+    const { getFlowState } = require('../services/gameFlowService');
+    // By chance alone the silent player gets this answer in half of the rounds.
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const { players, roomId, ids } = await lobby(3, { roundLimit: 2 });
+      const [host, second] = players;
+      await emit(host.socket, 'room:start', { roomId });
+      for (const [index, p] of [host, second].entries()) {
+        await emit(p.socket, 'game:submitAnswer', {
+          roomId,
+          playerId: ids[index],
+          text: 'answer',
+        });
+      }
+      await emit(second.socket, 'room:away', { roomId });
+      await emit(host.socket, 'game:endRound', { roomId });
+      const { answers, reviewAssignments } = getFlowState(roomId).currentRound;
+      const ratedBySilentPlayer = reviewAssignments.find(
+        (item: any) => item.reviewerId === ids[2],
+      ).answerId;
+      expect(
+        answers.find((item: any) => item.id === ratedBySilentPlayer).playerId,
+      ).toBe(ids[0]);
+    }
+  }, 30_000);
+});
+
+describe('a restart of the server', () => {
+  it('counts nobody as present until they join again', async () => {
+    const { markEveryoneDisconnected } = require('../services/roomService');
+    const { players, roomId } = await lobby(2, { botEnabled: true });
+    const absent = async () =>
+      (
+        await prisma.player.findMany({
+          where: { roomId, status: 'DISCONNECTED' },
+        })
+      )
+        .map((item: { userId: string }) => item.userId)
+        .sort();
+    await markEveryoneDisconnected();
+    expect(await absent()).toEqual(players.map((p) => p.userId).sort());
+    await emit(players[0].socket, 'room:join', { roomId });
+    expect(await absent()).toEqual([players[1].userId]);
+  });
 });

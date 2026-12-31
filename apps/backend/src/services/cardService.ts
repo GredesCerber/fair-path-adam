@@ -175,21 +175,16 @@ export async function updateCard(input: UpdateCardInput) {
   if (updateData.payload !== undefined)
     data.payload = JSON.stringify(updateData.payload);
 
-  // Handle translations separately
+  // Part of the same write: either the card and its texts are saved, or neither.
   if (translations && translations.length > 0) {
-    // Delete existing translations and create new ones
-    await prisma.cardTranslation.deleteMany({
-      where: { cardId: id },
-    });
-
-    await prisma.cardTranslation.createMany({
-      data: translations.map((t) => ({
-        cardId: id,
+    data.translations = {
+      deleteMany: {},
+      create: translations.map((t) => ({
         locale: t.locale.toLowerCase(),
         title: t.title,
         body: t.body,
       })),
-    });
+    };
   }
 
   const updated = await prisma.card.update({

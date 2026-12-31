@@ -13,7 +13,7 @@ export interface RoomConfig {
   roundLimit?: number;
   maxPlayers?: number;
   turnTimerSec?: number;
-  voteTimerSec?: number;
+  reviewTimerSec?: number;
   botEnabled?: boolean;
 }
 
@@ -77,6 +77,7 @@ export function useRoomState(roomId?: string | null): UseRoomStateReturn {
   const leaveRoom = useCallback(() => {
     if (!roomId) return;
     getSocket().emit('room:leave', { roomId }, () => undefined);
+    activeRoomId.current = null;
     setState(null);
     setError(null);
   }, [roomId]);
@@ -152,6 +153,12 @@ export function useRoomState(roomId?: string | null): UseRoomStateReturn {
       socket.off('room:state', handleRoomState);
       socket.off('room:deleted', handleDeleted);
       socket.off('connect', rejoin);
+      // The connection outlives the page, so the server has to be told; after
+      // "Leave" it already knows, and a lost connection says it by itself.
+      if (activeRoomId.current === roomId && socket.connected) {
+        socket.emit('room:away', { roomId });
+      }
+      activeRoomId.current = null;
     };
   }, [roomId, joinRoom]);
 

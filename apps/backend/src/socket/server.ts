@@ -401,9 +401,14 @@ export function registerSocketServer(server: http.Server) {
           timers: state.timers,
         };
         io.to(room.id).emit('room:phase-changed', phasePayload);
-        await startGameFlowRound(room.id);
         sendAck(ack, state);
       } catch (err) {
+        // The players may have missed the state of a room that already runs.
+        if ((err as Error).message === 'room_already_started') {
+          await emitRoomState(io, payload.roomId).catch((error) => {
+            console.warn('[socket] room state not sent', error);
+          });
+        }
         handleSocketError(socket, ack, err, 'start_failed');
       }
     });

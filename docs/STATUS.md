@@ -38,7 +38,7 @@ Found by reading the code and the committed 1280 px screenshots before any chang
 
 Checked with `pnpm build`, `typecheck`, `lint` and `test` (120 tests). `docs/demo` and the screenshots were not recorded again.
 
-## The rest of #7 (in a draft PR)
+## The rest of #7 (merged, #9)
 
 - `game:finalize` can repeat a failed statistics write, and a repeat never counts a game twice or changes its duration. A request during a running save gets the result of that save. The web client has no button for it.
 - Every player sees the scores of the last round and opens the final table with a button. The statistics are still saved when the round ends; a game of one round goes straight to the table.
@@ -47,6 +47,15 @@ Checked with `pnpm build`, `typecheck`, `lint` and `test` (120 tests). `docs/dem
 - The lobby shows FairBot with the "Bot" label.
 
 Checked with `pnpm build`, `typecheck`, `lint` and `test` (129 tests), not in a browser. The demo recorder presses the new button, but the demo and the screenshots were not recorded again.
+
+## A round that could not be started (in a draft PR)
+
+- When the cards of the next round cannot be loaded, the finished round stays on the screen and the host's "Next round" works again. The round is counted once and the game keeps its results.
+- The room leaves the lobby only together with a running first round, so a "Start" that fails before the room is saved can be pressed again.
+- A second press of "Start" or "Next round" while a round is starting gets the result of that start.
+- When the room was saved but could not be read back, the host sees an error and the page still shows the lobby, although the game runs. The next "Start" answers that the game has already started and sends the current room to everyone.
+
+Checked with `pnpm build`, `typecheck`, `lint` and `test` (136 tests), not in a browser.
 
 ## Next
 

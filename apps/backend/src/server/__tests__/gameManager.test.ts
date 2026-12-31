@@ -402,6 +402,82 @@ describe('GameManager submissions', () => {
     expect(scoreboardEntry?.rounds.at(-1)?.totalPoints).toBeCloseTo(9);
   });
 
+  describe('starting the next round', () => {
+    const cards = jest.fn();
+
+    beforeEach(async () => {
+      cards.mockReset();
+      cards.mockImplementation(async ({ playerCount }) =>
+        Array.from({ length: playerCount }, (_, index) => ({
+          id: `card-${index + 1}`,
+          title: `Card ${index + 1}`,
+          description: 'Be fair',
+          honesty: 1,
+          justice: 1,
+          responsibility: 1,
+        })),
+      );
+      manager = new GameManager({
+        now,
+        cardProvider: cards,
+        defaultConfig: { totalRounds: 2 },
+      });
+      await manager.startRound(room);
+      manager.submitAnswer(room.id, 'player-1', 'First answer');
+      manager.endRound(room.id);
+    });
+
+    it('keeps the finished round when it fails, and can be repeated', async () => {
+      const finalResults = jest.fn();
+      manager.on('game:finalResults', finalResults);
+      const before = manager.getState(room.id);
+
+      for (const attempt of [1, 2]) {
+        cards.mockRejectedValueOnce(new Error(`database is locked ${attempt}`));
+        await expect(manager.nextRound(room)).rejects.toThrow(
+          `database is locked ${attempt}`,
+        );
+      }
+      // A player who reconnects now sees the results of the finished round.
+      expect(manager.getState(room.id)).toEqual(before);
+
+      expect((await manager.nextRound(room))?.roundNumber).toBe(2);
+      const state = manager.getState(room.id);
+      expect(state?.phase).toBe('answerPhase');
+      expect(state?.completedRounds.map((item) => item.roundNumber)).toEqual([
+        1,
+      ]);
+
+      manager.submitAnswer(room.id, 'player-1', 'Second answer');
+      manager.endRound(room.id);
+      expect(finalResults).toHaveBeenCalledTimes(1);
+      const { rounds, scoreboard } = finalResults.mock.calls[0][0].results;
+      expect(rounds.map((item: any) => item.roundNumber)).toEqual([1, 2]);
+      expect(scoreboard[0].rounds).toHaveLength(2);
+    });
+
+    it('gives a request during a running start the result of that start', async () => {
+      const roundStart = jest.fn();
+      manager.on('round:start', roundStart);
+      cards.mockClear();
+      const twice = () =>
+        Promise.allSettled([manager.nextRound(room), manager.nextRound(room)]);
+
+      cards.mockRejectedValueOnce(new Error('database is locked'));
+      const failed = await twice();
+      expect(failed.map((item) => item.status)).toEqual(['rejected', 'rejected']);
+      expect(roundStart).not.toHaveBeenCalled();
+
+      const started = await twice();
+      expect(
+        started.map((item) => item.status === 'fulfilled' && item.value?.roundNumber),
+      ).toEqual([2, 2]);
+      expect(cards).toHaveBeenCalledTimes(2);
+      expect(roundStart).toHaveBeenCalledTimes(1);
+      expect(manager.getState(room.id)?.completedRounds).toHaveLength(1);
+    });
+  });
+
   it('normalizes pending appeal queue positions', async () => {
     await manager.startRound(room);
     const snapshot = manager.getState(room.id)?.currentRound;

@@ -583,6 +583,57 @@ describe('a host who loses the connection', () => {
   });
 });
 
+describe('the cleanup of idle rooms', () => {
+  const exists = async (roomId: string) =>
+    Boolean(await prisma.room.findUnique({ where: { id: roomId } }));
+  // Runs the cleanup as if nothing had happened in the room for ten minutes.
+  const cleanUpLater = async (roomId: string) => {
+    const { purgeStaleRooms } = require('../services/roomService');
+    const past = new Date(Date.now() - 10 * 60_000);
+    await prisma.player.updateMany({
+      where: { roomId },
+      data: { lastActiveAt: past },
+    });
+    await prisma.room.update({
+      where: { id: roomId },
+      data: { updatedAt: past },
+    });
+    await purgeStaleRooms();
+  };
+
+  it('keeps the room of a player who is on another page of the app', async () => {
+    const { players, roomId } = await lobby(1);
+    const [host] = players;
+    await emit(host.socket, 'room:away', { roomId });
+    await cleanUpLater(roomId);
+    expect(await exists(roomId)).toBe(true);
+    expect((await emit(host.socket, 'room:join', { roomId })).ok).toBe(true);
+
+    // Closing the tab there starts the usual idle time, not less.
+    await emit(host.socket, 'room:away', { roomId });
+    await cleanUpLater(roomId);
+    host.socket.disconnect();
+    await sleep(300);
+    const { purgeStaleRooms } = require('../services/roomService');
+    await purgeStaleRooms();
+    expect(await exists(roomId)).toBe(true);
+    await cleanUpLater(roomId);
+    expect(await exists(roomId)).toBe(false);
+  });
+
+  it('does not keep it for a player who has left in another tab', async () => {
+    const { players, roomId } = await lobby(2);
+    const [host, second] = players;
+    const otherTab = await open({ token: second.token });
+    await emit(second.socket, 'room:away', { roomId });
+    await emit(otherTab, 'room:leave', { roomId });
+    host.socket.disconnect();
+    await sleep(300);
+    await cleanUpLater(roomId);
+    expect(await exists(roomId)).toBe(false);
+  });
+});
+
 describe('the bot answer stays on the server', () => {
   it('is not part of the public card list', async () => {
     await prisma.card.create({

@@ -25,6 +25,8 @@ import {
   deleteRoom,
   commitFinalScoreboard,
   markPlayerDisconnected,
+  setAwayCheck,
+  touchDisconnectedPlayer,
   transferHost,
 } from '../services/roomService';
 import {
@@ -56,6 +58,8 @@ type SocketData = {
   sessionId?: string | null;
   roles?: string[];
   lastHeartbeatAt?: number;
+  /** Rooms whose page this tab has closed without leaving them. */
+  awayFrom?: Set<string>;
 };
 
 type TypedServer = Server<
@@ -133,6 +137,12 @@ export function registerSocketServer(server: http.Server) {
     });
   });
 
+  setAwayCheck((roomId, userId) =>
+    [...io.sockets.sockets.values()].some(
+      ({ data }) => data.userId === userId && data.awayFrom?.has(roomId),
+    ),
+  );
+
   // A host who drops out would leave the others waiting: after a pause long
   // enough for a page reload, the role passes to a player who is still here.
   const hostChecks = new Map<string, NodeJS.Timeout>();
@@ -201,6 +211,13 @@ export function registerSocketServer(server: http.Server) {
       for (const roomId of socket.rooms) {
         if (roomId !== socket.id) void markAbsent(roomId);
       }
+      const { userId, awayFrom } = socket.data;
+      for (const roomId of awayFrom ?? []) {
+        if (!userId) break;
+        void touchDisconnectedPlayer(roomId, userId).catch((error) => {
+          console.warn('[socket] disconnect handler failed', error);
+        });
+      }
     });
 
     // The page of the room was closed, but the tab keeps its connection.
@@ -210,6 +227,7 @@ export function registerSocketServer(server: http.Server) {
         const { roomId } = payload;
         if (socket.rooms.has(roomId) && roomId !== socket.id) {
           await socket.leave(roomId);
+          (socket.data.awayFrom ??= new Set()).add(roomId);
           await markAbsent(roomId);
         }
         sendAckVoid(ack);
@@ -287,6 +305,7 @@ export function registerSocketServer(server: http.Server) {
           clearAttempts(LIMITS.roomPassword, attempt);
         }
         socket.join(room.id);
+        socket.data.awayFrom?.delete(room.id);
         const state = await emitRoomState(io, room.id);
         if (state.timeline) {
           socket.emit('room:timeline', state.timeline);
@@ -308,6 +327,7 @@ export function registerSocketServer(server: http.Server) {
       try {
         const userId = requireUserId(socket);
         const result = await leaveRoom({ roomId: payload.roomId, userId });
+        socket.data.awayFrom?.delete(payload.roomId);
         if (result.deleted) {
           io.to(payload.roomId).emit('room:deleted', result.deleted);
           io.in(payload.roomId).socketsLeave(payload.roomId);

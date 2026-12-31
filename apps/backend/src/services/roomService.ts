@@ -664,6 +664,18 @@ type RoomDeletionExecutor = (
 
 let purgeRoomDeletionExecutor: RoomDeletionExecutor = performRoomDeletion;
 
+type AwayCheck = (roomId: string, userId: string) => boolean;
+
+let isAway: AwayCheck = () => false;
+
+/**
+ * Tells the cleanup who has only closed the page of a room, for example to
+ * read the rules, and is still connected. Such a player keeps the room.
+ */
+export function setAwayCheck(check: AwayCheck): void {
+  isAway = check;
+}
+
 export async function purgeStaleRooms(
   options: PurgeStaleRoomsOptions = {},
 ): Promise<{
@@ -728,7 +740,9 @@ export async function purgeStaleRooms(
     );
     const hasHumanPlayers = humanPlayers.length > 0;
     const anyHumanActive = humanPlayers.some(
-      (p) => p.status !== 'LEFT' && p.status !== 'DISCONNECTED',
+      (p) =>
+        p.status !== 'LEFT' &&
+        (p.status !== 'DISCONNECTED' || isAway(candidate.id, p.userId)),
     );
     const anyHumanRecent = humanPlayers.some((p) => {
       if (!p.lastActiveAt) return false;
@@ -1573,6 +1587,17 @@ export async function markPlayerDisconnected(
     await persistRoomSnapshot(room);
   }
   return true;
+}
+
+/** Restarts the idle time of a room when a player who was away disconnects. */
+export async function touchDisconnectedPlayer(
+  roomId: string,
+  userId: string,
+): Promise<void> {
+  await prisma.player.updateMany({
+    where: { roomId, userId, status: 'DISCONNECTED' },
+    data: { lastActiveAt: new Date() },
+  });
 }
 
 /**

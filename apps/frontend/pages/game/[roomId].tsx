@@ -49,15 +49,20 @@ export default function GameRoomPage() {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    getUserId()
-      .then(setCurrentUserId)
-      .catch(() => setCurrentUserId(null));
     // Drives the countdowns.
     const timer = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(timer);
   }, []);
 
   const room = useRoomState(roomId);
+  // The first request for an identity can fail. Who has joined a room has one,
+  // so ask again then.
+  const joined = Boolean(room.state);
+  useEffect(() => {
+    getUserId()
+      .then(setCurrentUserId)
+      .catch(() => setCurrentUserId(null));
+  }, [joined]);
   const game = useGameFlow(roomId);
   const { flow } = game;
 

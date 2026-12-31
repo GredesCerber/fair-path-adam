@@ -402,6 +402,58 @@ describe('GameManager submissions', () => {
     expect(scoreboardEntry?.rounds.at(-1)?.totalPoints).toBeCloseTo(9);
   });
 
+  it('gives equal totals to answers with the same scores in another order', async () => {
+    manager = new GameManager({
+      now,
+      cardProvider: async ({ playerCount }) =>
+        Array.from({ length: playerCount }, (_, index) => ({
+          id: `card-${index + 1}`,
+          title: `Card ${index + 1}`,
+          description: 'Be fair',
+          honesty: 3,
+          justice: 3,
+          responsibility: 3,
+        })),
+    });
+    room.players = ['a', 'b', 'c', 'd', 'e', 'f'].map((id, position) =>
+      makePlayer(id, { position }),
+    );
+    await manager.startRound(room);
+    manager.submitAnswer(room.id, 'a', 'First answer');
+    manager.submitAnswer(room.id, 'b', 'Second answer');
+    await jest.advanceTimersByTimeAsync(
+      manager.getState(room.id)!.config.answerDurationSec * 1000,
+    );
+
+    // Three reviewers each: the averages are 4/3, 5/3 and 1/3 in some order.
+    const { answers, reviewAssignments } = manager.getState(room.id)!.currentRound!;
+    for (const { id, playerId } of answers) {
+      const reviewers = reviewAssignments.filter((item) => item.answerId === id);
+      expect(reviewers).toHaveLength(3);
+      reviewers.forEach(({ reviewerId, answerId }, index) => {
+        const [four, five, one] = [[1, 1, 2], [1, 2, 2], [0, 0, 1]].map(
+          (values) => values[index],
+        );
+        const [honesty, justice, responsibility] =
+          playerId === 'a' ? [four, five, one] : [one, four, five];
+        manager.submitRating(room.id, {
+          reviewerId,
+          answerId,
+          honesty,
+          justice,
+          responsibility,
+        });
+      });
+    }
+    manager.endRound(room.id);
+
+    const totalOf = (playerId: string) =>
+      manager.getState(room.id)!.scoreboard.find((entry) => entry.playerId === playerId)!
+        .totalPoints;
+    expect(totalOf('a')).toBeCloseTo(10 / 3);
+    expect(totalOf('a')).toBe(totalOf('b'));
+  });
+
   describe('starting the next round', () => {
     const cards = jest.fn();
 

@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-31.
+Updated 2027-01-01. The project is at its finish line: only new breakage gets fixed.
 
 ## Goal
 
@@ -48,7 +48,7 @@ Checked with `pnpm build`, `typecheck`, `lint` and `test` (120 tests). `docs/dem
 
 Checked with `pnpm build`, `typecheck`, `lint` and `test` (129 tests), not in a browser. The demo recorder presses the new button, but the demo and the screenshots were not recorded again.
 
-## A round that could not be started (in a draft PR)
+## A round that could not be started (merged, #10)
 
 - When the cards of the next round cannot be loaded, the finished round stays on the screen and the host's "Next round" works again. The round is counted once and the game keeps its results.
 - The room leaves the lobby only together with a running first round, so a "Start" that fails before the room is saved can be pressed again.
@@ -57,7 +57,19 @@ Checked with `pnpm build`, `typecheck`, `lint` and `test` (129 tests), not in a 
 
 Checked with `pnpm build`, `typecheck`, `lint` and `test` (136 tests), not in a browser.
 
+## The last round of fixes
+
+- When a player answers and drops out before the rating, the connected authors rate one another, and a connected player without an answer still stands in. The answer of the absent player can stay unrated. In a game of two, the answer of the one who stayed stays unrated too, because nobody else can rate it.
+- What this costs: a player who is offline at the moment the rating starts gets no points for that round, even if they come back seconds later. Before, it was a player who stayed who could lose the points. The exceptions are a connected player without an answer, who can take that answer, and several absent authors who come back and rate one another.
+- The win in the statistics goes to the highest total as it was scored, before rounding, like on the final screen. Equal totals still share the win.
+- When the first request for a guest identity fails, the page repeats it after a pause and then recognises the player without a reload. Meanwhile it shows "No connection to the server". The pause doubles up to 30 seconds while the requests fail. A browser that cannot store the guest token uses it until a reload.
+- Left as it is: when the cards run out in the middle of a game (an administrator deleted them), the host can only try again. Ending the game early needs a new button and text.
+
+Checked with `pnpm build`, `typecheck`, `lint` and `test` (153 tests), not in a browser.
+
 ## Next
+
+Nothing is planned for the agent. These wait for the owner:
 
 - Ask a Kazakh speaker to read the texts.
 - An existing local database needs `pnpm exec prisma db push`, `pnpm run db:seed` (with `-- --force` to replace the texts of the supplied cards, for example if it still has the old `kz` ones), and `pnpm run admin:grant -- <email>` for the card manager (`ADMIN_EMAILS` is no longer read).
@@ -70,7 +82,7 @@ Checked with `pnpm build`, `typecheck`, `lint` and `test` (136 tests), not in a 
 
 All of these are fixed, with tests in `apps/backend/src/__tests__/security.socket.test.ts` and `apps/backend/src/server/__tests__/reviewAssignment.test.ts`. The game page now uses the existing round screens with the server's `GameManager` flow.
 
-## Next steps (owner's decisions)
+## Open decisions of the owner
 
 1. Licence: none. Co-authors wrote part of the code, so choosing one needs their agreement.
 2. The earlier round engine, board game, appeals and `packages/plugins`, `packages/ui`, `packages/game-engine` are not reachable from the app. Delete them or wire them in.

@@ -121,6 +121,68 @@ describe('review assignments', () => {
     }
   });
 
+  it.each([
+    [3, 1],
+    [4, 1],
+    [5, 2],
+    [6, 4],
+  ])(
+    'gives the players who stayed a present reviewer when %i answer and %i drop out',
+    async (count, gone) => {
+      const players = Array.from({ length: count }, (_, index) =>
+        player(`p${index}`, index),
+      );
+      const stayed = players.slice(gone).map(({ id }) => id);
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        const manager = createManager((_roomId, userId) =>
+          stayed.includes(userId.replace('-user', '')),
+        );
+        await manager.startRound({ ...room, players } as Room);
+        for (const { id } of players) {
+          manager.submitAnswer(room.id, id, `answer of ${id}`);
+        }
+        const { answers, reviewAssignments } = manager.endRound(room.id);
+        manager.destroy(room.id);
+        const authorOf = (answerId: string) =>
+          answers.find((answer) => answer.id === answerId)?.playerId;
+        // Everybody still gets one answer to rate, never their own.
+        expect(reviewAssignments.map((item) => item.reviewerId).sort()).toEqual(
+          players.map(({ id }) => id),
+        );
+        for (const item of reviewAssignments) {
+          expect(authorOf(item.answerId)).not.toBe(item.reviewerId);
+        }
+        expect(
+          reviewAssignments
+            .filter((item) => stayed.includes(item.reviewerId))
+            .map((item) => authorOf(item.answerId))
+            .sort(),
+        ).toEqual(stayed);
+      }
+    },
+  );
+
+  it('lets a free player stand in for one of several absent reviewers', async () => {
+    const players = ['p0', 'p1', 'p2', 'p3', 'p4'].map(player);
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      // p0 and p1 answer and close the game; p4 is here but has not answered.
+      const manager = createManager(
+        (_roomId, userId) => !['p0-user', 'p1-user'].includes(userId),
+      );
+      await manager.startRound({ ...room, players } as Room);
+      for (const id of ['p0', 'p1', 'p2', 'p3']) {
+        manager.submitAnswer(room.id, id, `answer of ${id}`);
+      }
+      const { answers, reviewAssignments } = manager.endRound(room.id);
+      manager.destroy(room.id);
+      const rated = reviewAssignments
+        .filter((item) => ['p2', 'p3', 'p4'].includes(item.reviewerId))
+        .map(({ answerId }) => answers.find(({ id }) => id === answerId)?.playerId);
+      expect(rated).toEqual(expect.arrayContaining(['p2', 'p3']));
+      expect(new Set(rated).size).toBe(3);
+    }
+  });
+
   it('lets everybody else rate a single answer', async () => {
     const pairs = await assignmentsOf(4, 1);
     expect(pairs.map(([reviewer]) => reviewer).sort()).toEqual([

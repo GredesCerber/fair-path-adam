@@ -3,11 +3,21 @@ import { cards } from './data/cards';
 
 const prisma = new PrismaClient();
 
+// Administrators add and edit cards too, so an existing card is left as it is.
+// `--force` puts the supplied text back into the cards of this list; cards that
+// are not in the list are never touched.
+const force = process.argv.includes('--force');
+
 async function seedCards() {
-  const desiredKeys = new Set(cards.map((card) => card.key));
-  const existingCards = await prisma.card.findMany({ select: { id: true, key: true } });
+  const existingCards = await prisma.card.findMany({ select: { key: true } });
+  const existingKeys = new Set(existingCards.map((card) => card.key));
+  let written = 0;
 
   for (const card of cards) {
+    if (existingKeys.has(card.key) && !force) {
+      continue;
+    }
+    written += 1;
     const tagString = card.tags.join(',');
     const payloadString = JSON.stringify(card.payload);
 
@@ -54,20 +64,13 @@ async function seedCards() {
     });
   }
 
-  const cardsToRemove = existingCards.filter((entry) => !desiredKeys.has(entry.key));
-  if (cardsToRemove.length > 0) {
-    await prisma.card.deleteMany({
-      where: { id: { in: cardsToRemove.map((entry) => entry.id) } },
-    });
-  }
-
-  return { total: cards.length, removed: cardsToRemove.length };
+  return { written, unchanged: cards.length - written };
 }
 
 async function main() {
   try {
-    const { total, removed } = await seedCards();
-    console.log(`✅ Seeded ${total} cards (${removed} removed)`);
+    const { written, unchanged } = await seedCards();
+    console.log(`✅ Seeded ${written} cards (${unchanged} left unchanged)`);
   } catch (error) {
     console.error('❌ Failed to seed cards');
     console.error(error);

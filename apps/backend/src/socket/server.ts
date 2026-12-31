@@ -171,6 +171,32 @@ export function registerSocketServer(server: http.Server) {
     hostChecks.set(roomId, timer);
   };
 
+  // The joins, page exits and disconnections of one person take effect one
+  // after another, in all their tabs: otherwise a tab that is just entering a
+  // room could be overlooked when another one leaves it.
+  const turns = new Map<string, Promise<void>>();
+  const takeTurn = async (socket: TypedSocket): Promise<() => void> => {
+    const key = socket.data.userId ?? socket.id;
+    const previous = turns.get(key);
+    let endTurn!: () => void;
+    const turn = new Promise<void>((resolve) => {
+      endTurn = resolve;
+    });
+    turns.set(key, turn);
+    await previous;
+    // A request that hangs must not hold up the next ones for good.
+    const limit = setTimeout(
+      endTurn,
+      Number(process.env.TURN_LIMIT_MS) || 10_000,
+    );
+    limit.unref();
+    return () => {
+      clearTimeout(limit);
+      endTurn();
+      if (turns.get(key) === turn) turns.delete(key);
+    };
+  };
+
   io.on('connection', (socket) => {
     hydrateSocketIdentity(socket);
 
@@ -193,36 +219,26 @@ export function registerSocketServer(server: http.Server) {
       }
     };
 
-    // Joins and page exits take effect in the order they were sent, however
-    // quickly a player goes back and forth between pages.
-    let lastTurn: Promise<void> = Promise.resolve();
-    const takeTurn = async (): Promise<() => void> => {
-      const previous = lastTurn;
-      let endTurn!: () => void;
-      lastTurn = new Promise<void>((resolve) => {
-        endTurn = resolve;
-      });
-      await previous;
-      return endTurn;
-    };
-
     // 'disconnecting', not 'disconnect': the socket is still in its rooms here.
-    socket.on('disconnecting', () => {
-      for (const roomId of socket.rooms) {
-        if (roomId !== socket.id) void markAbsent(roomId);
-      }
-      const { userId, awayFrom } = socket.data;
-      for (const roomId of awayFrom ?? []) {
-        if (!userId) break;
-        void touchDisconnectedPlayer(roomId, userId).catch((error) => {
-          console.warn('[socket] disconnect handler failed', error);
-        });
+    socket.on('disconnecting', async () => {
+      const rooms = [...socket.rooms].filter((id) => id !== socket.id);
+      const endTurn = await takeTurn(socket);
+      try {
+        for (const roomId of rooms) await markAbsent(roomId);
+        const { userId, awayFrom } = socket.data;
+        for (const roomId of awayFrom ?? []) {
+          if (userId) await touchDisconnectedPlayer(roomId, userId);
+        }
+      } catch (error) {
+        console.warn('[socket] disconnect handler failed', error);
+      } finally {
+        endTurn();
       }
     });
 
     // The page of the room was closed, but the tab keeps its connection.
     socket.on('room:away', async (payload, ack) => {
-      const endTurn = await takeTurn();
+      const endTurn = await takeTurn(socket);
       try {
         const { roomId } = payload;
         if (socket.rooms.has(roomId) && roomId !== socket.id) {
@@ -276,7 +292,7 @@ export function registerSocketServer(server: http.Server) {
     });
 
     socket.on('room:join', async (payload, ack) => {
-      const endTurn = await takeTurn();
+      const endTurn = await takeTurn(socket);
       try {
         const userId = requireUserId(socket);
         // lookupRoom ignores the case of a code, so the counter must too.
@@ -306,6 +322,8 @@ export function registerSocketServer(server: http.Server) {
         }
         socket.join(room.id);
         socket.data.awayFrom?.delete(room.id);
+        // The connection may have closed while the join was under way.
+        if (!socket.connected) await markAbsent(room.id);
         const state = await emitRoomState(io, room.id);
         if (state.timeline) {
           socket.emit('room:timeline', state.timeline);

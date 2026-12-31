@@ -583,6 +583,67 @@ describe('a host who loses the connection', () => {
   });
 });
 
+describe('two tabs of one player', () => {
+  const statusOf = async (roomId: string, { userId }: Player) =>
+    (await prisma.player.findFirst({ where: { roomId, userId } })).status;
+  // Holds the next join back after it has been stored, before the tab is in.
+  const slowNextJoin = (wait: () => Promise<unknown>) => {
+    const service = require('../services/roomService');
+    const { joinRoom } = service;
+    jest.spyOn(service, 'joinRoom').mockImplementationOnce(async (input) => {
+      const room = await joinRoom(input);
+      await wait();
+      return room;
+    });
+  };
+  afterEach(() => jest.restoreAllMocks());
+
+  it.each(['closes the page', 'disconnects'])(
+    'shows a player as present when one tab joins while the other %s',
+    async (exit) => {
+      const { players, roomId } = await lobby(2);
+      const [, second] = players;
+      const otherTab = await open({ token: second.token });
+      slowNextJoin(() => sleep(300));
+      const joined = emit(otherTab, 'room:join', { roomId });
+      await sleep(100);
+      if (exit === 'disconnects') second.socket.disconnect();
+      else second.socket.emit('room:away', { roomId });
+      expect((await joined).ok).toBe(true);
+      await sleep(300);
+      expect(await statusOf(roomId, second)).toBe('ACTIVE');
+    },
+  );
+
+  it('does not show a player whose connection closed during the join', async () => {
+    const { players, roomId } = await lobby(2);
+    const [, second] = players;
+    second.socket.disconnect();
+    await sleep(200);
+    const back = await open({ token: second.token });
+    slowNextJoin(() => sleep(300));
+    back.emit('room:join', { roomId });
+    await sleep(100);
+    back.disconnect();
+    await sleep(600);
+    expect(await statusOf(roomId, second)).toBe('DISCONNECTED');
+  });
+
+  it('does not wait for a join that never ends', async () => {
+    process.env.TURN_LIMIT_MS = '300';
+    try {
+      const { players, roomId } = await lobby(2);
+      const [, second] = players;
+      slowNextJoin(() => new Promise(() => undefined));
+      second.socket.emit('room:join', { roomId });
+      const ack = await emit(second.socket, 'room:join', { roomId });
+      expect(ack.ok).toBe(true);
+    } finally {
+      delete process.env.TURN_LIMIT_MS;
+    }
+  }, 20_000);
+});
+
 describe('the cleanup of idle rooms', () => {
   const exists = async (roomId: string) =>
     Boolean(await prisma.room.findUnique({ where: { id: roomId } }));

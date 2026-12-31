@@ -972,6 +972,36 @@ describe('a round that could not be started', () => {
 
 describe('the statistics of a finished game', () => {
   const service = () => require('../services/roomService');
+
+  it.each([
+    ['only the best total wins', [6.5, 7.4, 7], [0, 1, 0]],
+    ['players with the same best total share the win', [7.4, 7.4, 7], [1, 1, 0]],
+    ['a total below half a point wins', [0.4, 0.2, 0], [1, 0, 0]],
+  ])('%s', async (_rule, totals, wins) => {
+    const { players, roomId, ids } = await lobby(totals.length);
+    const scoreboard = ids.map((playerId: string, index: number) => ({
+      playerId,
+      displayName: playerId,
+      totalPoints: totals[index],
+      honestyTotal: totals[index],
+      justiceTotal: 0,
+      responsibilityTotal: 0,
+      rounds: [],
+    }));
+    await service().commitFinalScoreboard(
+      roomId,
+      scoreboard,
+      new Date().toISOString(),
+    );
+    const won = await Promise.all(
+      players.map(
+        async ({ userId }) =>
+          (await prisma.user.findUnique({ where: { id: userId } })).gamesWon,
+      ),
+    );
+    expect(won).toEqual(wins);
+  }, 20_000);
+
   const finishGame = async () => {
     const { players, roomId } = await lobby(2);
     await emit(players[0].socket, 'room:start', { roomId });

@@ -1505,11 +1505,9 @@ export async function commitFinalScoreboard(
     });
     const playerMap = new Map(players.map((p) => [p.id, p.userId]));
 
-    // Determine max total to mark winners.
-    const maxTotal = scoreboard.reduce(
-      (acc, entry) => Math.max(acc, normalizeScoreDelta(entry.totalPoints)),
-      Number.NEGATIVE_INFINITY,
-    );
+    // The highest total marks the winners. It is compared as it was scored: the
+    // rounded points could make the second place equal to the first.
+    const maxTotal = Math.max(...scoreboard.map((entry) => entry.totalPoints));
 
     const txOps: Prisma.PrismaPromise<unknown>[] = [];
 
@@ -1559,7 +1557,7 @@ export async function commitFinalScoreboard(
         }
 
         // Nobody wins a game in which nobody scored.
-        if (maxTotal > 0 && reputationDelta === maxTotal) {
+        if (maxTotal > 0 && entry.totalPoints === maxTotal) {
           userData.gamesWon = { increment: 1 };
         }
 

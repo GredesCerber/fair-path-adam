@@ -1240,7 +1240,9 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         responsibilityTotal += score.responsibilityScore;
       }
 
-      accumulator.totalPoints = totalPoints;
+      // Averages leave a tiny error that depends on the order of the scores;
+      // equal totals must compare as equal.
+      accumulator.totalPoints = Number(totalPoints.toFixed(6));
       accumulator.honestyTotal = honestyTotal;
       accumulator.justiceTotal = justiceTotal;
       accumulator.responsibilityTotal = responsibilityTotal;

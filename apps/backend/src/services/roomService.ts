@@ -917,6 +917,9 @@ export async function toggleReady(
   return serializeRoom(room);
 }
 
+/** The running start of each room: a second press gets the result of the first. */
+const startingRooms = new Map<string, Promise<SharedRoom>>();
+
 export async function startRoom(input: StartRoomInput): Promise<SharedRoom> {
   const { roomId, userId } = input;
 
@@ -933,11 +936,33 @@ export async function startRoom(input: StartRoomInput): Promise<SharedRoom> {
     throw withStatus(new Error('forbidden'), 403);
   }
 
-  if (mapRoomStatus(roomRecord.status) !== 'LOBBY') {
-    throw withStatus(new Error('room_already_started'), 409);
+  const running = startingRooms.get(roomId);
+  if (running) {
+    return running;
   }
 
-  let typedRoom = roomRecord as unknown as RoomWithRelations;
+  const start = openRoom(
+    roomRecord as unknown as RoomWithRelations,
+    userId,
+  ).finally(() => {
+    startingRooms.delete(roomId);
+  });
+  startingRooms.set(roomId, start);
+  return start;
+}
+
+async function openRoom(
+  room: RoomWithRelations,
+  userId: string,
+): Promise<SharedRoom> {
+  const roomId = room.id;
+  let typedRoom = room;
+
+  if (mapRoomStatus(typedRoom.status) !== 'LOBBY') {
+    // The snapshot may still show the lobby if saving it failed after the start.
+    await persistRoomSnapshot(typedRoom);
+    throw withStatus(new Error('room_already_started'), 409);
+  }
 
   const previousPhase = mapRoomPhase(typedRoom.currentPhase);
   const config = buildRoomConfig(typedRoom);

@@ -873,9 +873,8 @@ describe('a round that could not be started', () => {
 
     // Two quick presses start one round.
     second.flow.length = 0;
-    expect((await Promise.all([start(), start()])).map((ack) => ack.ok)).toContain(
-      true,
-    );
+    const acks = await Promise.all([start(), start()]);
+    expect(acks.map((ack) => ack.ok)).toEqual([true, true]);
     expect((await room()).status).toBe('IN_GAME');
     const flow = await flowOf(second, roomId);
     expect([flow.phase, flow.currentRound.roundNumber]).toEqual(['answerPhase', 1]);
@@ -883,6 +882,72 @@ describe('a round that could not be started', () => {
       second.flow.map((state: any) => state.currentRound.startedAt),
     );
     expect(started.size).toBe(1);
+  }, 20_000);
+
+  it.each([1, 2])(
+    'gives two quick presses one result when write %i fails',
+    async (failing) => {
+      const { players, roomId } = await lobby(2);
+      const [host, second] = players;
+      const start = () => emit(host.socket, 'room:start', { roomId });
+      const status = async () =>
+        (await prisma.room.findUnique({ where: { id: roomId } })).status;
+
+      const save = prisma.$transaction.bind(prisma);
+      let writes = 0;
+      const spy = jest
+        .spyOn(prisma, '$transaction')
+        .mockImplementation(async (...args: unknown[]) => {
+          writes += 1;
+          const write = writes;
+          // Long enough for the second press to get here, if it were to.
+          await sleep(200 * write);
+          if (write === failing) throw new Error('database is locked');
+          return save(...args);
+        });
+      const acks = await Promise.all([start(), start()]);
+      spy.mockRestore();
+
+      const saved = failing !== 1;
+      expect(acks.map((ack) => ack.ok)).toEqual([saved, saved]);
+      expect(await status()).toBe(saved ? 'IN_GAME' : 'LOBBY');
+      if (!saved) expect((await start()).ok).toBe(true);
+
+      expect(await status()).toBe('IN_GAME');
+      const flow = await flowOf(second, roomId);
+      expect([flow.phase, flow.currentRound?.roundNumber]).toEqual([
+        'answerPhase',
+        1,
+      ]);
+    },
+    20_000,
+  );
+
+  it('sends the state of a running room when the host presses Start again', async () => {
+    const { players, roomId } = await lobby(2);
+    const [host, second] = players;
+    const start = () => emit(host.socket, 'room:start', { roomId });
+    const shown: string[] = [];
+    second.socket.on('room:state', ({ room }: any) => shown.push(room.status));
+
+    // The start is saved, but reading the room back fails.
+    const save = prisma.$transaction.bind(prisma);
+    jest
+      .spyOn(prisma, '$transaction')
+      .mockImplementationOnce(async (...args: unknown[]) => {
+        const result = await save(...args);
+        jest
+          .spyOn(prisma.room, 'findUnique')
+          .mockRejectedValueOnce(new Error('database is locked'));
+        return result;
+      });
+    expect((await start()).error?.code).toBe('start_failed');
+    expect(shown).not.toContain('IN_PROGRESS');
+
+    expect((await start()).error?.code).toBe('room_already_started');
+    await sleep(100);
+    expect(shown.at(-1)).toBe('IN_PROGRESS');
+    expect((await flowOf(second, roomId)).phase).toBe('answerPhase');
   }, 20_000);
 
   it('can be started again by the host, and the game keeps its results', async () => {

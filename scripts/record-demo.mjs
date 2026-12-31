@@ -533,9 +533,11 @@ async function main() {
       }
     }
 
-    await recording.cut(() =>
-      host.getByRole('heading', { name: t('game.finalTitle') }).waitFor(),
-    );
+    const finish = host.getByRole('button', { name: t('game.finish') });
+    await recording.cut(() => finish.waitFor());
+    await sleep(2500);
+    await click(finish, 0);
+    await host.getByRole('heading', { name: t('game.finalTitle') }).waitFor();
     await sleep(2500);
     await shot('final');
     await host.mouse.wheel(0, 700);

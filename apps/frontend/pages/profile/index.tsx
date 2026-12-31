@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'next-i18next/pages';
 import { useRouter } from 'next/router';
 import { AppLayout } from '../../components/layout/AppLayout';
-import { Alert, Avatar, Badge, Button, Card, Loading } from '../../components/ui';
+import { Alert, Avatar, Button, Card, Loading } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useFormat } from '../../lib/format';
 import { ACCESS_TOKEN_KEY } from '../../lib/identity';
@@ -13,8 +13,6 @@ import { useErrorText } from '../../lib/useErrorText';
 interface UserProfile {
   email: string;
   displayName: string;
-  level: number;
-  experiencePoints: number;
   gamesPlayed: number;
   gamesWon: number;
   roundsPlayed: number;
@@ -65,7 +63,6 @@ export default function ProfilePage() {
           ),
         ],
         ['profile.rounds', number(profile.roundsPlayed)],
-        ['profile.experience', number(profile.experiencePoints)],
         ['profile.reputation', number(profile.reputation)],
       ]
     : [];
@@ -91,7 +88,6 @@ export default function ProfilePage() {
               <div className="min-w-0 flex-1">
                 <h1 className="break-words text-2xl font-bold">{profile.displayName}</h1>
                 <p className="break-all text-secondary">{profile.email}</p>
-                <Badge tone="info">{t('profile.level', { level: profile.level })}</Badge>
               </div>
               <Button variant="secondary" onClick={signOut}>
                 {t('profile.logout')}

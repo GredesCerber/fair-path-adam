@@ -188,13 +188,11 @@
   },
   "profile": {
     "title": "Профиль",
-    "level": "{{level}}-деңгей",
     "statsTitle": "Статистика",
     "games": "Ойын саны",
     "wins": "Жеңіс",
     "winRate": "Жеңіс үлесі",
     "rounds": "Раунд саны",
-    "experience": "Тәжірибе",
     "reputation": "Бедел",
     "virtuesTitle": "Құндылықтар бойынша ұпай",
     "logout": "Аккаунттан шығу"

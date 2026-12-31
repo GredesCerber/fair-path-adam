@@ -21,7 +21,7 @@ export function ResultsStage({
     <div className="space-y-4">
       <Standings players={results} currentUserId={currentUserId} />
       <div className="flex justify-center">
-        {isHost ? (
+        {isHost || isLastRound ? (
           <Button size="lg" onClick={onContinue}>
             {t(isLastRound ? 'game.finish' : 'game.nextRound')}
           </Button>

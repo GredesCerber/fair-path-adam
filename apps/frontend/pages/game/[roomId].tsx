@@ -45,6 +45,7 @@ export default function GameRoomPage() {
   const roomId = typeof router.query.roomId === 'string' ? router.query.roomId : null;
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [finalOpen, setFinalOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -127,7 +128,11 @@ export default function GameRoomPage() {
       );
     }
 
-    if (flow?.finalResults) {
+    // The game ends with its last round: everybody sees the scores of that round
+    // first. In a game of one round the final table says the same.
+    const lastRoundSeen =
+      finalOpen || !flow?.currentRound || flow.config.totalRounds < 2;
+    if (flow?.finalResults && lastRoundSeen) {
       const ranking = [...flow.finalResults.scoreboard]
         .sort((a, b) => b.totalPoints - a.totalPoints)
         .map((entry) => ({
@@ -161,6 +166,7 @@ export default function GameRoomPage() {
     if (!flow || !round) {
       return <Starting />;
     }
+    const isLastRound = round.roundNumber >= flow.config.totalRounds;
     const header = { round: round.roundNumber, totalRounds: flow.config.totalRounds };
 
     if (round.phase === 'answer') {
@@ -284,9 +290,9 @@ export default function GameRoomPage() {
                 responsibility: score.responsibilityScore,
               },
             }))}
-          isLastRound={round.roundNumber >= flow.config.totalRounds}
+          isLastRound={isLastRound}
           isHost={isHost}
-          onContinue={game.nextRound}
+          onContinue={isLastRound ? () => setFinalOpen(true) : game.nextRound}
           currentUserId={me?.id}
         />
       </div>

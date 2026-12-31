@@ -847,6 +847,96 @@ describe('a round of the game', () => {
   }, 20_000);
 });
 
+describe('the statistics of a finished game', () => {
+  const service = () => require('../services/roomService');
+  const finishGame = async () => {
+    const { players, roomId } = await lobby(2);
+    await emit(players[0].socket, 'room:start', { roomId });
+    await emit(players[0].socket, 'game:endRound', { roomId });
+    await sleep(500);
+    const played = async () =>
+      (await prisma.user.findUnique({ where: { id: players[1].userId } }))
+        .gamesPlayed;
+    return { host: players[0], roomId, played };
+  };
+  beforeEach(() => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('can be saved again by the host when saving them failed', async () => {
+    jest
+      .spyOn(service(), 'commitFinalScoreboard')
+      .mockRejectedValueOnce(new Error('database is locked'));
+    const { host, roomId, played } = await finishGame();
+    expect(await played()).toBe(0);
+    expect((await flowOf(host, roomId)).statsCommittedAt).toBeNull();
+
+    expect((await emit(host.socket, 'game:finalize', { roomId })).ok).toBe(true);
+    expect(await played()).toBe(1);
+    const again = await emit(host.socket, 'game:finalize', { roomId });
+    expect(again.error?.code).toBe('stats_already_committed');
+    expect(await played()).toBe(1);
+  }, 20_000);
+
+  it('keep the duration of the game when they are saved again', async () => {
+    jest
+      .spyOn(service(), 'commitFinalScoreboard')
+      .mockRejectedValueOnce(new Error('database is locked'));
+    const { host, roomId } = await finishGame();
+    const { updatedAt } = await flowOf(host, roomId);
+    expect((await emit(host.socket, 'game:finalize', { roomId })).ok).toBe(true);
+    const flow = await flowOf(host, roomId);
+    expect(flow.statsCommittedAt).not.toBeNull();
+    expect(flow.updatedAt).toBe(updatedAt);
+  }, 20_000);
+
+  it('give a request during a running save the result of that save', async () => {
+    const { commitFinalScoreboard } = service();
+    let finish: (error?: Error) => void = () => undefined;
+    const save = jest
+      .spyOn(service(), 'commitFinalScoreboard')
+      .mockRejectedValueOnce(new Error('database is locked'))
+      .mockImplementation(async (...args) => {
+        await new Promise<void>((resolve, reject) => {
+          finish = (error) => (error ? reject(error) : resolve());
+        });
+        return commitFinalScoreboard(...args);
+      });
+    const { host, roomId, played } = await finishGame();
+    const finalizeTwice = async (error?: Error) => {
+      const acks = [1, 2].map(() => emit(host.socket, 'game:finalize', { roomId }));
+      await sleep(300);
+      finish(error);
+      return Promise.all(acks);
+    };
+
+    const failed = await finalizeTwice(new Error('database is locked'));
+    expect(failed.map((ack) => ack.ok)).toEqual([false, false]);
+    expect(failed[1].error).toEqual(failed[0].error);
+    expect(save).toHaveBeenCalledTimes(2);
+
+    const saved = await finalizeTwice();
+    expect(saved.map((ack) => ack.ok)).toEqual([true, true]);
+    expect(save).toHaveBeenCalledTimes(3);
+    expect(await played()).toBe(1);
+  }, 20_000);
+
+  it('are counted once when only the steps after saving failed', async () => {
+    const { commitFinalScoreboard } = service();
+    jest
+      .spyOn(service(), 'commitFinalScoreboard')
+      .mockImplementationOnce(async (...args) => {
+        await commitFinalScoreboard(...args);
+        throw new Error('snapshot failed');
+      });
+    const { host, roomId, played } = await finishGame();
+    expect(await played()).toBe(1);
+    expect((await emit(host.socket, 'game:finalize', { roomId })).ok).toBe(true);
+    expect(await played()).toBe(1);
+  }, 20_000);
+});
+
 describe('the reviewers of a round', () => {
   it('count only while they are connected', async () => {
     const { getFlowState } = require('../services/gameFlowService');
@@ -873,6 +963,15 @@ describe('the reviewers of a round', () => {
       ).toBe(ids[0]);
     }
   }, 30_000);
+});
+
+describe('the list of players', () => {
+  it('tells the bot from the people', async () => {
+    const { players, roomId } = await lobby(2, { botEnabled: true });
+    const { data } = await emit(players[0].socket, 'room:join', { roomId });
+    const roles = data.room.players.map((item: { role: string }) => item.role);
+    expect(roles.sort()).toEqual(['BOT', 'HOST', 'PLAYER']);
+  });
 });
 
 describe('a restart of the server', () => {

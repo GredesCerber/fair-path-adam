@@ -188,13 +188,11 @@
   },
   "profile": {
     "title": "Profile",
-    "level": "Level {{level}}",
     "statsTitle": "Statistics",
     "games": "Games",
     "wins": "Wins",
     "winRate": "Win rate",
     "rounds": "Rounds",
-    "experience": "Experience",
     "reputation": "Reputation",
     "virtuesTitle": "Points by virtue",
     "logout": "Sign out"

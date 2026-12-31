@@ -196,13 +196,11 @@
   },
   "profile": {
     "title": "Профиль",
-    "level": "Уровень {{level}}",
     "statsTitle": "Статистика",
     "games": "Игр",
     "wins": "Побед",
     "winRate": "Доля побед",
     "rounds": "Раундов",
-    "experience": "Опыт",
     "reputation": "Репутация",
     "virtuesTitle": "Очки по добродетелям",
     "logout": "Выйти из аккаунта"

@@ -152,6 +152,8 @@ export type GameManagerOptions = {
   defaultConfig?: Partial<GameConfig>;
   now?: () => number;
   cardProvider?: CardProvider;
+  /** Whether a person is connected to the room; everybody is by default. */
+  isPresent?: (roomId: string, userId: string) => boolean;
 };
 
 function clamp(value: number, min: number, max: number): number {
@@ -288,6 +290,8 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
 
   private readonly cardProvider: CardProvider;
 
+  private readonly isPresent: (roomId: string, userId: string) => boolean;
+
   constructor(options: GameManagerOptions = {}) {
     super();
     this.now = options.now ?? (() => Date.now());
@@ -296,6 +300,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       ...(options.defaultConfig ?? {}),
     };
     this.cardProvider = options.cardProvider ?? defaultCardProvider;
+    this.isPresent = options.isPresent ?? (() => true);
   }
 
   async startRound(
@@ -1886,8 +1891,10 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
 
   /**
    * Who rates whose answer. Each player rates one answer, never their own. The
-   * authors, in random order, rate one another in a circle, so every answer has
-   * a reviewer; players without an answer then rate the least reviewed ones.
+   * authors, in random order, rate one another in a circle, so every answer is
+   * assigned a reviewer; players without an answer then take the least reviewed
+   * ones. A reviewer who is not connected now does not count as one, but an
+   * answer stays unrated when its only reviewer leaves or does not rate.
    */
   private distributeAnswers(
     session: GameSession,
@@ -1897,10 +1904,18 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     const reviewsOf = new Map<string, number>(
       answers.map((answer) => [answer.id, 0]),
     );
+    const canReview = (playerId: string) => {
+      const player = session.players.get(playerId);
+      return Boolean(
+        player && (player.isBot || this.isPresent(session.roomId, player.userId)),
+      );
+    };
     const assignments: RoundReviewAssignmentInternal[] = [];
 
     const assign = (reviewerId: string, answer: RoundAnswerInternal) => {
-      reviewsOf.set(answer.id, (reviewsOf.get(answer.id) ?? 0) + 1);
+      if (canReview(reviewerId)) {
+        reviewsOf.set(answer.id, (reviewsOf.get(answer.id) ?? 0) + 1);
+      }
       assignments.push({
         id: randomUUID(),
         reviewerId,

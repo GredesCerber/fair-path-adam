@@ -17,8 +17,9 @@ const room = {
   players: [player('a', 0), player('b', 1), player('c', 2)],
 } as unknown as Room;
 
-const createManager = () =>
+const createManager = (isPresent?: (roomId: string, userId: string) => boolean) =>
   new GameManager({
+    isPresent,
     cardProvider: async ({ playerCount }) =>
       Array.from({ length: playerCount }, (_, index) => ({
         id: `card-${index}`,
@@ -70,7 +71,7 @@ describe('review assignments', () => {
 
   const sizes = [2, 3, 4, 5, 6, 7, 8];
 
-  it.each(sizes)('has every answer of %i players rated once', async (count) => {
+  it.each(sizes)('assigns every answer of %i players one reviewer', async (count) => {
     const everybody = Array.from({ length: count }, (_, index) => `p${index}`);
     for (let attempt = 0; attempt < 40; attempt += 1) {
       const pairs = await assignmentsOf(count, count);
@@ -102,6 +103,23 @@ describe('review assignments', () => {
       }
     },
   );
+
+  it('gives the answer of an absent reviewer to a silent player who is here', async () => {
+    const players = ['p0', 'p1', 'p2', 'p3'].map(player);
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      // p0 answers and closes the game; p3 is here but has not answered.
+      const manager = createManager((_roomId, userId) => userId !== 'p0-user');
+      await manager.startRound({ ...room, players } as Room);
+      for (const id of ['p0', 'p1', 'p2']) {
+        manager.submitAnswer(room.id, id, `answer of ${id}`);
+      }
+      const { reviewAssignments } = manager.endRound(room.id);
+      manager.destroy(room.id);
+      const answerFor = (reviewer: string) =>
+        reviewAssignments.find((item) => item.reviewerId === reviewer)?.answerId;
+      expect(answerFor('p3')).toBe(answerFor('p0'));
+    }
+  });
 
   it('lets everybody else rate a single answer', async () => {
     const pairs = await assignmentsOf(4, 1);

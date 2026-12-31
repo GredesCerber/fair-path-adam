@@ -36,6 +36,7 @@ import {
   getFlowState,
   nextGameFlowRound,
   onGameFlowEvent,
+  setPresenceCheck,
   startGameFlowRound,
   submitGameFlowAnswer,
   submitGameFlowRating,
@@ -152,6 +153,7 @@ export function registerSocketServer(server: http.Server) {
         (id) => io.sockets.sockets.get(id)?.data.userId ?? [],
       ),
     );
+  setPresenceCheck((roomId, userId) => connectedUsers(roomId).has(userId));
   const scheduleHostCheck = (roomId: string) => {
     clearTimeout(hostChecks.get(roomId));
     const timer = setTimeout(

@@ -847,6 +847,34 @@ describe('a round of the game', () => {
   }, 20_000);
 });
 
+describe('the reviewers of a round', () => {
+  it('count only while they are connected', async () => {
+    const { getFlowState } = require('../services/gameFlowService');
+    // By chance alone the silent player gets this answer in half of the rounds.
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const { players, roomId, ids } = await lobby(3, { roundLimit: 2 });
+      const [host, second] = players;
+      await emit(host.socket, 'room:start', { roomId });
+      for (const [index, p] of [host, second].entries()) {
+        await emit(p.socket, 'game:submitAnswer', {
+          roomId,
+          playerId: ids[index],
+          text: 'answer',
+        });
+      }
+      await emit(second.socket, 'room:away', { roomId });
+      await emit(host.socket, 'game:endRound', { roomId });
+      const { answers, reviewAssignments } = getFlowState(roomId).currentRound;
+      const ratedBySilentPlayer = reviewAssignments.find(
+        (item: any) => item.reviewerId === ids[2],
+      ).answerId;
+      expect(
+        answers.find((item: any) => item.id === ratedBySilentPlayer).playerId,
+      ).toBe(ids[0]);
+    }
+  }, 30_000);
+});
+
 describe('a restart of the server', () => {
   it('counts nobody as present until they join again', async () => {
     const { markEveryoneDisconnected } = require('../services/roomService');

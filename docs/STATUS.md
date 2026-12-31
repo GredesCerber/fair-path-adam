@@ -60,11 +60,12 @@ Checked with `pnpm build`, `typecheck`, `lint` and `test` (136 tests), not in a 
 ## The last round of fixes
 
 - When a player answers and drops out before the rating, the connected authors rate one another, and a connected player without an answer still stands in. The answer of the absent player can stay unrated. In a game of two, the answer of the one who stayed stays unrated too, because nobody else can rate it.
+- What this costs: a player who is offline at the moment the rating starts gets no points for that round, even if they come back seconds later. Before, it was a player who stayed who could lose the points. The exceptions are a connected player without an answer, who can take that answer, and several absent authors who come back and rate one another.
 - The win in the statistics goes to the highest total as it was scored, before rounding, like on the final screen. Equal totals still share the win.
-- When the first request for a guest identity fails, the page repeats it after a pause and then recognises the player without a reload. Meanwhile it shows "No connection to the server".
+- When the first request for a guest identity fails, the page repeats it after a pause and then recognises the player without a reload. Meanwhile it shows "No connection to the server". The pause doubles up to 30 seconds while the requests fail. A browser that cannot store the guest token uses it until a reload.
 - Left as it is: when the cards run out in the middle of a game (an administrator deleted them), the host can only try again. Ending the game early needs a new button and text.
 
-Checked with `pnpm build`, `typecheck`, `lint` and `test` (149 tests), not in a browser.
+Checked with `pnpm build`, `typecheck`, `lint` and `test` (153 tests), not in a browser.
 
 ## Next
 

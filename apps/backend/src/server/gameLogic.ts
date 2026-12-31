@@ -1945,23 +1945,36 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
    * Who rates whose answer. Each player rates one answer, never their own. The
    * authors, in random order, rate one another in a circle, so every answer is
    * assigned a reviewer; players without an answer then take the least reviewed
-   * ones. A reviewer who is not connected now does not count as one, but an
-   * answer stays unrated when its only reviewer leaves or does not rate.
+   * ones. A reviewer who is not connected now does not count as one: when nobody
+   * is free to stand in, the connected authors rate one another and the answers
+   * of the absent ones stay unrated. An answer also stays unrated when its only
+   * reviewer leaves or does not rate.
    */
   private distributeAnswers(
     session: GameSession,
     round: RoundInternal,
   ): RoundReviewAssignmentInternal[] {
-    const answers = shuffle(round.answers);
-    const reviewsOf = new Map<string, number>(
-      answers.map((answer) => [answer.id, 0]),
-    );
     const canReview = (playerId: string) => {
       const player = session.players.get(playerId);
       return Boolean(
         player && (player.isBot || this.isPresent(session.roomId, player.userId)),
       );
     };
+    const shuffled = shuffle(round.answers);
+    const present = shuffled.filter((answer) => canReview(answer.playerId));
+    const absent = shuffled.filter((answer) => !present.includes(answer));
+    // In one circle at most one answer of a connected author waits for an absent
+    // reviewer, and it is the first one: a free player takes it first.
+    const answers = [...present, ...absent];
+    const authors = new Set(answers.map((answer) => answer.playerId));
+    const others = [...session.players.keys()].filter((id) => !authors.has(id));
+    const circles =
+      present.length > 1 && !others.some(canReview)
+        ? [present, absent]
+        : [answers];
+    const reviewsOf = new Map<string, number>(
+      answers.map((answer) => [answer.id, 0]),
+    );
     const assignments: RoundReviewAssignmentInternal[] = [];
 
     const assign = (reviewerId: string, answer: RoundAnswerInternal) => {
@@ -1978,18 +1991,18 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       });
     };
 
-    answers.forEach((own, index) => {
-      const next = answers[(index + 1) % answers.length];
-      if (next.id !== own.id && session.players.has(own.playerId)) {
-        assign(own.playerId, next);
-      }
-    });
+    for (const circle of circles) {
+      circle.forEach((own, index) => {
+        const next = circle[(index + 1) % circle.length];
+        // The only absent author still gets an answer to rate after coming back.
+        const answer = next === own ? answers.find((item) => item !== own) : next;
+        if (answer && session.players.has(own.playerId)) {
+          assign(own.playerId, answer);
+        }
+      });
+    }
 
-    const authors = new Set(answers.map((answer) => answer.playerId));
-    for (const { id } of shuffle([...session.players.values()])) {
-      if (authors.has(id) || answers.length === 0) {
-        continue;
-      }
+    for (const id of answers.length > 0 ? shuffle(others) : []) {
       assign(
         id,
         answers.reduce((least, answer) =>

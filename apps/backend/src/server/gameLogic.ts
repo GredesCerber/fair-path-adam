@@ -135,6 +135,8 @@ type GameSession = {
   completedRounds: RoundInternal[];
   scoreboard: Map<string, ScoreAccumulator>;
   timer: NodeJS.Timeout | null;
+  /** The running start of a round. */
+  starting: Promise<GameRoundSnapshot> | null;
   startedAt: number;
   updatedAt: number;
   finalResults: GameFinalResultsEventPayload['results'] | null;
@@ -305,10 +307,16 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     this.isPresent = options.isPresent ?? (() => true);
   }
 
+  /** A call during a running start gets its result; if it fails, it can be repeated. */
   async startRound(
     room: Room,
     configOverride?: Partial<GameConfig>,
   ): Promise<GameRoundSnapshot> {
+    const starting = this.sessions.get(room.id)?.starting;
+    if (starting) {
+      return starting;
+    }
+
     const session = this.ensureSession(room, configOverride);
 
     if (session.currentRound && session.currentRound.phase !== 'complete') {
@@ -317,7 +325,26 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       });
     }
 
-    const roundNumber = (session.completedRounds.at(-1)?.roundNumber ?? 0) + 1;
+    return this.openRound(session, room);
+  }
+
+  private openRound(
+    session: GameSession,
+    room: Room,
+  ): Promise<GameRoundSnapshot> {
+    session.starting = this.loadRound(session, room).finally(() => {
+      session.starting = null;
+    });
+    return session.starting;
+  }
+
+  private async loadRound(
+    session: GameSession,
+    room: Room,
+  ): Promise<GameRoundSnapshot> {
+    const finished = session.currentRound;
+    const roundNumber =
+      ((finished ?? session.completedRounds.at(-1))?.roundNumber ?? 0) + 1;
     if (roundNumber > session.config.totalRounds) {
       throw Object.assign(new Error('round_limit_reached'), {
         code: 'round_limit_reached',
@@ -347,6 +374,10 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       appealHistory: [],
     };
 
+    // The finished round stays current until the next one is ready.
+    if (finished) {
+      this.completeRound(session, finished);
+    }
     session.currentRound = round;
     session.phase = 'answerPhase';
     session.startedAt = session.startedAt || startedAt;
@@ -403,6 +434,11 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     room: Room,
     configOverride?: Partial<GameConfig>,
   ): Promise<GameRoundSnapshot | null> {
+    const starting = this.sessions.get(room.id)?.starting;
+    if (starting) {
+      return starting;
+    }
+
     const session = this.ensureSession(room, configOverride);
 
     const round = this.ensureActiveRound(session);
@@ -419,21 +455,20 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       });
     }
 
-    if (round.phase !== 'complete') {
-      round.phase = 'complete';
-      round.completedAt = round.completedAt ?? this.now();
-    }
-
-    session.completedRounds.push(round);
-    session.currentRound = null;
-    session.phase = 'resultsPhase';
-
-    if (session.completedRounds.length >= session.config.totalRounds) {
+    if (round.roundNumber >= session.config.totalRounds) {
+      this.completeRound(session, round);
       this.finalizeGame(session);
       return null;
     }
 
-    return this.startRound(room, configOverride);
+    return this.openRound(session, room);
+  }
+
+  private completeRound(session: GameSession, round: RoundInternal) {
+    round.phase = 'complete';
+    round.completedAt = round.completedAt ?? this.now();
+    session.completedRounds.push(round);
+    session.currentRound = null;
   }
 
   submitAnswer(
@@ -749,6 +784,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         completedRounds: [],
         scoreboard: new Map<string, ScoreAccumulator>(),
         timer: null,
+        starting: null,
         startedAt: 0,
         updatedAt: this.now(),
         finalResults: null,

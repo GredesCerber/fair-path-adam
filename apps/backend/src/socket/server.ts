@@ -401,7 +401,6 @@ export function registerSocketServer(server: http.Server) {
           timers: state.timers,
         };
         io.to(room.id).emit('room:phase-changed', phasePayload);
-        await startGameFlowRound(room.id);
         sendAck(ack, state);
       } catch (err) {
         handleSocketError(socket, ack, err, 'start_failed');

@@ -847,6 +847,64 @@ describe('a round of the game', () => {
   }, 20_000);
 });
 
+describe('a round that could not be started', () => {
+  const cards = () => jest.spyOn(require('../services/cardService'), 'listCards');
+  beforeEach(() => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('leaves the room in the lobby when it is the first one', async () => {
+    const { players, roomId } = await lobby(2);
+    const [host, second] = players;
+    const start = () => emit(host.socket, 'room:start', { roomId });
+    const room = () => prisma.room.findUnique({ where: { id: roomId } });
+
+    cards().mockResolvedValueOnce([]);
+    expect((await start()).error?.code).toBe('not_enough_cards');
+    expect((await room()).status).toBe('LOBBY');
+
+    // The round is ready, but the room could not be saved.
+    jest
+      .spyOn(prisma, '$transaction')
+      .mockRejectedValueOnce(new Error('database is locked'));
+    expect((await start()).error?.code).toBe('start_failed');
+    expect((await room()).status).toBe('LOBBY');
+
+    // Two quick presses start one round.
+    second.flow.length = 0;
+    expect((await Promise.all([start(), start()])).map((ack) => ack.ok)).toContain(
+      true,
+    );
+    expect((await room()).status).toBe('IN_GAME');
+    const flow = await flowOf(second, roomId);
+    expect([flow.phase, flow.currentRound.roundNumber]).toEqual(['answerPhase', 1]);
+    const started = new Set(
+      second.flow.map((state: any) => state.currentRound.startedAt),
+    );
+    expect(started.size).toBe(1);
+  }, 20_000);
+
+  it('can be started again by the host, and the game keeps its results', async () => {
+    const { players, roomId } = await lobby(2, { roundLimit: 2 });
+    const [host, second] = players;
+    const next = () => emit(host.socket, 'game:nextRound', { roomId });
+    await emit(host.socket, 'room:start', { roomId });
+    await emit(host.socket, 'game:endRound', { roomId });
+
+    cards().mockRejectedValueOnce(new Error('database is locked'));
+    expect((await next()).error?.code).toBe('game_next_round_failed');
+    const flow = await flowOf(second, roomId);
+    expect([flow.phase, flow.currentRound?.roundNumber]).toEqual(['resultsPhase', 1]);
+
+    expect((await next()).data.round.roundNumber).toBe(2);
+    await emit(host.socket, 'game:endRound', { roomId });
+    await sleep(500);
+    const stats = await prisma.user.findUnique({ where: { id: second.userId } });
+    expect([stats.gamesPlayed, stats.roundsPlayed]).toEqual([1, 2]);
+  }, 20_000);
+});
+
 describe('the statistics of a finished game', () => {
   const service = () => require('../services/roomService');
   const finishGame = async () => {

@@ -955,20 +955,32 @@ export async function startRoom(input: StartRoomInput): Promise<SharedRoom> {
 
   const nextPlayerId = readyPlayers[0]?.id ?? typedRoom.players[0]?.id ?? null;
 
-  await prisma.room.update({
-    where: { id: roomId },
-    data: {
-      status: 'IN_GAME',
-      currentPhase: 'PROMPT',
-      currentRound: 1,
-      currentPlayerId: nextPlayerId,
-    },
-  });
-
-  await prisma.player.updateMany({
-    where: { roomId },
-    data: { isReady: false },
-  });
+  // The room leaves the lobby only together with a running first round, so a
+  // start that fails can be repeated from there.
+  const { startGameFlowRound, disposeGameFlow } = await import(
+    './gameFlowService'
+  );
+  await startGameFlowRound(roomId);
+  try {
+    await prisma.$transaction([
+      prisma.room.update({
+        where: { id: roomId },
+        data: {
+          status: 'IN_GAME',
+          currentPhase: 'PROMPT',
+          currentRound: 1,
+          currentPlayerId: nextPlayerId,
+        },
+      }),
+      prisma.player.updateMany({
+        where: { roomId },
+        data: { isReady: false },
+      }),
+    ]);
+  } catch (error) {
+    disposeGameFlow(roomId);
+    throw error;
+  }
 
   const refreshed = await fetchRoomWithRelations(roomId);
   if (!refreshed) {

@@ -17,13 +17,17 @@ function decode(token: string): Claims | null {
   }
 }
 
+function isValid(token: string): boolean {
+  const claims = decode(token);
+  return Boolean(
+    claims?.sub && (!claims.exp || claims.exp * 1000 > Date.now()),
+  );
+}
+
 function readValid(key: string): string | null {
   const token = window.localStorage.getItem(key);
   if (!token) return null;
-  const claims = decode(token);
-  if (claims?.sub && (!claims.exp || claims.exp * 1000 > Date.now())) {
-    return token;
-  }
+  if (isValid(token)) return token;
   window.localStorage.removeItem(key);
   return null;
 }
@@ -34,6 +38,8 @@ export function isSignedIn(): boolean {
 }
 
 let pendingGuest: Promise<string> | null = null;
+// A guest token that the browser refused to store; it lasts until a reload.
+let unstoredGuest: string | null = null;
 
 async function requestGuestToken(): Promise<string> {
   const response = await fetch(`${BACKEND_URL}/api/auth/guest`, {
@@ -45,13 +51,18 @@ async function requestGuestToken(): Promise<string> {
     );
   }
   const data = (await response.json()) as { accessToken: string };
-  window.localStorage.setItem(GUEST_TOKEN_KEY, data.accessToken);
+  try {
+    window.localStorage.setItem(GUEST_TOKEN_KEY, data.accessToken);
+  } catch {
+    unstoredGuest = data.accessToken;
+  }
   return data.accessToken;
 }
 
 export async function getToken(): Promise<string> {
   const existing = readValid(ACCESS_TOKEN_KEY) ?? readValid(GUEST_TOKEN_KEY);
   if (existing) return existing;
+  if (unstoredGuest && isValid(unstoredGuest)) return unstoredGuest;
   pendingGuest ??= requestGuestToken().finally(() => {
     pendingGuest = null;
   });

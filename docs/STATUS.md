@@ -28,7 +28,7 @@ Found by reading the code and the committed 1280 px screenshots before any chang
 - The ten UX problems above; checked in the browser at 360, 768 and 1280 px in both themes (`record-demo.mjs --audit`).
 - READMEs, screenshots, GIFs (EN, RU). Security, React and accessibility reviews; their findings fixed.
 
-## Fixes after the review of 31 December (in a draft PR)
+## Fixes after the review of 31 December (merged, #8)
 
 - Every answer is assigned a reviewer, and the reviews are shared evenly; players who are connected are preferred (#3). An answer can still stay unrated when its only reviewer leaves or does not rate.
 - `db:seed` never deletes a card and rewrites the supplied ones only with `--force` (#4).
@@ -38,7 +38,15 @@ Found by reading the code and the committed 1280 px screenshots before any chang
 
 Checked with `pnpm build`, `typecheck`, `lint` and `test` (120 tests). `docs/demo` and the screenshots were not recorded again.
 
-Still open in #7: retrying a failed statistics write, Level and Experience on the profile, the results of the last round.
+## The rest of #7 (in a draft PR)
+
+- `game:finalize` can repeat a failed statistics write, and a repeat never counts a game twice. The web client has no button for it.
+- Every player sees the scores of the last round and opens the final table with a button. The statistics are still saved when the round ends; a game of one round goes straight to the table.
+- The profile no longer shows Level and Experience, which no game changes. The database columns and the API fields stay.
+- `.env.example` lists only settings that the code reads.
+- The lobby shows FairBot with the "Bot" label.
+
+Checked with `pnpm build`, `typecheck`, `lint` and `test` (127 tests), not in a browser. The demo recorder presses the new button, but the demo and the screenshots were not recorded again.
 
 ## Next
 
@@ -58,8 +66,7 @@ All of these are fixed, with tests in `apps/backend/src/__tests__/security.socke
 1. Licence: none. Co-authors wrote part of the code, so choosing one needs their agreement.
 2. The earlier round engine, board game, appeals and `packages/plugins`, `packages/ui`, `packages/game-engine` are not reachable from the app. Delete them or wire them in.
 3. Clear the React Compiler lint hints (`react-hooks/set-state-in-effect`, seven places) and move to React 19; Next.js 16 and the dependency advisories are done.
-4. `.env.example` still lists variables that nothing reads (`ADMIN_EMAILS`, `NEXTAUTH_SECRET`, `SOCKET_IO_PATH`, `SKIP_DB_PUSH`) and a Postgres address that the SQLite schema cannot use. The README uses `pnpm run setup` instead.
-5. Ideas not done: saving running games, token revocation.
+4. Ideas not done: saving running games, token revocation.
 
 ## Deployment
 

@@ -51,10 +51,11 @@ Checked with `pnpm build`, `typecheck`, `lint` and `test` (129 tests), not in a 
 ## A round that could not be started (in a draft PR)
 
 - When the cards of the next round cannot be loaded, the finished round stays on the screen and the host's "Next round" works again. The round is counted once and the game keeps its results.
-- The room leaves the lobby only together with a running first round, so a failed "Start" can be pressed again.
-- A second press while a round is starting gets the result of that start.
+- The room leaves the lobby only together with a running first round, so a "Start" that fails before the room is saved can be pressed again.
+- A second press of "Start" or "Next round" while a round is starting gets the result of that start.
+- When the room was saved but could not be read back, the host sees an error and the page still shows the lobby, although the game runs. The next "Start" answers that the game has already started and sends the current room to everyone.
 
-Checked with `pnpm build`, `typecheck`, `lint` and `test` (133 tests), not in a browser.
+Checked with `pnpm build`, `typecheck`, `lint` and `test` (136 tests), not in a browser.
 
 ## Next
 

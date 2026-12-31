@@ -576,8 +576,9 @@ async function commitResults(
   scoreboard: Parameters<typeof commitFinalScoreboard>[1],
 ): Promise<GameStatsCommittedPayload> {
   // Throws when already committed, so statistics are counted once.
-  const committed = commitGameFlowFinalResults(roomId);
-  await commitFinalScoreboard(roomId, scoreboard, committed.committedAt);
+  const committed = await commitGameFlowFinalResults(roomId, (committedAt) =>
+    commitFinalScoreboard(roomId, scoreboard, committedAt),
+  );
   await emitRoomState(io, roomId);
   return committed;
 }

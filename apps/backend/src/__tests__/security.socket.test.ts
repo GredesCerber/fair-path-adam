@@ -847,6 +847,53 @@ describe('a round of the game', () => {
   }, 20_000);
 });
 
+describe('the statistics of a finished game', () => {
+  const service = () => require('../services/roomService');
+  const finishGame = async () => {
+    const { players, roomId } = await lobby(2);
+    await emit(players[0].socket, 'room:start', { roomId });
+    await emit(players[0].socket, 'game:endRound', { roomId });
+    await sleep(500);
+    const played = async () =>
+      (await prisma.user.findUnique({ where: { id: players[1].userId } }))
+        .gamesPlayed;
+    return { host: players[0], roomId, played };
+  };
+  beforeEach(() => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('can be saved again by the host when saving them failed', async () => {
+    jest
+      .spyOn(service(), 'commitFinalScoreboard')
+      .mockRejectedValueOnce(new Error('database is locked'));
+    const { host, roomId, played } = await finishGame();
+    expect(await played()).toBe(0);
+    expect((await flowOf(host, roomId)).statsCommittedAt).toBeNull();
+
+    expect((await emit(host.socket, 'game:finalize', { roomId })).ok).toBe(true);
+    expect(await played()).toBe(1);
+    const again = await emit(host.socket, 'game:finalize', { roomId });
+    expect(again.error?.code).toBe('stats_already_committed');
+    expect(await played()).toBe(1);
+  }, 20_000);
+
+  it('are counted once when only the steps after saving failed', async () => {
+    const { commitFinalScoreboard } = service();
+    jest
+      .spyOn(service(), 'commitFinalScoreboard')
+      .mockImplementationOnce(async (...args) => {
+        await commitFinalScoreboard(...args);
+        throw new Error('snapshot failed');
+      });
+    const { host, roomId, played } = await finishGame();
+    expect(await played()).toBe(1);
+    expect((await emit(host.socket, 'game:finalize', { roomId })).ok).toBe(true);
+    expect(await played()).toBe(1);
+  }, 20_000);
+});
+
 describe('the reviewers of a round', () => {
   it('count only while they are connected', async () => {
     const { getFlowState } = require('../services/gameFlowService');

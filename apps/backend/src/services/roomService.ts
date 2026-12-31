@@ -1545,7 +1545,10 @@ export async function commitFinalScoreboard(
         },
       }),
     );
-    await prisma.$transaction(txOps);
+    // A finished room already has its statistics: a repeat adds nothing.
+    if (current.status !== 'FINISHED') {
+      await prisma.$transaction(txOps);
+    }
 
     const refreshed = await fetchRoomWithRelations(roomId);
     if (!refreshed) {

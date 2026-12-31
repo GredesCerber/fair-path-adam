@@ -355,8 +355,9 @@ export function syncAppealResolved(
 
 export function commitGameFlowFinalResults(
   roomId: string,
-): GameStatsCommittedPayload {
-  return manager.commitFinalResults(roomId);
+  save: (committedAt: string) => Promise<unknown>,
+): Promise<GameStatsCommittedPayload> {
+  return manager.commitFinalResults(roomId, save);
 }
 
 export async function syncGameFlowState(

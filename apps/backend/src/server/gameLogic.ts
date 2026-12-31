@@ -1645,7 +1645,11 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     });
   }
 
-  commitFinalResults(roomId: string): GameStatsCommittedPayload {
+  /** Counts as committed while `save` runs; if it fails, it can be repeated. */
+  async commitFinalResults(
+    roomId: string,
+    save: (committedAt: string) => Promise<unknown>,
+  ): Promise<GameStatsCommittedPayload> {
     const session = this.sessions.get(roomId);
     if (!session) {
       throw Object.assign(new Error('game_session_not_found'), {
@@ -1674,6 +1678,13 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       roomId,
       committedAt: toIso(now),
     };
+
+    try {
+      await save(payload.committedAt);
+    } catch (error) {
+      session.statsCommittedAt = null;
+      throw error;
+    }
 
     this.emit('game:statsCommitted', payload);
     return payload;

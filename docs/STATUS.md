@@ -36,7 +36,7 @@ Found by reading the code and the committed 1280 px screenshots before any chang
 - A host who opens another page of the app is replaced after the same pause as one who disconnects (#6).
 - From #7: players left over after a restart, saving a card with its texts, a game without points, the "Sign in" link, `JWT_SECRET` in `.env.example`.
 
-Checked without installing the packages: the tests of the review assignments and of the game flow service, and stand-ins for the database and the sockets. The full test run is left to CI. `docs/demo` and the screenshots were not recorded again.
+Checked with `pnpm build`, `typecheck`, `lint` and `test` (110 tests). `docs/demo` and the screenshots were not recorded again.
 
 Still open in #7: retrying a failed statistics write, Level and Experience on the profile, the results of the last round.
 

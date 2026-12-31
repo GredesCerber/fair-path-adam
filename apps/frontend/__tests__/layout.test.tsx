@@ -28,7 +28,7 @@ const offersSignIn = async () => {
   const container = document.createElement('div');
   const root = createRoot(container);
   await act(async () =>
-    root.render(createElement(AppLayout, { children: 'page' })),
+    root.render(createElement(AppLayout, null, 'page')),
   );
   const found = container.querySelector('a[href="/auth/login"]') !== null;
   await act(async () => root.unmount());

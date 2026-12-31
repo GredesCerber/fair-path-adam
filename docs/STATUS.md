@@ -40,13 +40,13 @@ Checked with `pnpm build`, `typecheck`, `lint` and `test` (120 tests). `docs/dem
 
 ## The rest of #7 (in a draft PR)
 
-- `game:finalize` can repeat a failed statistics write, and a repeat never counts a game twice. The web client has no button for it.
+- `game:finalize` can repeat a failed statistics write, and a repeat never counts a game twice or changes its duration. A request during a running save gets the result of that save. The web client has no button for it.
 - Every player sees the scores of the last round and opens the final table with a button. The statistics are still saved when the round ends; a game of one round goes straight to the table.
 - The profile no longer shows Level and Experience, which no game changes. The database columns and the API fields stay.
 - `.env.example` lists only settings that the code reads.
 - The lobby shows FairBot with the "Bot" label.
 
-Checked with `pnpm build`, `typecheck`, `lint` and `test` (127 tests), not in a browser. The demo recorder presses the new button, but the demo and the screenshots were not recorded again.
+Checked with `pnpm build`, `typecheck`, `lint` and `test` (129 tests), not in a browser. The demo recorder presses the new button, but the demo and the screenshots were not recorded again.
 
 ## Next
 

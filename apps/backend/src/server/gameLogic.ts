@@ -1884,71 +1884,53 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     return changed;
   }
 
+  /**
+   * Who rates whose answer. Each player rates one answer, never their own. The
+   * authors, in random order, rate one another in a circle, so every answer has
+   * a reviewer; players without an answer then rate the least reviewed ones.
+   */
   private distributeAnswers(
     session: GameSession,
     round: RoundInternal,
   ): RoundReviewAssignmentInternal[] {
-    const assignments: RoundReviewAssignmentInternal[] = [];
-    if (round.answers.length === 0) {
-      return assignments;
-    }
-
-    const answersPool = shuffle([...round.answers]);
-    const players = shuffle([...session.players.values()]);
-
-    const answerById = new Map(
-      answersPool.map((answer) => [answer.id, answer] as const),
+    const answers = shuffle(round.answers);
+    const reviewsOf = new Map<string, number>(
+      answers.map((answer) => [answer.id, 0]),
     );
+    const assignments: RoundReviewAssignmentInternal[] = [];
 
-    players.forEach((player) => {
-      const candidateIndex = answersPool.findIndex(
-        (answer) => answer.playerId !== player.id,
-      );
-      // Nobody rates their own answer; reuse another one if the pool only
-      // has the reviewer's own left.
-      const assigned =
-        candidateIndex >= 0
-          ? answersPool.splice(candidateIndex, 1)[0]
-          : round.answers.find((answer) => answer.playerId !== player.id);
-
-      if (!assigned) {
-        return;
-      }
-
+    const assign = (reviewerId: string, answer: RoundAnswerInternal) => {
+      reviewsOf.set(answer.id, (reviewsOf.get(answer.id) ?? 0) + 1);
       assignments.push({
         id: randomUUID(),
-        reviewerId: player.id,
-        answerId: assigned.id,
+        reviewerId,
+        answerId: answer.id,
         roundNumber: round.roundNumber,
-        cardId: assigned.cardId,
+        cardId: answer.cardId,
         assignedAt: this.now(),
       });
+    };
 
-      if (!answerById.has(assigned.id)) {
-        answerById.set(assigned.id, assigned);
+    answers.forEach((own, index) => {
+      const next = answers[(index + 1) % answers.length];
+      if (next.id !== own.id && session.players.has(own.playerId)) {
+        assign(own.playerId, next);
       }
     });
 
-    if (assignments.length < session.players.size && round.answers.length > 0) {
-      const remainingPlayers = [...session.players.keys()].filter(
-        (playerId) =>
-          !assignments.some((assignment) => assignment.reviewerId === playerId),
+    const authors = new Set(answers.map((answer) => answer.playerId));
+    for (const { id } of shuffle([...session.players.values()])) {
+      if (authors.has(id) || answers.length === 0) {
+        continue;
+      }
+      assign(
+        id,
+        answers.reduce((least, answer) =>
+          (reviewsOf.get(answer.id) ?? 0) < (reviewsOf.get(least.id) ?? 0)
+            ? answer
+            : least,
+        ),
       );
-      const answers = [...answerById.values()];
-      remainingPlayers.forEach((playerId, index) => {
-        const answer = answers[index % answers.length];
-        if (!answer || answer.playerId === playerId) {
-          return;
-        }
-        assignments.push({
-          id: randomUUID(),
-          reviewerId: playerId,
-          answerId: answer.id,
-          roundNumber: round.roundNumber,
-          cardId: answer.cardId,
-          assignedAt: this.now(),
-        });
-      });
     }
 
     return assignments;

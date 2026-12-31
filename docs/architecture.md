@@ -15,7 +15,7 @@ Sign-in, registration, guest tokens and room passwords are rate limited in memor
 
 The client owns the texts (`apps/frontend/public/locales/{en,ru,kk}`); `proxy.ts` picks the language of an address without a prefix from the `NEXT_LOCALE` cookie or `Accept-Language`. The server sends error codes, every translation of a card, and the bot's answer in all three languages, so each player of one game reads their own.
 
-A host whose connection stays lost for `HOST_GRACE_MS` (15 s) is replaced by a connected player.
+A host whose connection stays lost for `HOST_GRACE_MS` (15 s), or who stays away from the room's page that long, is replaced by a connected player.
 
 ## Socket events
 
@@ -26,6 +26,7 @@ Client to server (each takes an acknowledgement callback):
 | `room:create` | anyone with a token | new room, caller is host |
 | `room:join` | anyone with a token; password for private rooms | join or rejoin |
 | `room:leave` | member | leave; the host role moves on |
+| `room:away` | member | the room's page was closed: counts as a lost connection until the next `room:join` |
 | `room:ready`, `room:list` | member / anyone | readiness, public rooms |
 | `room:config:update`, `room:delete` | host | settings, deletion |
 | `room:start` | host, lobby only | starts round 1 |

@@ -494,6 +494,42 @@ describe('a host who loses the connection', () => {
     expect(await hostOf(roomId)).toBe(second.userId);
   }, 20_000);
 
+  it('passes the role when the host opens another page of the app', async () => {
+    const { players, roomId } = await lobby(2);
+    const [host, second] = players;
+    const hostStatus = async () =>
+      (
+        await prisma.player.findFirst({
+          where: { roomId, userId: host.userId },
+        })
+      ).status;
+    expect((await emit(host.socket, 'room:away', { roomId })).ok).toBe(true);
+    expect(await hostStatus()).toBe('DISCONNECTED');
+    await sleep(600);
+    expect(host.socket.connected).toBe(true);
+    expect(await hostOf(roomId)).toBe(second.userId);
+
+    expect((await emit(host.socket, 'room:join', { roomId })).ok).toBe(true);
+    expect(await hostStatus()).toBe('ACTIVE');
+  });
+
+  it('keeps the role for a host who comes back to the page at once', async () => {
+    const { players, roomId } = await lobby(2);
+    const [host] = players;
+    // Not awaited one by one: a quick player does not wait for the answers.
+    await Promise.all([
+      emit(host.socket, 'room:join', { roomId }),
+      emit(host.socket, 'room:away', { roomId }),
+      emit(host.socket, 'room:join', { roomId }),
+    ]);
+    await sleep(600);
+    expect(await hostOf(roomId)).toBe(host.userId);
+    const record = await prisma.player.findFirst({
+      where: { roomId, userId: host.userId },
+    });
+    expect(record.status).toBe('ACTIVE');
+  });
+
   it('keeps the role for a host who only reloads the page', async () => {
     const { players, roomId } = await lobby(2);
     players[0].socket.disconnect();

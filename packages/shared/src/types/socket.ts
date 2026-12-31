@@ -91,6 +91,8 @@ export interface ClientToServerEvents {
     ack?: SocketAck<RoomStatePayload>,
   ) => void;
   'room:leave': (payload: LeaveRoomCommand, ack?: SocketAck) => void;
+  /** The room's page was closed: the player may come back, unlike after leaving. */
+  'room:away': (payload: LeaveRoomCommand, ack?: SocketAck) => void;
   'room:delete': (
     payload: DeleteRoomCommand,
     ack?: SocketAck<RoomDeletedPayload>,

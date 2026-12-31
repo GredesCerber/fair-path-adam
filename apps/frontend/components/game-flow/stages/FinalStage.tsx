@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'next-i18next/pages';
 import { TrophyIcon } from '@heroicons/react/24/outline';
@@ -20,6 +21,11 @@ export function FinalStage({
 }) {
   const { t } = useTranslation('common');
   const { number, points } = useFormat();
+  const title = useRef<HTMLHeadingElement>(null);
+  // The button that opened this table is gone; continue from the heading.
+  useEffect(() => {
+    title.current?.focus({ preventScroll: true });
+  }, []);
   const best = Math.max(...players.map((player) => player.score));
   // Nobody wins a game in which nobody scored.
   const winners = players.filter((player) => best > 0 && player.score === best);
@@ -34,7 +40,7 @@ export function FinalStage({
     <div className="mx-auto max-w-3xl space-y-4">
       <div className="text-center">
         <TrophyIcon aria-hidden className="mx-auto h-14 w-14 text-warning" />
-        <h2 className="text-2xl font-bold sm:text-3xl">
+        <h2 ref={title} tabIndex={-1} className="text-2xl font-bold sm:text-3xl">
           {t(won ? 'game.youWon' : 'game.gameOver')}
         </h2>
         {winners.length > 0 && (

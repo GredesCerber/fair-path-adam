@@ -350,6 +350,38 @@ describe('access control', () => {
     await prisma.card.delete({ where: { key: 'admin-made' } });
   });
 
+  it('saves a card and its texts together or not at all', async () => {
+    const admin = await player();
+    await prisma.user.update({
+      where: { id: admin.userId },
+      data: { isAdmin: true },
+    });
+    const card = {
+      key: 'edited-card',
+      category: 'HONESTY',
+      translations: [{ locale: 'ru', title: 'before', body: 'b' }],
+    };
+    const { id } = (await api('POST', '/cards', card, admin.token)).body.card;
+    const save = (key: string, title: string) =>
+      api(
+        'PUT',
+        `/cards/${id}`,
+        { key, translations: [{ locale: 'ru', title, body: 'b' }] },
+        admin.token,
+      );
+    const titles = async () =>
+      (await prisma.cardTranslation.findMany({ where: { cardId: id } })).map(
+        (item: { title: string }) => item.title,
+      );
+
+    // The key belongs to another card.
+    expect((await save('test-card-0', 'after')).status).toBe(500);
+    expect(await titles()).toEqual(['before']);
+    expect((await save('edited-card', 'after')).status).toBe(200);
+    expect(await titles()).toEqual(['after']);
+    await prisma.card.delete({ where: { id } });
+  });
+
   it('does not make an administrator of whoever registers a listed address', async () => {
     // 'admin@example.test' is in ADMIN_EMAILS and was registered without any
     // proof that the address belongs to the person.
@@ -679,4 +711,34 @@ describe('a round of the game', () => {
     const room = await prisma.room.findUnique({ where: { id: roomId } });
     expect(room.status).toBe('FINISHED');
   }, 40_000);
+
+  it('has no winner when nobody scored', async () => {
+    const { players, roomId } = await lobby(2);
+    await emit(players[0].socket, 'room:start', { roomId });
+    await emit(players[0].socket, 'game:endRound', { roomId });
+    await sleep(500);
+    for (const { userId } of players) {
+      const stats = await prisma.user.findUnique({ where: { id: userId } });
+      expect([stats.gamesPlayed, stats.gamesWon]).toEqual([1, 0]);
+    }
+  }, 20_000);
+});
+
+describe('a restart of the server', () => {
+  it('counts nobody as present until they join again', async () => {
+    const { markEveryoneDisconnected } = require('../services/roomService');
+    const { players, roomId } = await lobby(2, { botEnabled: true });
+    const absent = async () =>
+      (
+        await prisma.player.findMany({
+          where: { roomId, status: 'DISCONNECTED' },
+        })
+      )
+        .map((item: { userId: string }) => item.userId)
+        .sort();
+    await markEveryoneDisconnected();
+    expect(await absent()).toEqual(players.map((p) => p.userId).sort());
+    await emit(players[0].socket, 'room:join', { roomId });
+    expect(await absent()).toEqual([players[1].userId]);
+  });
 });

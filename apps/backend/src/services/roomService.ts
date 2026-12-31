@@ -1507,7 +1507,8 @@ export async function commitFinalScoreboard(
           userData.roundsPlayed = { increment: roundsToAdd };
         }
 
-        if (reputationDelta === maxTotal) {
+        // Nobody wins a game in which nobody scored.
+        if (maxTotal > 0 && reputationDelta === maxTotal) {
           userData.gamesWon = { increment: 1 };
         }
 
@@ -1572,6 +1573,17 @@ export async function markPlayerDisconnected(
     await persistRoomSnapshot(room);
   }
   return true;
+}
+
+/**
+ * Nobody is connected to a server that has just started, whatever the previous
+ * run left in the database; players become active again when they rejoin.
+ */
+export async function markEveryoneDisconnected(): Promise<void> {
+  await prisma.player.updateMany({
+    where: { status: 'ACTIVE', userId: { not: BOT_USER_ID } },
+    data: { status: 'DISCONNECTED', lastActiveAt: new Date() },
+  });
 }
 
 /**

@@ -139,6 +139,8 @@ type GameSession = {
   updatedAt: number;
   finalResults: GameFinalResultsEventPayload['results'] | null;
   statsCommittedAt: number | null;
+  /** The running write of the final results. */
+  statsCommit: Promise<GameStatsCommittedPayload> | null;
 };
 
 type CardProvider = (input: {
@@ -751,6 +753,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
         updatedAt: this.now(),
         finalResults: null,
         statsCommittedAt: null,
+        statsCommit: null,
       };
       this.sessions.set(room.id, session);
     } else {
@@ -1645,7 +1648,7 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
     });
   }
 
-  /** Counts as committed while `save` runs; if it fails, it can be repeated. */
+  /** A call during a running `save` gets its result; if it fails, it can be repeated. */
   async commitFinalResults(
     roomId: string,
     save: (committedAt: string) => Promise<unknown>,
@@ -1670,22 +1673,24 @@ export class GameManager extends EventEmitter<GameManagerEventMap> {
       });
     }
 
-    const now = this.now();
-    session.statsCommittedAt = now;
-    session.updatedAt = now;
+    session.statsCommit ??= this.saveFinalResults(session, save).finally(() => {
+      session.statsCommit = null;
+    });
+    return session.statsCommit;
+  }
 
+  private async saveFinalResults(
+    session: GameSession,
+    save: (committedAt: string) => Promise<unknown>,
+  ): Promise<GameStatsCommittedPayload> {
+    // `updatedAt` stays: the final table shows the game's duration up to it.
+    const now = this.now();
     const payload: GameStatsCommittedPayload = {
-      roomId,
+      roomId: session.roomId,
       committedAt: toIso(now),
     };
-
-    try {
-      await save(payload.committedAt);
-    } catch (error) {
-      session.statsCommittedAt = null;
-      throw error;
-    }
-
+    await save(payload.committedAt);
+    session.statsCommittedAt = now;
     this.emit('game:statsCommitted', payload);
     return payload;
   }

@@ -225,6 +225,17 @@ describe('identity', () => {
   });
 });
 
+describe('the profile', () => {
+  it('limits the length of the profile name', async () => {
+    const owner = await player();
+    const save = async (displayName: string) =>
+      (await api('PUT', '/profile', { displayName }, owner.token)).body.profile
+        .displayName;
+    expect(await save('Aigerim')).toBe('Aigerim');
+    expect(await save('n'.repeat(60))).toBe('n'.repeat(40));
+  });
+});
+
 describe('the bot account', () => {
   it('cannot be signed in to', async () => {
     await lobby(2, { botEnabled: true });

@@ -15,6 +15,8 @@ const ALLOWED_AGE_CATEGORIES = new Set<AgeCategoryValue>([
 ]);
 
 const BIO_LIMIT = 600;
+// The same as at registration and when joining a room.
+const NAME_LIMIT = 40;
 
 function normalizeOptionalString(value: unknown): string | null | undefined {
   if (value === undefined) return undefined;
@@ -56,7 +58,7 @@ export async function updateUserProfile(
         statusCode: 400,
       });
     }
-    data.displayName = trimmed;
+    data.displayName = trimmed.slice(0, NAME_LIMIT);
   }
 
   if (payload.nickname !== undefined) {

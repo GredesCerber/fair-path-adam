@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-23.
+Updated 2026-12-31.
 
 ## Goal
 
@@ -28,10 +28,22 @@ Found by reading the code and the committed 1280 px screenshots before any chang
 - The ten UX problems above; checked in the browser at 360, 768 and 1280 px in both themes (`record-demo.mjs --audit`).
 - READMEs, screenshots, GIFs (EN, RU). Security, React and accessibility reviews; their findings fixed.
 
+## Fixes after the review of 31 December (in a draft PR)
+
+- Every answer gets a reviewer, and the reviews are shared evenly (#3).
+- `db:seed` never deletes a card and rewrites the supplied ones only with `--force` (#4).
+- The rating time set by the host is the one the game uses; the default is 90 seconds (#5).
+- A host who opens another page of the app is replaced after the same pause as one who disconnects (#6).
+- From #7: players left over after a restart, saving a card with its texts, a game without points, the "Sign in" link, `JWT_SECRET` in `.env.example`.
+
+Checked without installing the packages: the tests of the review assignments and of the game flow service, and stand-ins for the database and the sockets. The full test run is left to CI. `docs/demo` and the screenshots were not recorded again.
+
+Still open in #7: retrying a failed statistics write, Level and Experience on the profile, the results of the last round.
+
 ## Next
 
 - Ask a Kazakh speaker to read the texts.
-- An existing local database needs `pnpm exec prisma db push`, `pnpm run db:seed`, and `pnpm run admin:grant -- <email>` for the card manager (`ADMIN_EMAILS` is no longer read).
+- An existing local database needs `pnpm exec prisma db push`, `pnpm run db:seed` (with `-- --force` to replace the texts of the supplied cards, for example if it still has the old `kz` ones), and `pnpm run admin:grant -- <email>` for the card manager (`ADMIN_EMAILS` is no longer read).
 
 ## Audit findings (clean install, before the fixes)
 
@@ -46,7 +58,7 @@ All of these are fixed, with tests in `apps/backend/src/__tests__/security.socke
 1. Licence: none. Co-authors wrote part of the code, so choosing one needs their agreement.
 2. The earlier round engine, board game, appeals and `packages/plugins`, `packages/ui`, `packages/game-engine` are not reachable from the app. Delete them or wire them in.
 3. Clear the React Compiler lint hints (`react-hooks/set-state-in-effect`, seven places) and move to React 19; Next.js 16 and the dependency advisories are done.
-4. Check `.env.example` by hand: it was not read or changed during the clean-up. The README uses `pnpm run setup` instead.
+4. `.env.example` still lists variables that nothing reads (`ADMIN_EMAILS`, `NEXTAUTH_SECRET`, `SOCKET_IO_PATH`, `SKIP_DB_PUSH`) and a Postgres address that the SQLite schema cannot use. The README uses `pnpm run setup` instead.
 5. Ideas not done: saving running games, token revocation.
 
 ## Deployment

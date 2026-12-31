@@ -19,7 +19,13 @@ export function getSocket(): TypedSocket {
       auth: (send) => {
         getToken().then(
           (token) => send({ token }),
-          () => send({}),
+          (error: Error) => {
+            // Without an identity the server refuses everything until a reload,
+            // so drop the connection: Socket.IO reconnects after a pause and
+            // asks again. Asking again does not help against the limit.
+            if (error.message === 'too_many_attempts') send({});
+            else getSocket().io.engine.close();
+          },
         );
       },
     });

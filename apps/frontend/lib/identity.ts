@@ -40,7 +40,9 @@ async function requestGuestToken(): Promise<string> {
     method: 'POST',
   });
   if (!response.ok) {
-    throw new Error('guest_identity_failed');
+    throw new Error(
+      response.status === 429 ? 'too_many_attempts' : 'guest_identity_failed',
+    );
   }
   const data = (await response.json()) as { accessToken: string };
   window.localStorage.setItem(GUEST_TOKEN_KEY, data.accessToken);

@@ -96,7 +96,10 @@ function resolveConfig(room: Room, override?: Partial<GameConfig>): GameConfig {
   const answerDurationSec =
     override?.answerDurationSec ?? room.config?.turnTimerSec ?? 60;
   const reviewDurationSec =
-    override?.reviewDurationSec ?? room.config?.voteTimerSec ?? 45;
+    override?.reviewDurationSec ??
+    room.config?.reviewTimerSec ??
+    room.config?.voteTimerSec ??
+    45;
   const locale =
     override?.locale ??
     room.config?.locale ??

@@ -275,6 +275,17 @@ describe('robustness', () => {
     expect(room.roundLimit).toBeLessThanOrEqual(20);
   });
 
+  it('plays with the rating time that the host has set', async () => {
+    const { players, roomId } = await lobby(2);
+    const saved = await emit(players[0].socket, 'room:config:update', {
+      roomId,
+      patch: { reviewTimerSec: 120 },
+    });
+    expect(saved.data.config.reviewTimerSec).toBe(120);
+    await emit(players[0].socket, 'room:start', { roomId });
+    expect((await flowOf(players[0], roomId)).config.reviewDurationSec).toBe(120);
+  });
+
   it('marks a player disconnected and active again on rejoin', async () => {
     const { players, roomId } = await lobby(2);
     const status = async () =>

@@ -13,7 +13,7 @@ export interface RoomConfig {
   roundLimit?: number;
   maxPlayers?: number;
   turnTimerSec?: number;
-  voteTimerSec?: number;
+  reviewTimerSec?: number;
   botEnabled?: boolean;
 }
 

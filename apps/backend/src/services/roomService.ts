@@ -2035,7 +2035,7 @@ function serializePlayer(
     responsibilityPoints: player.responsibility ?? 0,
     reputationPoints: player.reputation ?? 0,
     status: mapPlayerStatus(player.status),
-    role: isHost ? 'HOST' : 'PLAYER',
+    role: isHost ? 'HOST' : player.userId === BOT_USER_ID ? 'BOT' : 'PLAYER',
     isHost,
     isReady: player.isReady,
     joinedAt: player.joinedAt.toISOString(),

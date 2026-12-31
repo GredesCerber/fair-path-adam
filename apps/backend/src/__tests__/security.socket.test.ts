@@ -922,6 +922,15 @@ describe('the reviewers of a round', () => {
   }, 30_000);
 });
 
+describe('the list of players', () => {
+  it('tells the bot from the people', async () => {
+    const { players, roomId } = await lobby(2, { botEnabled: true });
+    const { data } = await emit(players[0].socket, 'room:join', { roomId });
+    const roles = data.room.players.map((item: { role: string }) => item.role);
+    expect(roles.sort()).toEqual(['BOT', 'HOST', 'PLAYER']);
+  });
+});
+
 describe('a restart of the server', () => {
   it('counts nobody as present until they join again', async () => {
     const { markEveryoneDisconnected } = require('../services/roomService');
